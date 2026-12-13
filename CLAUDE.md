@@ -15,12 +15,12 @@ Two products share one PostgreSQL database and one Java domain library:
 | `admin-console/frontend/` | React 18 + TS + Vite + Tailwind, mock or real API | [admin-console/frontend/CLAUDE.md](admin-console/frontend/CLAUDE.md) |
 | `client-console/mobile/` | Flutter app, mock or real API | [client-console/mobile/CLAUDE.md](client-console/mobile/CLAUDE.md) |
 | `client-console/backend/` | Spring Boot 4 API, port 8081, `/api/v1/auth\|users\|client\|messages/**`, STOMP `/ws` | [client-console/backend/CLAUDE.md](client-console/backend/CLAUDE.md) |
-| `docs/features/` | Specs — **source of truth** | `detailed_functional_specification.md` (contracts), `wedding_platform_feature_spec.md` (product) |
+| `docs/features/` | Specs — **source of truth** | `detailed_functional_specification.md` (contracts), `wedding_platform_feature_spec.md` (product); `change-requests/` holds proposals awaiting the owner's review (not spec until written into it) |
 | `docs/guides/` | Plain-language guides for the owner and studio support | `web-admin-overview.md` (roles, studio workflow, many studios), `operations-readiness.md` (accounts, image storage, speed targets + measurements) |
 | `docs/architecture/` | Infra, nginx routing, Docker | `system_architecture_and_infrastructure.md` |
 | `deploy/` | Production compose for the web admin (postgres, admin backend/frontend, HTTPS gateway, certbot, daily backup); secrets in an uncommitted `deploy/.env`; first install on Ubuntu: `sudo deploy/install.sh <domain> <email>` | [deploy/README.md](deploy/README.md) |
 | `docs/api/` | OpenAPI 3.1 contract of what the backends actually serve (`admin-api.yml` for the admin API, `client-api.yml` for the mobile API); maintained with the `api-documenter` agent | |
-| `docs/templates/` | UI reference mock-ups only (look & feel, not code to copy) | |
+| `docs/templates/` | UI reference mock-ups (look & feel, not code to copy) and sample studio/couple files with their markdown transcriptions (`wedding-master-plan.md`) | |
 | `.github/` | CI (`ci.yml`), spec-to-code agent (`claude-agent.yml`, `scripts/claude_coder.py`) | |
 | `.claude/agents/` | Project subagents: `backend-architect` (read-only design proposal before backend work), `java-architect` (backend Java/Spring implementation + code-level design), `frontend-developer` (admin web implementation), `api-documenter` (OpenAPI `docs/api/*.yml` from the code), `code-reviewer` (read-only review; also runs in CI after code generation) | |
 
