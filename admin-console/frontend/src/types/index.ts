@@ -13,6 +13,8 @@ export interface AuthUser {
   role: Role;
   /** Temporary password: only change-password works until it is changed (FN-ADM-AUTH-01 step 6) */
   mustChangePassword: boolean;
+  /** Staff profile linked to the account (v1.2.2); null = none */
+  staffId: string | null;
 }
 
 export interface LoginResponse {
@@ -62,6 +64,8 @@ export interface Booking {
   status: BookingStatus;
   assignedStaff: StaffRef[];
   contractId?: string | null;
+  /** Account that created the booking (CR-26); null for old bookings */
+  createdById?: string | null;
 }
 
 export interface CreateBookingRequest {

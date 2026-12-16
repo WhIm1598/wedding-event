@@ -5,6 +5,7 @@ import { packagesApi } from '@/api/packages.api';
 import { staffApi } from '@/api/staff.api';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
@@ -22,6 +23,9 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const { data: staff = [] } = useAsync(() => staffApi.list());
+  // Staff schedule for themselves most of the time, so their own profile starts ticked (CR-26)
+  const { user, isAdmin } = useAuth();
+  const ownStaffId = isAdmin ? null : user?.staffId;
   const { data: packages = [] } = useAsync(() => packagesApi.list());
   const { data: contracts = [] } = useAsync(() => contractsApi.list());
   const openContracts = contracts.filter((c) => c.status !== 'COMPLETED');
@@ -122,7 +126,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
           <div className="grid grid-cols-2 gap-2 p-3 border border-slate-200 rounded-lg">
             {staff.map((s) => (
               <label key={s.id} className="flex items-center text-sm text-slate-700">
-                <input type="checkbox" name="staffIds" value={s.id} className="mr-2 accent-rose-600" />
+                <input type="checkbox" name="staffIds" value={s.id} defaultChecked={s.id === ownStaffId} className="mr-2 accent-rose-600" />
                 {s.name}
               </label>
             ))}
