@@ -18,7 +18,7 @@ import type { ServicePackage } from '@/types';
 
 export function PackagesPage() {
   const showToast = useToast();
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<ServicePackage | 'new' | null>(null);
   const { data: packages = [], loading, error, reload, setData } = useAsync(() => packagesApi.list());
 
   const toggleActive = async (pkg: ServicePackage) => {
@@ -37,7 +37,7 @@ export function PackagesPage() {
         title="Quản lý Gói Dịch Vụ"
         description="Thiết lập giá và chi tiết các gói chụp, makeup, thuê đồ."
         actions={
-          <Button onClick={() => setIsCreateOpen(true)}>
+          <Button onClick={() => setEditing('new')}>
             <Plus size={18} className="mr-2" /> Tạo Gói Mới
           </Button>
         }
@@ -48,7 +48,11 @@ export function PackagesPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {packages.map((pkg) => (
-          <Card key={pkg.id} className={cn('flex flex-col overflow-hidden hover:border-rose-300 transition-colors', !pkg.isActive && 'opacity-60')}>
+          <Card
+            key={pkg.id}
+            onClick={() => setEditing(pkg)}
+            className={cn('flex flex-col overflow-hidden hover:border-rose-300 transition-colors cursor-pointer', !pkg.isActive && 'opacity-60')}
+          >
             <div className="h-32 bg-slate-100 relative p-6 flex flex-col justify-end overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-rose-100 to-slate-100 opacity-50" />
               <div className="relative z-10 flex justify-between items-end">
@@ -57,7 +61,12 @@ export function PackagesPage() {
               </div>
             </div>
             <div className="p-6 flex-1 flex flex-col">
-              <h3 className="text-lg font-bold text-slate-900 leading-tight mb-4">{pkg.name}</h3>
+              <h3 className="text-lg font-bold text-slate-900 leading-tight mb-4">
+                {/* The button makes the card reachable by keyboard; its click bubbles to the card */}
+                <button type="button" className="text-left hover:text-rose-700" aria-label={`Sửa ${pkg.name}`}>
+                  {pkg.name}
+                </button>
+              </h3>
               <ul className="space-y-2 mb-6 flex-1">
                 {pkg.features.map((feature) => (
                   <li key={feature} className="flex items-start text-sm text-slate-600">
@@ -66,7 +75,7 @@ export function PackagesPage() {
                   </li>
                 ))}
               </ul>
-              <label className="flex items-center justify-between py-2 px-3 border border-slate-200 rounded-lg text-sm font-medium text-slate-700">
+              <label onClick={(e) => e.stopPropagation()} className="flex items-center justify-between py-2 px-3 border border-slate-200 rounded-lg text-sm font-medium text-slate-700">
                 {pkg.isActive ? 'Đang kinh doanh' : 'Tạm ngừng'}
                 <input type="checkbox" checked={pkg.isActive} onChange={() => toggleActive(pkg)} className="accent-rose-600 w-4 h-4" />
               </label>
@@ -75,12 +84,12 @@ export function PackagesPage() {
         ))}
       </div>
 
-      <CreatePackageModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={reload} />
+      {editing && <PackageFormModal pkg={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={reload} />}
     </div>
   );
 }
 
-function CreatePackageModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onClose: () => void; onCreated: () => void }) {
+function PackageFormModal({ pkg, onClose, onSaved }: { pkg: ServicePackage | null; onClose: () => void; onSaved: () => void }) {
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
 
@@ -89,14 +98,16 @@ function CreatePackageModal({ isOpen, onClose, onCreated }: { isOpen: boolean; o
     const fd = new FormData(e.currentTarget);
     setSubmitting(true);
     try {
-      await packagesApi.create({
+      const req = {
         name: String(fd.get('name')),
         price: parseMoney(fd.get('price')),
         type: String(fd.get('type')),
         features: String(fd.get('features')).split('\n').map((s) => s.trim()).filter(Boolean),
-      });
-      showToast('Đã tạo gói dịch vụ mới!');
-      onCreated();
+      };
+      if (pkg) await packagesApi.update(pkg.id, req);
+      else await packagesApi.create(req);
+      showToast(pkg ? 'Đã cập nhật gói dịch vụ' : 'Đã tạo gói dịch vụ mới!');
+      onSaved();
       onClose();
     } catch (err) {
       showToast(errorMessage(err), 'error');
@@ -105,28 +116,51 @@ function CreatePackageModal({ isOpen, onClose, onCreated }: { isOpen: boolean; o
     }
   };
 
+  const remove = async () => {
+    if (!pkg || !window.confirm(`Xóa gói "${pkg.name}"?`)) return;
+    setSubmitting(true);
+    try {
+      await packagesApi.remove(pkg.id);
+      showToast('Đã xóa gói dịch vụ');
+      onSaved();
+      onClose();
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // A package may have a type outside the suggestions; keep it selectable so saving doesn't change it
+  const types = pkg && !PACKAGE_TYPES.includes(pkg.type) ? [pkg.type, ...PACKAGE_TYPES] : PACKAGE_TYPES;
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Tạo Gói Dịch Vụ Mới">
+    <Modal isOpen onClose={onClose} title={pkg ? 'Sửa gói dịch vụ' : 'Tạo Gói Dịch Vụ Mới'}>
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field label="Tên gói dịch vụ" required>
-          <Input name="name" placeholder="VD: Gói Chụp Phóng Sự" required />
+          <Input name="name" defaultValue={pkg?.name} placeholder="VD: Gói Chụp Phóng Sự" required />
         </Field>
         <Field label="Giá trọn gói" required>
-          <Input name="price" inputMode="numeric" placeholder="VD: 10.000.000" required />
+          <Input name="price" defaultValue={pkg?.price.toLocaleString('vi-VN')} inputMode="numeric" placeholder="VD: 10.000.000" required />
         </Field>
         <Field label="Loại dịch vụ">
-          <Select name="type">
-            {PACKAGE_TYPES.map((t) => (
+          <Select name="type" defaultValue={pkg?.type}>
+            {types.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </Select>
         </Field>
         <Field label="Mô tả chi tiết (Mỗi dòng 1 mục)">
-          <Textarea name="features" rows={4} placeholder="1 Thợ Chụp..." />
+          <Textarea name="features" defaultValue={pkg?.features.join('\n')} rows={4} placeholder="1 Thợ Chụp..." />
         </Field>
         <Button type="submit" className="w-full mt-4" loading={submitting}>
           Lưu Gói Dịch Vụ
         </Button>
+        {pkg && (
+          <Button type="button" variant="ghost" className="w-full text-rose-600" disabled={submitting} onClick={remove}>
+            Xóa gói
+          </Button>
+        )}
       </form>
     </Modal>
   );
