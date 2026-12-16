@@ -22,6 +22,9 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     boolean existsByLeadId(UUID leadId);
 
+    /** A package used by a contract can only be switched off (FN-ADM-PKG-01) */
+    boolean existsByServicePackageId(UUID servicePackageId);
+
     Optional<Contract> findByPublicTokenHash(String publicTokenHash);
 
     /** Does the customer still have an effective contract in these states? Drafts aren't effective (GLOSSARY). */

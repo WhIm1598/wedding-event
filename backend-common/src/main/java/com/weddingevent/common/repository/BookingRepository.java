@@ -39,6 +39,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     /** Has work on this contract already started? (a shoot can happen before the deposit arrives) */
     boolean existsByContractIdAndStatusIn(UUID contractId, Collection<BookingStatus> statuses);
 
+    /** A package used by a booking can only be switched off (FN-ADM-PKG-01) */
+    boolean existsByServicePackageId(UUID servicePackageId);
+
     /** The contract's first appointment, shown as the event date on the public contract page (FN-PUB-CONTR-01) */
     Optional<Booking> findFirstByContractIdAndStatusNotOrderByEventDateAsc(UUID contractId, BookingStatus status);
 

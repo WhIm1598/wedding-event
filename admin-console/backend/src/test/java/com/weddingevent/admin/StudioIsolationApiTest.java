@@ -1,6 +1,7 @@
 package com.weddingevent.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -267,6 +268,9 @@ class StudioIsolationApiTest extends IntegrationTest {
         mvc.perform(authed(patch("/api/v1/admin/packages/" + pkgA + "/active"), b.token())
                 .content(json("{'isActive':false}"))).andExpect(status().isNotFound());
         mvc.perform(authed(get("/api/v1/admin/staff/" + staffA + "/tasks"), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(put("/api/v1/admin/packages/" + pkgA), b.token())
+                .content(json("{'name':'Gói Của B','type':'Pre-wedding','price':1000000,'features':[]}"))).andExpect(status().isNotFound());
+        mvc.perform(authed(delete("/api/v1/admin/packages/" + pkgA), b.token())).andExpect(status().isNotFound());
         mvc.perform(authed(post("/api/v1/admin/contracts"), b.token()).content(json("""
                 {'customerName':'Khách B','phone':'%s','servicePackageId':'%s','totalAmount':1000000,'depositAmount':0}
                 """.formatted(uniquePhone(), pkgA)))).andExpect(status().isNotFound());
