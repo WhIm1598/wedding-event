@@ -3,6 +3,7 @@ package com.weddingevent.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -12,8 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.weddingevent.common.domain.Booking;
+import com.weddingevent.common.domain.User;
+import com.weddingevent.common.domain.enums.Role;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.repository.BookingRepository;
+import com.weddingevent.common.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -21,11 +25,18 @@ import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 class BookingApiTest extends IntegrationTest {
 
     @Autowired
     private BookingRepository bookings;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     void doubleBookingTheSameStaffSlotIsRejected() throws Exception {
@@ -234,9 +245,12 @@ class BookingApiTest extends IntegrationTest {
         String mine = read(body(post("/api/v1/admin/bookings").content(json(booking.formatted(uniqueFutureDate(), huongId))), admin), "$.data.id");
         String theirs = read(body(post("/api/v1/admin/bookings").content(json(booking.formatted(uniqueFutureDate(), tuanId))), admin), "$.data.id");
 
+        // Pending bookings are approved by a manager first (CR-26)
+        moveBooking(admin, mine, "CONFIRMED");
+        moveBooking(admin, theirs, "CONFIRMED");
         String staff = staffToken();
-        moveBooking(staff, mine, "CONFIRMED");
-        mvc.perform(authed(patch("/api/v1/admin/bookings/" + theirs + "/status"), staff).content(json("{'status':'CONFIRMED'}")))
+        moveBooking(staff, mine, "IN_PROGRESS");
+        mvc.perform(authed(patch("/api/v1/admin/bookings/" + theirs + "/status"), staff).content(json("{'status':'IN_PROGRESS'}")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
@@ -252,6 +266,80 @@ class BookingApiTest extends IntegrationTest {
         String draft = createContract(admin, uniquePhone(), 10_000_000, 0);
         moveBooking(admin, createContractBooking(admin, draft), "IN_PROGRESS");
         assertThat(contractField(admin, draft, "status")).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void staffSeeBookingsTheyCreate() throws Exception {
+        String staff = staffToken();
+        Object tuanId = first(body(get("/api/v1/admin/staff"), staff), "$.data[?(@.name=='Tuấn Photo')].id");
+        LocalDate date = uniqueFutureDate();
+        String created = body(post("/api/v1/admin/bookings").content(json("""
+                {'clientName':'Khách Do Sale Tạo','type':'Thử váy','eventDate':'%s','eventTime':'10:00','staffIds':['%s']}
+                """.formatted(date, tuanId))), staff);
+        String me = read(body(get("/api/v1/admin/auth/me"), staff), "$.data.id");
+        assertThat(read(created, "$.data.createdById")).isEqualTo(me);
+
+        mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + date), staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].clientName", hasItem("Khách Do Sale Tạo")));
+    }
+
+    @Test
+    void ownBookingAppearsOnce() throws Exception {
+        String staff = staffToken();
+        Object huongId = first(body(get("/api/v1/admin/staff"), staff), "$.data[?(@.name=='Hương Sale')].id");
+        LocalDate date = uniqueFutureDate();
+        mvc.perform(authed(post("/api/v1/admin/bookings"), staff).content(json("""
+                        {'clientName':'Khách Một Lần','type':'Thử váy','eventDate':'%s','eventTime':'11:00','staffIds':['%s']}
+                        """.formatted(date, huongId))))
+                .andExpect(status().isCreated());
+
+        mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + date), staff))
+                .andExpect(jsonPath("$.data[?(@.clientName=='Khách Một Lần')]", hasSize(1)));
+    }
+
+    @Test
+    void unlinkedStaffSeesBookingsTheyCreated() throws Exception {
+        String email = "unlinked-" + UUID.randomUUID() + "@lumiere.vn";
+        User u = new User();
+        u.setEmail(email);
+        u.setFullName("Chưa Gắn Hồ Sơ");
+        u.setRole(Role.ROLE_STAFF);
+        u.setStudioId(demoStudioId());
+        u.setVerified(true);
+        u.setPasswordHash(passwordEncoder.encode("Unlinked@123"));
+        users.save(u);
+        String token = login(email, "Unlinked@123");
+        LocalDate date = uniqueFutureDate();
+        mvc.perform(authed(post("/api/v1/admin/bookings"), token).content(json("""
+                        {'clientName':'Khách Không Gắn','type':'Tư vấn','eventDate':'%s','eventTime':'15:00','staffIds':[]}
+                        """.formatted(date))))
+                .andExpect(status().isCreated());
+
+        mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + date), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].clientName", hasItem("Khách Không Gắn")));
+    }
+
+    @Test
+    void staffCannotMoveAPendingBooking() throws Exception {
+        String admin = adminToken();
+        Object huongId = first(body(get("/api/v1/admin/staff"), admin), "$.data[?(@.name=='Hương Sale')].id");
+        String id = read(body(post("/api/v1/admin/bookings").content(json("""
+                {'clientName':'Chờ Duyệt','type':'Chụp Pre-wedding','eventDate':'%s','eventTime':'08:00','staffIds':['%s']}
+                """.formatted(uniqueFutureDate(), huongId))), admin), "$.data.id");
+        String url = "/api/v1/admin/bookings/" + id + "/status";
+        String staff = staffToken();
+        for (String next : new String[] {"CONFIRMED", "IN_PROGRESS"}) {
+            mvc.perform(authed(patch(url), staff).content(json("{'status':'%s'}".formatted(next))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+
+        moveBooking(admin, id, "CONFIRMED");
+        mvc.perform(authed(get("/api/v1/admin/notifications"), admin))
+                .andExpect(jsonPath("$.data[*].title", hasItem("Lịch hẹn đã duyệt ✅")));
+        moveBooking(staff, id, "IN_PROGRESS");
     }
 
     @Test

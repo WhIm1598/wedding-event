@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -60,6 +61,10 @@ public class Booking extends StudioOwnedEntity {
     private Set<StaffMember> staff = new LinkedHashSet<>();
 
     /** The customer this appointment is for; null only for legacy rows (FN-ADM-CRM-03) */
+    /** Account that created the booking (CR-26); staff see bookings they created even when not assigned */
+    @Column(name = "created_by")
+    private UUID createdById;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lead_id")
     private Lead lead;

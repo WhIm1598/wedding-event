@@ -46,7 +46,8 @@ public class BookingService {
 
     public record BookingDto(
             String id, LocalDate date, String time, String clientName, String phone, String type,
-            String packageName, String venueAddress, BookingStatus status, List<StaffRefDto> assignedStaff, String contractId) {
+            String packageName, String venueAddress, BookingStatus status, List<StaffRefDto> assignedStaff, String contractId,
+            String createdById) {
 
         static BookingDto of(Booking b) {
             List<StaffRefDto> staff = b.getStaff().stream()
@@ -56,7 +57,8 @@ public class BookingService {
             return new BookingDto(
                     b.getId().toString(), b.getEventDate(), b.getEventTime().format(HH_MM), b.getCustomerName(), b.getPhone(),
                     b.getType(), b.getServicePackage() == null ? "—" : b.getServicePackage().getName(), b.getVenueAddress(),
-                    b.getStatus(), staff, b.getContract() == null ? null : b.getContract().getId().toString());
+                    b.getStatus(), staff, b.getContract() == null ? null : b.getContract().getId().toString(),
+                    b.getCreatedById() == null ? null : b.getCreatedById().toString());
         }
     }
 
@@ -96,7 +98,7 @@ public class BookingService {
     }
 
     /**
-     * ROLE_STAFF only sees bookings they are assigned to, regardless of the staffId filter.
+     * ROLE_STAFF only sees bookings they are assigned to or created (CR-26), regardless of the staffId filter.
      * Cancelled bookings are hidden unless {@code includeCancelled} is set.
      */
     @Transactional(readOnly = true)
@@ -106,13 +108,14 @@ public class BookingService {
             case WEEK -> DateRange.week(date);
             case MONTH -> DateRange.month(date);
         };
-        UUID effectiveStaff = user.isAdmin() ? staffId : user.staffMemberId();
-        if (!user.isAdmin() && effectiveStaff == null) {
-            return List.of();
+        List<Booking> result;
+        if (!user.isAdmin()) {
+            result = bookings.findVisibleToStaffBetween(user.staffMemberId(), user.id(), range.from(), range.to());
+        } else if (staffId != null) {
+            result = bookings.findVisibleToStaffBetween(staffId, null, range.from(), range.to());
+        } else {
+            result = bookings.findByEventDateBetweenOrderByEventDateAscEventTimeAsc(range.from(), range.to());
         }
-        List<Booking> result = effectiveStaff == null
-                ? bookings.findByEventDateBetweenOrderByEventDateAscEventTimeAsc(range.from(), range.to())
-                : bookings.findForStaffBetween(effectiveStaff, range.from(), range.to());
         return result.stream()
                 .filter(b -> includeCancelled || b.getStatus() != BookingStatus.CANCELLED)
                 .map(BookingDto::of)
@@ -121,7 +124,7 @@ public class BookingService {
 
     /** Rejects with 409 STAFF_SCHEDULE_CONFLICT when an assigned staff member is already booked at that slot. */
     @Transactional
-    public BookingDto create(CreateBookingRequest req) {
+    public BookingDto create(CreateBookingRequest req, CurrentUser user) {
         if (req.eventDate().isBefore(LocalDate.now(clock))) {
             throw AppException.badRequest("BAD_REQUEST", "Ngày hẹn không được ở trong quá khứ");
         }
@@ -165,6 +168,7 @@ public class BookingService {
         b.setEventTime(time);
         b.setVenueAddress(req.venueAddress() == null || req.venueAddress().isBlank() ? null : req.venueAddress().trim());
         b.getStaff().addAll(assigned);
+        b.setCreatedById(user.id());
         b = bookings.save(b);
         notifications.notify("Lịch hẹn mới 📅", b.getCustomerName() + " - " + b.getType() + " lúc " + req.eventTime()
                 + " ngày " + VndFormatter.date(b.getEventDate()) + ".");
@@ -181,10 +185,19 @@ public class BookingService {
             throw AppException.invalidField("status", "Trạng thái phải là CONFIRMED, IN_PROGRESS hoặc COMPLETED");
         }
         Booking b = bookings.findById(id).orElseThrow(() -> new ResourceNotFoundException("lịch hẹn", id));
+        // Pending bookings are approved by a manager only; UPCOMING -> IN_PROGRESS would skip the approval too (CR-26)
+        if (!user.isAdmin() && b.getStatus() == BookingStatus.UPCOMING) {
+            throw AppException.forbidden("FORBIDDEN", "Lịch hẹn đang chờ quản lý duyệt");
+        }
+        boolean approving = b.getStatus() == BookingStatus.UPCOMING && next == BookingStatus.CONFIRMED;
         if (!user.isAdmin() && b.getStaff().stream().noneMatch(s -> s.getId().equals(user.staffMemberId()))) {
             throw AppException.forbidden("FORBIDDEN", "Bạn chỉ cập nhật được lịch hẹn được phân công cho mình");
         }
         b.moveTo(next);
+        if (approving) {
+            notifications.notify("Lịch hẹn đã duyệt ✅", b.getCustomerName() + " - " + b.getType() + " ngày "
+                    + VndFormatter.date(b.getEventDate()) + ".");
+        }
         if (next == BookingStatus.IN_PROGRESS && b.getContract() != null) {
             b.getContract().startWork();
         }
