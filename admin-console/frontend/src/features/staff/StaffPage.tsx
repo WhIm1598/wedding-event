@@ -5,7 +5,6 @@ import { staffApi } from '@/api/staff.api';
 import { usersApi } from '@/api/users.api';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
-import { useAuth } from '@/contexts/AuthContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,7 +21,6 @@ export function StaffPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selected, setSelected] = useState<StaffMember | null>(null);
   const { data: staff = [], loading, error, reload } = useAsync(() => staffApi.list());
-  const { isAdmin } = useAuth();
   // CR-24: a profile and its login account are managed from the same card
   const [grantFor, setGrantFor] = useState<StaffMember | null>(null);
   const [issued, setIssued] = useState<CreatedAccount | null>(null);
@@ -57,11 +55,9 @@ export function StaffPage() {
               ) : (
                 <div className="flex flex-col items-center gap-1">
                   <Badge variant="warning">Chưa có tài khoản</Badge>
-                  {isAdmin && (
-                    <button onClick={() => setGrantFor(member)} className="text-rose-600 font-medium hover:underline">
-                      Cấp tài khoản
-                    </button>
-                  )}
+                  <button onClick={() => setGrantFor(member)} className="text-rose-600 font-medium hover:underline">
+                    Cấp tài khoản
+                  </button>
                 </div>
               )}
             </div>
@@ -107,7 +103,6 @@ function CreateStaffModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [withAccount, setWithAccount] = useState(false);
-  const { isAdmin } = useAuth();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -125,6 +120,7 @@ function CreateStaffModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
         }
       }
       if (!withAccount || account) showToast('Đã thêm nhân sự thành công!');
+      setWithAccount(false);
       onCreated(account);
       onClose();
     } catch (err) {
@@ -150,12 +146,10 @@ function CreateStaffModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
             ))}
           </Select>
         </Field>
-        {isAdmin && (
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={withAccount} onChange={(e) => setWithAccount(e.target.checked)} className="rounded accent-rose-600" />
-            Tạo tài khoản đăng nhập
-          </label>
-        )}
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={withAccount} onChange={(e) => setWithAccount(e.target.checked)} className="rounded accent-rose-600" />
+          Tạo tài khoản đăng nhập
+        </label>
         {withAccount && (
           <Field label="Email đăng nhập" required>
             <Input name="email" type="email" required maxLength={255} />
