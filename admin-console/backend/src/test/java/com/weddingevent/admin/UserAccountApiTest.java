@@ -33,10 +33,11 @@ class UserAccountApiTest extends IntegrationTest {
         return "tk-" + UUID.randomUUID() + "@lumiere.vn";
     }
 
+    /** Sends a phone, so a staff account without a profile gets a new one (CR-24) */
     private ResultActions create(String token, String email, String role, String staffId) throws Exception {
         String staff = staffId == null ? "null" : "'" + staffId + "'";
-        return mvc.perform(authed(post("/api/v1/admin/users"), token)
-                .content(json("{'email':'%s','name':'Nhân Viên Mới','role':'%s','staffId':%s}".formatted(email, role, staff))));
+        return mvc.perform(authed(post("/api/v1/admin/users"), token).content(json(
+                "{'email':'%s','name':'Nhân Viên Mới','role':'%s','staffId':%s,'phone':'%s'}".formatted(email, role, staff, uniquePhone()))));
     }
 
     private String createdBody(String email, String role, String staffId) throws Exception {
@@ -165,7 +166,7 @@ class UserAccountApiTest extends IntegrationTest {
         String token = activate(email, read(created, "$.data.temporaryPassword"));
         String refresh = read(loginBody(email, NEW_PASSWORD), "$.data.refreshToken");
 
-        update(adminToken(), id, "Nhân Viên Nghỉ", "ROLE_STAFF", false, null)
+        update(adminToken(), id, "Nhân Viên Nghỉ", "ROLE_STAFF", false, read(created, "$.data.user.staffId"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.isActive").value(false))
                 .andExpect(jsonPath("$.data.name").value("Nhân Viên Nghỉ"));
@@ -189,10 +190,59 @@ class UserAccountApiTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("ROLE_ADMIN"))
                 .andExpect(jsonPath("$.data.staffId").value(staffId));
-        update(admin, id, "Trưởng Nhóm", "ROLE_STAFF", true, null)
+        update(admin, id, "Trưởng Nhóm", "ROLE_ADMIN", true, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.staffId").doesNotExist());
         update(admin, UUID.randomUUID().toString(), "X", "ROLE_STAFF", true, null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void staffAccountWithoutProfileCreatesOne() throws Exception {
+        String email = uniqueEmail();
+        String phone = uniquePhone();
+        String created = mvc.perform(authed(post("/api/v1/admin/users"), adminToken()).content(json(
+                        "{'email':'%s','name':'Bùi An','role':'ROLE_STAFF','staffId':null,'phone':'%s'}".formatted(email, phone))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.user.staffPosition").value("Nhân viên"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(read(created, "$.data.user.staffCode")).matches("NV-\\d{3,}");
+
+        String staffList = body(get("/api/v1/admin/staff"), adminToken());
+        assertThat(first(staffList, "$.data[?(@.id=='%s')].accountEmail".formatted(read(created, "$.data.user.staffId")))).isEqualTo(email);
+        assertThat(first(staffList, "$.data[?(@.id=='%s')].phone".formatted(read(created, "$.data.user.staffId")))).isEqualTo(phone);
+    }
+
+    @Test
+    void staffAccountWithoutProfileNeedsPhone() throws Exception {
+        mvc.perform(authed(post("/api/v1/admin/users"), adminToken()).content(json(
+                        "{'email':'%s','name':'Thiếu Số','role':'ROLE_STAFF','staffId':null}".formatted(uniqueEmail()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", org.hamcrest.Matchers.hasItem("phone")));
+    }
+
+    @Test
+    void staffAccountCannotBeUnlinked() throws Exception {
+        String id = read(createdBody(uniqueEmail(), "ROLE_STAFF", null), "$.data.user.id");
+        update(adminToken(), id, "Nhân Viên", "ROLE_STAFF", true, null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", org.hamcrest.Matchers.hasItem("staffId")));
+    }
+
+    @Test
+    void adminAccountNeedsNoProfile() throws Exception {
+        mvc.perform(authed(post("/api/v1/admin/users"), adminToken()).content(json(
+                        "{'email':'%s','name':'Quản Lý Hai','role':'ROLE_ADMIN','staffId':null}".formatted(uniqueEmail()))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.user.staffCode").doesNotExist());
+    }
+
+    @Test
+    void staffListShowsLinkedAccount() throws Exception {
+        String admin = adminToken();
+        String staffList = body(get("/api/v1/admin/staff"), admin);
+        assertThat(first(staffList, "$.data[?(@.name=='Hương Sale')].accountEmail")).isEqualTo(STAFF_EMAIL);
+        String lonely = newStaffId(admin);
+        assertThat(first(body(get("/api/v1/admin/staff"), admin), "$.data[?(@.id=='%s')].accountEmail".formatted(lonely))).isNull();
     }
 
     @Test

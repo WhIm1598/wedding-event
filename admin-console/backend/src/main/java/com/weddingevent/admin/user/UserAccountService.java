@@ -2,6 +2,7 @@ package com.weddingevent.admin.user;
 
 import com.weddingevent.admin.security.ConsoleAuthenticationConverter;
 import com.weddingevent.admin.security.CurrentStudio;
+import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.common.api.PageResponse;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.User;
@@ -11,9 +12,12 @@ import com.weddingevent.common.exception.ResourceNotFoundException;
 import com.weddingevent.common.repository.RefreshTokenRepository;
 import com.weddingevent.common.repository.StaffRepository;
 import com.weddingevent.common.repository.UserRepository;
+import com.weddingevent.common.support.CodeGenerator;
+import com.weddingevent.common.support.CodeGenerator.Code;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -35,11 +39,12 @@ public class UserAccountService {
     private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
     public record UserAccountDto(String id, String email, String name, Role role, String staffId, String staffName,
-            boolean isActive, Instant lastLoginAt) {
+            String staffCode, String staffPosition, boolean isActive, Instant lastLoginAt) {
         static UserAccountDto of(User u) {
             StaffMember s = u.getStaffMember();
             return new UserAccountDto(u.getId().toString(), u.getEmail(), u.getFullName(), u.getRole(),
-                    s == null ? null : s.getId().toString(), s == null ? null : s.getFullName(), u.isActive(), u.getLastLoginAt());
+                    s == null ? null : s.getId().toString(), s == null ? null : s.getFullName(),
+                    s == null ? null : s.getCode(), s == null ? null : s.getPosition(), u.isActive(), u.getLastLoginAt());
         }
     }
 
@@ -50,7 +55,9 @@ public class UserAccountService {
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(max = 100) String name,
             @NotNull Role role,
-            UUID staffId) {}
+            UUID staffId,
+            /** Only for a staff account without a profile: the new profile's phone (CR-24) */
+            @Pattern(regexp = StaffService.VN_PHONE, message = "Số điện thoại không hợp lệ") String phone) {}
 
     /** The edit form always sends every field; {@code staffId = null} unlinks the staff profile */
     public record UpdateUserRequest(
@@ -63,15 +70,17 @@ public class UserAccountService {
     private final StaffRepository staff;
     private final RefreshTokenRepository refreshTokens;
     private final PasswordEncoder passwordEncoder;
+    private final CodeGenerator codes;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public UserAccountService(UserRepository users, StaffRepository staff, RefreshTokenRepository refreshTokens,
-            PasswordEncoder passwordEncoder, Clock clock) {
+            PasswordEncoder passwordEncoder, CodeGenerator codes, Clock clock) {
         this.users = users;
         this.staff = staff;
         this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
+        this.codes = codes;
         this.clock = clock;
     }
 
@@ -101,7 +110,9 @@ public class UserAccountService {
         u.setRole(req.role());
         u.setStudioId(studioId);
         u.setVerified(true);
-        u.setStaffMember(linkableStaff(req.staffId(), null));
+        u.setStaffMember(req.role() == Role.ROLE_STAFF && req.staffId() == null
+                ? newStaffProfile(studioId, u.getFullName(), req.phone())
+                : linkableStaff(req.staffId(), null));
         String temporary = temporaryPassword(u);
         return new CreatedAccountDto(UserAccountDto.of(users.save(u)), temporary);
     }
@@ -118,6 +129,9 @@ public class UserAccountService {
         if (wasActiveAdmin && !staysActiveAdmin
                 && users.findActiveAdminsForUpdate(u.getStudioId()).stream().noneMatch(a -> !a.getId().equals(u.getId()))) {
             throw AppException.conflict("LAST_ADMIN", "Phải còn ít nhất một quản lý đang hoạt động");
+        }
+        if (req.role() == Role.ROLE_STAFF && req.staffId() == null) {
+            throw AppException.invalidField("staffId", "Tài khoản nhân viên phải gắn hồ sơ nhân sự");
         }
         if (u.isActive() && !req.isActive()) {
             refreshTokens.revokeAll(u.getId(), clock.instant());
@@ -152,6 +166,19 @@ public class UserAccountService {
         u.setPasswordHash(passwordEncoder.encode(password));
         u.setMustChangePassword(true);
         return password;
+    }
+
+    /** A staff account always has a staff profile, so its schedule and tasks reach it (CR-24) */
+    private StaffMember newStaffProfile(UUID studioId, String name, String phone) {
+        if (phone == null || phone.isBlank()) {
+            throw AppException.invalidField("phone", "Nhân viên cần số điện thoại để tạo hồ sơ nhân sự");
+        }
+        StaffMember s = new StaffMember();
+        s.setCode(codes.next(Code.STAFF, studioId));
+        s.setFullName(name);
+        s.setPhone(phone);
+        s.setPosition("Nhân viên");
+        return staff.save(s);
     }
 
     /** The staff row lock serializes two requests linking the same profile */

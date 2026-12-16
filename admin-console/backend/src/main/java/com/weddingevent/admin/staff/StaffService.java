@@ -4,6 +4,7 @@ import com.weddingevent.admin.security.CurrentStudio;
 import com.weddingevent.admin.support.DateRange;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.StaffTask;
+import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.domain.enums.StaffWorkStatus;
 import com.weddingevent.common.exception.ResourceNotFoundException;
@@ -11,6 +12,7 @@ import com.weddingevent.common.repository.BookingRepository.StaffBookingCount;
 import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.StaffRepository;
 import com.weddingevent.common.repository.StaffTaskRepository;
+import com.weddingevent.common.repository.UserRepository;
 import com.weddingevent.common.support.CodeGenerator.Code;
 import com.weddingevent.common.support.CodeGenerator;
 import jakarta.validation.constraints.NotBlank;
@@ -31,7 +33,8 @@ public class StaffService {
 
     public static final String VN_PHONE = "^0(3|5|7|8|9)[0-9]{8}$";
 
-    public record StaffDto(String id, String code, String name, String position, String phone, StaffWorkStatus workStatus, long completedThisMonth) {}
+    public record StaffDto(String id, String code, String name, String position, String phone, StaffWorkStatus workStatus, long completedThisMonth,
+            String accountEmail) {}
 
     public record TaskDto(String id, String staffId, String title, LocalDate dueDate, String notes, boolean completed) {
         static TaskDto of(StaffTask t) {
@@ -54,13 +57,16 @@ public class StaffService {
     private final StaffRepository staff;
     private final StaffTaskRepository tasks;
     private final BookingRepository bookings;
+    private final UserRepository users;
     private final CodeGenerator codes;
     private final Clock clock;
 
-    public StaffService(StaffRepository staff, StaffTaskRepository tasks, BookingRepository bookings, CodeGenerator codes, Clock clock) {
+    public StaffService(StaffRepository staff, StaffTaskRepository tasks, BookingRepository bookings, UserRepository users,
+            CodeGenerator codes, Clock clock) {
         this.staff = staff;
         this.tasks = tasks;
         this.bookings = bookings;
+        this.users = users;
         this.codes = codes;
         this.clock = clock;
     }
@@ -72,8 +78,11 @@ public class StaffService {
         DateRange month = DateRange.month(today);
         Map<UUID, Long> done = bookings.countPerStaffBetween(month.from(), today, BookingStatus.CANCELLED).stream()
                 .collect(Collectors.toMap(StaffBookingCount::getStaffId, StaffBookingCount::getTotal));
-        return staff.findAllByOrderByCodeAsc().stream()
-                .map(s -> toDto(s, done.getOrDefault(s.getId(), 0L)))
+        List<StaffMember> all = staff.findAllByOrderByCodeAsc();
+        Map<UUID, String> emails = users.findByStaffMemberIdIn(all.stream().map(StaffMember::getId).toList()).stream()
+                .collect(Collectors.toMap(u -> u.getStaffMember().getId(), User::getEmail));
+        return all.stream()
+                .map(s -> toDto(s, done.getOrDefault(s.getId(), 0L), emails.get(s.getId())))
                 .toList();
     }
 
@@ -84,7 +93,7 @@ public class StaffService {
         s.setFullName(req.name().trim());
         s.setPhone(req.phone());
         s.setPosition(req.position().trim());
-        return toDto(staff.save(s), 0);
+        return toDto(staff.save(s), 0, null);
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +129,8 @@ public class StaffService {
         return staff.findById(id).orElseThrow(() -> new ResourceNotFoundException("nhân sự", id));
     }
 
-    private static StaffDto toDto(StaffMember s, long completed) {
-        return new StaffDto(s.getId().toString(), s.getCode(), s.getFullName(), s.getPosition(), s.getPhone(), s.getWorkStatus(), completed);
+    private static StaffDto toDto(StaffMember s, long completed, String accountEmail) {
+        return new StaffDto(s.getId().toString(), s.getCode(), s.getFullName(), s.getPosition(), s.getPhone(), s.getWorkStatus(), completed,
+                accountEmail);
     }
 }

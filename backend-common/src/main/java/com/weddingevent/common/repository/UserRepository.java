@@ -44,6 +44,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByStaffMemberId(UUID staffMemberId);
 
+    /** Login accounts of these staff profiles (FN-ADM-STAFF-01 accountEmail) */
+    List<User> findByStaffMemberIdIn(Collection<UUID> staffMemberIds);
+
     /** Row lock for the admin login, so concurrent wrong attempts all count (FN-ADM-AUTH-01 step 3) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where lower(u.email) = lower(:email)")
