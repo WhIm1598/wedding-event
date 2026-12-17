@@ -42,17 +42,19 @@ public class ContractService {
     public record ContractDto(
             String id, String contractNumber, String customerName, String phone, boolean hasZalo, String packageName,
             BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount, LocalDate contractDate,
-            ContractStatus status, String notes, Instant deliveredAt) {
+            LocalDate eventDate, String customerAddress, ContractStatus status, String notes, Instant deliveredAt) {
         static ContractDto of(Contract c) {
             return new ContractDto(c.getId().toString(), c.getContractNumber(), c.getCustomerName(), c.getPhone(), c.isHasZalo(),
                     c.getPackageName(), c.getTotalAmount(), c.getPaidAmount(), c.getRemainingAmount(), c.getContractDate(),
-                    c.getStatus(), c.getNotes(), c.getDeliveredAt());
+                    c.getEventDate(), c.getCustomerAddress(), c.getStatus(), c.getNotes(), c.getDeliveredAt());
         }
     }
 
     public record CreateContractRequest(
             @NotBlank @Size(max = 100) String customerName,
             @NotBlank @Pattern(regexp = StaffService.VN_PHONE, message = "Số điện thoại không hợp lệ") String phone,
+            @NotBlank @Size(max = 255) String customerAddress,
+            @NotNull LocalDate eventDate,
             @NotNull UUID servicePackageId,
             @NotNull @Positive BigDecimal totalAmount,
             @NotNull @PositiveOrZero BigDecimal depositAmount,
@@ -103,10 +105,13 @@ public class ContractService {
         if (req.depositAmount().compareTo(req.totalAmount()) > 0) {
             throw AppException.badRequest("DEPOSIT_EXCEEDS_TOTAL", "Tiền cọc không được lớn hơn tổng giá trị hợp đồng");
         }
+        LocalDate today = LocalDate.now(clock);
+        if (req.eventDate().isBefore(today)) {
+            throw AppException.badRequest("BAD_REQUEST", "Ngày cưới không được trước ngày hôm nay");
+        }
         ServicePackage pkg = packages.findByIdAndStudioId(req.servicePackageId(), CurrentStudio.require())
                 .orElseThrow(() -> new ResourceNotFoundException("gói dịch vụ", req.servicePackageId()));
         Lead lead = leads.findFirstByPhoneOrderByCreatedAtDesc(req.phone()).orElse(null);
-        LocalDate today = LocalDate.now(clock);
 
         Contract c = new Contract();
         c.setContractNumber(codes.next(Code.CONTRACT, CurrentStudio.require()));
@@ -118,6 +123,8 @@ public class ContractService {
         c.setTotalAmount(req.totalAmount());
         c.setRemainingAmount(req.totalAmount());
         c.setContractDate(today);
+        c.setEventDate(req.eventDate());
+        c.setCustomerAddress(req.customerAddress().trim());
         c.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().trim());
         c = contracts.save(c);
 

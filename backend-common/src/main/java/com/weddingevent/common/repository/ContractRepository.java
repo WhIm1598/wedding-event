@@ -22,6 +22,17 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     boolean existsByLeadId(UUID leadId);
 
+    record LeadEventDate(UUID leadId, LocalDate eventDate) {}
+
+    /** Per customer: their next wedding date from {@code today} on, else the latest past one; none without a dated contract */
+    @Query("""
+            select new com.weddingevent.common.repository.ContractRepository$LeadEventDate(c.lead.id,
+                coalesce(min(case when c.eventDate >= :today then c.eventDate end), max(c.eventDate)))
+            from Contract c
+            where c.lead.id in :leadIds and c.eventDate is not null
+            group by c.lead.id""")
+    List<LeadEventDate> findEventDates(@Param("leadIds") Collection<UUID> leadIds, @Param("today") LocalDate today);
+
     /** A package used by a contract can only be switched off (FN-ADM-PKG-01) */
     boolean existsByServicePackageId(UUID servicePackageId);
 

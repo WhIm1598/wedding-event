@@ -181,6 +181,8 @@ export interface Lead {
   interest: string;
   stage: LeadStage;
   createdAt: string;
+  /** From the customer's contracts: the next wedding date, else the latest past one */
+  eventDate?: string | null;
 }
 
 export type CreateLeadRequest = Pick<Lead, 'name' | 'phone' | 'hasZalo' | 'interest'>;
@@ -200,6 +202,9 @@ export interface Contract {
   paidAmount: number;
   remainingAmount: number;
   contractDate: string;
+  /** Wedding day, or the day rented items are used; null only on contracts before CR-01, like customerAddress */
+  eventDate: string | null;
+  customerAddress: string | null;
   status: ContractStatus;
   notes?: string;
   /** ISO timestamp of "Xác nhận bàn giao"; set with remainingAmount > 0 = delivered but still owing */
@@ -209,6 +214,8 @@ export interface Contract {
 export interface CreateContractRequest {
   customerName: string;
   phone: string;
+  customerAddress: string;
+  eventDate: string;
   servicePackageId: string;
   totalAmount: number;
   depositAmount: number;

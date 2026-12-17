@@ -171,11 +171,11 @@ public class DemoDataSeeder implements ApplicationRunner {
         Lead huy = lead("Trần Văn Huy", "0988889999", true, "Gói Lễ Ăn Hỏi", LeadStage.COMPLETED);
         Lead hoangC = lead("Lê Hoàng C", "0911223344", false, "Gói Tiêu Chuẩn", LeadStage.IN_PROGRESS);
 
-        Contract hd102 = contract(lan, diamond, today.minusDays(20), ContractStatus.IN_PROGRESS);
+        Contract hd102 = contract(lan, diamond, today.minusDays(20), today.plusDays(23), ContractStatus.IN_PROGRESS);
         // Delivered before the final payment, so that payment completes it (§1.6: paid in full AND delivered)
-        Contract hd103 = contract(huy, engagement, today.minusDays(45), ContractStatus.IN_PROGRESS);
+        Contract hd103 = contract(huy, engagement, today.minusDays(45), today.minusDays(43), ContractStatus.IN_PROGRESS);
         hd103.setDeliveredAt(today.minusDays(41).atStartOfDay(clock.getZone()).toInstant());
-        Contract hd104 = contract(hoangC, standard, today.minusDays(3), ContractStatus.DRAFT);
+        Contract hd104 = contract(hoangC, standard, today.minusDays(3), today.plusDays(75), ContractStatus.DRAFT);
         finance.record(TransactionType.INCOME, money(10_000_000), "Doanh thu HĐ", "Thanh toán cọc hợp đồng " + hd102.getContractNumber(), hd102, today.minusDays(20));
         finance.record(TransactionType.INCOME, money(6_000_000), "Doanh thu HĐ", "Tất toán hợp đồng " + hd103.getContractNumber(), hd103, today.minusDays(40));
         finance.record(TransactionType.INCOME, money(2_500_000), "Doanh thu HĐ", "Thanh toán cọc hợp đồng Lê Hoàng C", hd104, today);
@@ -287,7 +287,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         return leads.save(l);
     }
 
-    private Contract contract(Lead lead, ServicePackage pkg, LocalDate date, ContractStatus status) {
+    private Contract contract(Lead lead, ServicePackage pkg, LocalDate date, LocalDate eventDate, ContractStatus status) {
         Contract c = new Contract();
         c.setContractNumber(codes.next(Code.CONTRACT, studioId));
         c.setLead(lead);
@@ -298,6 +298,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         c.setTotalAmount(pkg.getPrice());
         c.setRemainingAmount(pkg.getPrice());
         c.setContractDate(date);
+        c.setEventDate(eventDate);
+        c.setCustomerAddress("45 Lê Lợi, Q1, TP.HCM");
         c.setStatus(status);
         return contracts.save(c);
     }

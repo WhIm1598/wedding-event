@@ -8,6 +8,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
+import { todayISO } from '@/lib/date';
 import { formatVND, parseMoney } from '@/lib/format';
 
 interface Props {
@@ -59,6 +60,8 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
       await contractsApi.create({
         customerName: String(fd.get('customerName')),
         phone: String(fd.get('phone')),
+        customerAddress: String(fd.get('customerAddress')),
+        eventDate: String(fd.get('eventDate')),
         servicePackageId: packageId,
         totalAmount: total,
         depositAmount: deposit,
@@ -89,6 +92,17 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
             <div>
               <Label required>Số Zalo / Điện thoại</Label>
               <Input name="phone" type="tel" pattern="0[35789][0-9]{8}" className="text-sm" required />
+            </div>
+            <div className="col-span-2">
+              <Label required>Địa chỉ</Label>
+              <Input name="customerAddress" maxLength={255} className="text-sm" aria-label="Địa chỉ" required />
+            </div>
+            <div className="col-span-2">
+              <Label required>Ngày cưới</Label>
+              <Input name="eventDate" type="date" min={todayISO()} className="text-sm" aria-label="Ngày cưới" aria-describedby="event-date-hint" required />
+              <p id="event-date-hint" className="mt-1 text-xs text-slate-500">
+                Hợp đồng chỉ thuê đồ: nhập ngày sử dụng đồ.
+              </p>
             </div>
           </div>
         </div>

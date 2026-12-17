@@ -74,6 +74,14 @@ public class Contract extends StudioOwnedEntity {
     @Column(name = "contract_date", nullable = false)
     private LocalDate contractDate;
 
+    /** The wedding day, or the day the items are used for a rental-only contract; null only on contracts before CR-01 */
+    @Column(name = "event_date")
+    private LocalDate eventDate;
+
+    /** Null only on contracts before CR-01 */
+    @Column(name = "customer_address")
+    private String customerAddress;
+
     @Column(name = "pdf_file_url")
     private String pdfFileUrl;
 

@@ -1,3 +1,5 @@
+import { daysUntil } from './date';
+
 const vndFormatter = new Intl.NumberFormat('vi-VN');
 
 /** 25000000 -> "25.000.000đ" */
@@ -11,6 +13,12 @@ export const formatDate = (iso: string | null | undefined): string => {
   if (!iso) return '—';
   const [y, m, d] = iso.slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
+};
+
+/** Wedding date -> "Còn 23 ngày" / "Hôm nay" / "Đã cưới" (CR-01) */
+export const weddingCountdown = (iso: string): string => {
+  const days = daysUntil(iso);
+  return days > 0 ? `Còn ${days} ngày` : days === 0 ? 'Hôm nay' : 'Đã cưới';
 };
 
 /** "14:30" -> { time: "02:30", period: "PM" } */

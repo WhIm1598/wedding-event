@@ -4,11 +4,17 @@ import { ApiError, http } from './http';
 import { db, delay, nextId } from './mock/db';
 import type { CreateLeadRequest, Lead, LeadStage } from '@/types';
 
+/** Mock contracts link to customers by phone */
+const nextWedding = (phone: string): string | null => {
+  const dates = db.contracts.flatMap((c) => (c.phone === phone && c.eventDate ? [c.eventDate] : [])).sort();
+  return dates.find((d) => d >= todayISO()) ?? dates[dates.length - 1] ?? null;
+};
+
 export const crmApi = {
   /** GET /admin/crm/pipeline (FN-ADM-CRM-01) */
   getPipeline(): Promise<Lead[]> {
     if (!env.useMock) return http.get('/admin/crm/pipeline');
-    return delay(db.leads);
+    return delay(db.leads.map((l) => ({ ...l, eventDate: nextWedding(l.phone) })));
   },
 
   /** POST /admin/crm/customers */

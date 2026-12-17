@@ -57,7 +57,7 @@ class DashboardAndMiscApiTest extends IntegrationTest {
         String admin = adminToken();
         String pkgs = mvc.perform(authed(get("/api/v1/admin/packages"), admin)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         mvc.perform(authed(post("/api/v1/admin/contracts"), admin).content(json("""
-                        {'customerName':'Khoa & Vy','phone':'%s','servicePackageId':'%s','totalAmount':6000000,'depositAmount':0}
+                        {'customerName':'Khoa & Vy','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':6000000,'depositAmount':0}
                         """.formatted(phone, read(pkgs, "$.data[0].id")))))
                 .andExpect(status().isCreated());
         mvc.perform(authed(patch(stageUrl), staff).content(json("{'stage':'COMPLETED'}")))

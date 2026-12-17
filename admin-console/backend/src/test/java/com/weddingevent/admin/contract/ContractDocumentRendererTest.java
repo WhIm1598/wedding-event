@@ -60,4 +60,12 @@ class ContractDocumentRendererTest {
         byte[] pdf = renderer.pdf(contract(), studio(true));
         assertThat(new String(Arrays.copyOf(pdf, 4), StandardCharsets.US_ASCII)).isEqualTo("%PDF");
     }
+
+    @Test
+    void theCustomersAddressIsPrintedEscapedWhenThereIsOne() throws Exception {
+        Contract c = contract();
+        assertThat(renderer.html(c, studio(false))).containsOnlyOnce("Địa chỉ:"); // the studio's
+        c.setCustomerAddress("45 Lê Lợi <Q1>");
+        assertThat(renderer.html(c, studio(false))).contains("Địa chỉ: 45 Lê Lợi &lt;Q1&gt;");
+    }
 }

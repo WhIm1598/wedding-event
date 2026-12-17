@@ -21,6 +21,9 @@ export const addMonths = (iso: string, months: number): string => {
   return toISODate(new Date(d.getFullYear(), d.getMonth() + months, 1));
 };
 
+/** Whole days from today; negative = past */
+export const daysUntil = (iso: string): number => Math.round((parseISODate(iso).getTime() - parseISODate(todayISO()).getTime()) / 86_400_000);
+
 /** Monday-based week range containing the date */
 export const weekRange = (iso: string): [string, string] => {
   const d = parseISODate(iso);

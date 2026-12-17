@@ -85,7 +85,7 @@ public class ContractDocumentRenderer {
                 </tr></table>
                 <h1>HỢP ĐỒNG DỊCH VỤ CƯỚI</h1>
                 <h3>ĐẠI DIỆN KHÁCH HÀNG (BÊN A)</h3>
-                <table class="grid"><tr><td>Họ và tên: %s</td><td>Số điện thoại: %s</td></tr></table>
+                <table class="grid"><tr><td>Họ và tên: %s</td><td>Số điện thoại: %s</td></tr>%s</table>
                 <h3>ĐẠI DIỆN STUDIO (BÊN B)</h3>
                 <table class="grid">
                   <tr><td>Đơn vị: %s</td><td>Mã số thuế: %s</td></tr>
@@ -111,6 +111,7 @@ public class ContractDocumentRenderer {
                 FONT_FAMILY,
                 logo(studio), esc(studio.getName()), esc(c.getContractNumber()), VndFormatter.date(c.getContractDate()),
                 esc(c.getCustomerName()), esc(c.getPhone()),
+                c.getCustomerAddress() == null ? "" : "<tr><td colspan=\"2\">Địa chỉ: " + esc(c.getCustomerAddress()) + "</td></tr>",
                 esc(studio.getName()), esc(studio.getTaxCode()), esc(studio.getLegalRepresentative()), esc(studio.getAddress()),
                 esc(c.getPackageName()), notes, VndFormatter.vnd(c.getTotalAmount()),
                 schedule,
