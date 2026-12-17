@@ -22,7 +22,7 @@ type ViewType = 'kanban' | 'table';
 
 export function CustomersPage() {
   const { contractsVersion } = useLayout();
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const showToast = useToast();
   const [params, setParams] = useSearchParams();
   const viewType: ViewType = params.get('view') === 'kanban' ? 'kanban' : 'table';
@@ -81,9 +81,11 @@ export function CustomersPage() {
                 <List size={16} className="mr-1.5" /> Hợp Đồng
               </button>
             </div>
-            <Button onClick={() => setIsCreateOpen(true)} className="shadow-rose-200">
-              <Plus size={18} className="mr-2" /> Thêm Mới
-            </Button>
+            {can('CUSTOMER_MANAGE') && (
+              <Button onClick={() => setIsCreateOpen(true)} className="shadow-rose-200">
+                <Plus size={18} className="mr-2" /> Thêm Mới
+              </Button>
+            )}
           </>
         }
       />
@@ -94,12 +96,12 @@ export function CustomersPage() {
       {!active.loading &&
         !active.error &&
         (viewType === 'kanban' ? (
-          <LeadKanban leads={leads.data ?? []} onMove={moveLead} />
+          <LeadKanban leads={leads.data ?? []} onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined} />
         ) : (
           <ContractTable
             contracts={contracts.data ?? []}
             onExport={setExporting}
-            onDeliver={isAdmin ? deliver : undefined}
+            onDeliver={can('CONTRACT_DELIVER') ? deliver : undefined}
             deliveringId={deliveringId}
           />
         ))}

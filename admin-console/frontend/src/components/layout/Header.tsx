@@ -4,7 +4,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { NotificationBell } from './NotificationBell';
 
 export function Header({ onOpenMenu, onCreateContract }: { onOpenMenu: () => void; onCreateContract: () => void }) {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
 
   return (
     <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-10">
@@ -17,7 +17,7 @@ export function Header({ onOpenMenu, onCreateContract }: { onOpenMenu: () => voi
 
       <div className="flex items-center gap-3 sm:gap-4">
         <NotificationBell />
-        {isAdmin && (
+        {can('CONTRACT_CREATE') && (
           <button
             onClick={onCreateContract}
             className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all shadow-sm hidden sm:flex items-center gap-2"

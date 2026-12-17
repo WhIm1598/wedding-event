@@ -3,6 +3,7 @@ import { CheckCircle2, Plus } from 'lucide-react';
 import { errorMessage } from '@/api/http';
 import { packagesApi } from '@/api/packages.api';
 import { useAsync } from '@/hooks/useAsync';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,9 @@ import type { ServicePackage } from '@/types';
 
 export function PackagesPage() {
   const showToast = useToast();
+  const { can } = useAuth();
+  // The same dialog edits and deletes
+  const canOpenForm = can('PACKAGE_UPDATE') || can('PACKAGE_DELETE');
   const [editing, setEditing] = useState<ServicePackage | 'new' | null>(null);
   const { data: packages = [], loading, error, reload, setData } = useAsync(() => packagesApi.list());
 
@@ -37,9 +41,11 @@ export function PackagesPage() {
         title="Quản lý Gói Dịch Vụ"
         description="Thiết lập giá và chi tiết các gói chụp, makeup, thuê đồ."
         actions={
-          <Button onClick={() => setEditing('new')}>
-            <Plus size={18} className="mr-2" /> Tạo Gói Mới
-          </Button>
+          can('PACKAGE_CREATE') && (
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={18} className="mr-2" /> Tạo Gói Mới
+            </Button>
+          )
         }
       />
 
@@ -50,8 +56,8 @@ export function PackagesPage() {
         {packages.map((pkg) => (
           <Card
             key={pkg.id}
-            onClick={() => setEditing(pkg)}
-            className={cn('flex flex-col overflow-hidden hover:border-rose-300 transition-colors cursor-pointer', !pkg.isActive && 'opacity-60')}
+            onClick={canOpenForm ? () => setEditing(pkg) : undefined}
+            className={cn('flex flex-col overflow-hidden', canOpenForm && 'hover:border-rose-300 transition-colors cursor-pointer', !pkg.isActive && 'opacity-60')}
           >
             <div className="h-32 bg-slate-100 relative p-6 flex flex-col justify-end overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-rose-100 to-slate-100 opacity-50" />
@@ -63,9 +69,13 @@ export function PackagesPage() {
             <div className="p-6 flex-1 flex flex-col">
               <h3 className="text-lg font-bold text-slate-900 leading-tight mb-4">
                 {/* The button makes the card reachable by keyboard; its click bubbles to the card */}
-                <button type="button" className="text-left hover:text-rose-700" aria-label={`Sửa ${pkg.name}`}>
-                  {pkg.name}
-                </button>
+                {canOpenForm ? (
+                  <button type="button" className="text-left hover:text-rose-700" aria-label={`Sửa ${pkg.name}`}>
+                    {pkg.name}
+                  </button>
+                ) : (
+                  pkg.name
+                )}
               </h3>
               <ul className="space-y-2 mb-6 flex-1">
                 {pkg.features.map((feature) => (
@@ -77,7 +87,7 @@ export function PackagesPage() {
               </ul>
               <label onClick={(e) => e.stopPropagation()} className="flex items-center justify-between py-2 px-3 border border-slate-200 rounded-lg text-sm font-medium text-slate-700">
                 {pkg.isActive ? 'Đang kinh doanh' : 'Tạm ngừng'}
-                <input type="checkbox" checked={pkg.isActive} onChange={() => toggleActive(pkg)} className="accent-rose-600 w-4 h-4" />
+                <input type="checkbox" checked={pkg.isActive} disabled={!can('PACKAGE_TOGGLE')} onChange={() => toggleActive(pkg)} className="accent-rose-600 w-4 h-4" />
               </label>
             </div>
           </Card>
@@ -91,6 +101,8 @@ export function PackagesPage() {
 
 function PackageFormModal({ pkg, onClose, onSaved }: { pkg: ServicePackage | null; onClose: () => void; onSaved: () => void }) {
   const showToast = useToast();
+  const { can } = useAuth();
+  const canSave = can(pkg ? 'PACKAGE_UPDATE' : 'PACKAGE_CREATE');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -135,8 +147,9 @@ function PackageFormModal({ pkg, onClose, onSaved }: { pkg: ServicePackage | nul
   const types = pkg && !PACKAGE_TYPES.includes(pkg.type) ? [pkg.type, ...PACKAGE_TYPES] : PACKAGE_TYPES;
 
   return (
-    <Modal isOpen onClose={onClose} title={pkg ? 'Sửa gói dịch vụ' : 'Tạo Gói Dịch Vụ Mới'}>
-      <form className="space-y-4" onSubmit={handleSubmit}>
+    <Modal isOpen onClose={onClose} title={pkg ? (canSave ? 'Sửa gói dịch vụ' : 'Gói dịch vụ') : 'Tạo Gói Dịch Vụ Mới'}>
+      <form onSubmit={handleSubmit}>
+        <fieldset disabled={!canSave} className="space-y-4">
         <Field label="Tên gói dịch vụ" required>
           <Input name="name" defaultValue={pkg?.name} placeholder="VD: Gói Chụp Phóng Sự" required />
         </Field>
@@ -153,11 +166,14 @@ function PackageFormModal({ pkg, onClose, onSaved }: { pkg: ServicePackage | nul
         <Field label="Mô tả chi tiết (Mỗi dòng 1 mục)">
           <Textarea name="features" defaultValue={pkg?.features.join('\n')} rows={4} placeholder="1 Thợ Chụp..." />
         </Field>
-        <Button type="submit" className="w-full mt-4" loading={submitting}>
-          Lưu Gói Dịch Vụ
-        </Button>
-        {pkg && (
-          <Button type="button" variant="ghost" className="w-full text-rose-600" disabled={submitting} onClick={remove}>
+        {canSave && (
+          <Button type="submit" className="w-full mt-4" loading={submitting}>
+            Lưu Gói Dịch Vụ
+          </Button>
+        )}
+        </fieldset>
+        {pkg && can('PACKAGE_DELETE') && (
+          <Button type="button" variant="ghost" className="w-full mt-4 text-rose-600" disabled={submitting} onClick={remove}>
             Xóa gói
           </Button>
         )}

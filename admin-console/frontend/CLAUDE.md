@@ -15,10 +15,11 @@ No state library, no form library, no test runner. Import alias `@/` = `src/`. U
 | `src/features/public/` | Pages without login, outside `AppLayout`: `PublicContractPage` (`/c/:token`, the Zalo link; mock link `/c/demo`) |
 | `src/components/ui/` | `Badge`, `Button`, `Card`, `Field/Input/Select/Textarea` (Form.tsx), `Modal`/`SlideOver`, `PageHeader`, `Spinner/ErrorState/EmptyState`, `LogoInput` (studio logo picker → data URL) |
 | `src/components/layout/` | `AppLayout` (+ `useLayout()` outlet context), `Sidebar`, `Header`, `GlobalSearch` (Ctrl+K), `NotificationBell` |
-| `src/app/router.tsx` | Routes; admin-only pages wrapped with `adminOnly(...)` |
-| `src/app/navigation.ts` | Sidebar menu + allowed roles per entry (`NAVIGATION`) |
+| `src/app/router.tsx` | Routes; restricted pages go through `guarded(path, el)`, which applies the rule of that path in `navigation.ts` |
+| `src/app/navigation.ts` | Sidebar menu + who may open each entry (`NAVIGATION`: `anyOf` permissions, `adminOnly`, or everyone; `canOpen`) |
 | `src/constants/labels.ts` | Enum → Vietnamese label + Badge variant maps, dropdown option lists |
-| `src/contexts/` | `useAuth()` (user, role, login/logout — logout revokes the refresh token; `setUser` after a password change), `useToast()` |
+| `src/constants/permissions.ts` | The permission toggles (CR-22, spec §1.5): groups + labels, the Leader / Nhân viên templates, `accessLabel(account)` |
+| `src/contexts/` | `useAuth()` (user, `can(permission)`, `isAdmin` only for accounts and settings, login/logout — logout revokes the refresh token; `setUser` after a password change), `useToast()` |
 | `src/features/auth/` | `LoginPage`, `ChangePasswordModal` (opened from the sidebar; `forced` when `user.mustChangePassword` — `AppLayout` then renders only that modal) |
 | `src/hooks/useAsync.ts` | `useAsync(fn, deps)` → `{ data, error, loading, reload, setData }` |
 | `src/lib/` | `format.ts` (`formatVND`, `formatDate`, `parseMoney`, …), `date.ts` (`todayISO`, `weekRange`, …), `cn.ts`, `image.ts` (`resizeToDataUrl`: shrink to 256 px PNG/JPEG ≤ 200 KB with a canvas) |
@@ -38,11 +39,11 @@ No state library, no form library, no test runner. Import alias `@/` = `src/`. U
    Add seed data to `mock/db.ts` for new entities.
 3. Build the UI in `src/features/<module>/` from the shared `ui/` components; load data with `useAsync`, read form values
    with `FormData`, report with `showToast(msg)` / `showToast(errorMessage(err), 'error')`, disable buttons while saving (`loading`).
-4. New page: route in `router.tsx` (+ `adminOnly` if staff must not see it) **and** entry in `navigation.ts` with the same roles.
+4. New page: entry in `navigation.ts` with the permissions that open it **and** route in `router.tsx` (`guarded` if restricted). Hide buttons with `can(...)`.
 5. New enum: labels + badge colours in `constants/labels.ts`.
 
 ## Rules
-- Role-based access is enforced by the backend; the UI only hides what a role can't use (see spec §1.5).
+- Access is enforced by the backend; the UI only hides what the account's permissions don't cover (see spec §1.5).
 - Never call `fetch` directly or put URLs in components — always go through `src/api`.
 - Optimistic updates must revert on error (see `CustomersPage.moveLead`).
 - Check: `npm run build` (runs `tsc --noEmit` + Vite build) must pass.

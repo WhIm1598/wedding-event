@@ -1,10 +1,12 @@
 package com.weddingevent.admin.auth;
 
 import com.weddingevent.common.domain.User;
+import com.weddingevent.common.domain.enums.Permission;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.Set;
 
 public final class AuthDtos {
 
@@ -25,10 +27,11 @@ public final class AuthDtos {
 
     public static final String PASSWORD_POLICY = "^(?=.*\\p{L})(?=.*\\d).*$";
 
-    public record AuthUserDto(String id, String name, String email, String role, boolean mustChangePassword, String staffId) {
+    public record AuthUserDto(String id, String name, String email, String role, boolean mustChangePassword, String staffId,
+            Set<Permission> permissions) {
         public static AuthUserDto of(User u) {
             return new AuthUserDto(u.getId().toString(), u.getFullName(), u.getEmail(), u.getRole().name(), u.isMustChangePassword(),
-                    u.getStaffMember() == null ? null : u.getStaffMember().getId().toString());
+                    u.getStaffMember() == null ? null : u.getStaffMember().getId().toString(), u.effectivePermissions());
         }
     }
 

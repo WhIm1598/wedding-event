@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.2  
+**Phiên bản:** 1.2.3  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -23,6 +23,7 @@
 | 1.2.0 | **Nhiều studio** (ADR-0001): một DB chung, `studio_id` trên dữ liệu studio, Hibernate `@TenantId` lọc tự động; vai trò `ROLE_PLATFORM_ADMIN` và Module 5B (FN-PLT-01..03: tạo, tạm ngưng/gia hạn studio, thêm quản lý); mã lỗi `STUDIO_SUSPENDED`; JWT claim `studioId`; mã `NV-/HD-/TRX-` đánh số riêng từng studio (`studio_counters`, `HD-%03d`); `studio_settings` theo studio; tài khoản đầu tiên của DB mới là platform admin; danh mục mobile gồm gói của mọi studio đang hoạt động. Migration V18 gán toàn bộ dữ liệu cũ cho studio đầu tiên. |
 | 1.2.1 | Tạo studio đầy đủ: FN-PLT-01 nhận `admins` (1–10 quản lý), thông tin hợp đồng tuỳ chọn và `logo`, trả `admins[]`; FN-PLT-02 sửa thêm `name`, `logo`; logo studio (PNG/JPEG ≤ 200 KB, migration V19) ở FN-ADM-SET-01, menu trái, PDF hợp đồng và FN-PUB-CONTR-01. Vẫn hai quyền trong studio. |
 | 1.2.2 | Góp ý studio đợt 1 (`docs/features/change-requests/2026-12-14-studio-feedback.md`: CR-26, CR-24, CR-20; CR-28 chỉ giao diện): lịch hẹn lưu người tạo (migration V20, `createdById`), nhân viên thấy lịch mình tạo và không tự duyệt lịch đang chờ (FN-ADM-CAL-01/02/04); `user.staffId` (FN-ADM-AUTH-01); tài khoản nhân viên luôn gắn hồ sơ nhân sự, `phone`, `staffCode`, `staffPosition` (FN-ADM-USER-01), `accountEmail` (FN-ADM-STAFF-01); sửa và xóa gói, mã lỗi `PACKAGE_IN_USE` (FN-ADM-PKG-01); hợp đồng giữ bản chụp danh sách quyền lợi (migration V21, FN-ADM-CONTR-01). |
+| 1.2.3 | **Phân quyền theo từng tài khoản** (CR-22 phần 1): tài khoản `ROLE_STAFF` có danh sách quyền riêng (`permissions`, bảng `user_permissions`, migration V22), Quản lý bật/tắt từng quyền; mẫu Leader và Nhân viên; §1.5 viết lại, `permissions` trong FN-ADM-USER-01 và FN-ADM-AUTH-01/03. Vẫn hai vai trò trong studio. |
 
 ---
 
@@ -119,32 +120,36 @@
 | `/api/v1/public/**` | `admin-console/backend` | Trang hợp đồng công khai cho khách (§FN-PUB-CONTR-01), không cần đăng nhập, có rate-limit. |
 | `/` | `admin-console/frontend` | SPA, gồm route công khai `/c/{token}`. |
 
-### 1.5. Ma trận phân quyền Web Admin (RBAC) *(v1.1)*
-Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterChain` — chạy *trước* khi parse/validate body nên nhân viên luôn nhận `403` thay vì `400`; (2) `@PreAuthorize` trên controller (phòng thủ chiều sâu). "Của mình" = bản ghi gắn với `users.staff_member_id` của người gọi.
+### 1.5. Phân quyền Web Admin *(v1.1, viết lại ở v1.2.3 — CR-22)*
+**Quản lý** (`ROLE_ADMIN`) luôn có mọi quyền, không tắt bớt được. Mỗi tài khoản `ROLE_STAFF` có **danh sách quyền riêng** (`permissions`) do Quản lý bật/tắt ở FN-ADM-USER-01. "Leader" và "Nhân viên" chỉ là **mẫu** đánh dấu sẵn trên giao diện, không phải vai trò và không được lưu.
 
-| Chức năng | `ROLE_ADMIN` | `ROLE_STAFF` |
-| :--- | :---: | :---: |
-| Dashboard KPI, biểu đồ doanh thu | ✔ | ✖ (Dashboard nhân viên: lịch & việc hôm nay của mình) |
-| Lịch: xem | ✔ toàn studio | ✔ chỉ lịch của mình (bỏ qua `staffId` truyền lên) |
-| Lịch: tạo / sửa / hủy | ✔ | ✔ tạo; sửa/hủy ✖ |
-| Lịch: cập nhật trạng thái thực hiện | ✔ | ✔ lịch của mình (§FN-ADM-CAL-04) |
-| Gói dịch vụ: xem | ✔ | ✔ |
-| Gói dịch vụ: tạo / sửa / bật-tắt | ✔ | ✖ |
-| Kho: xem, tra cứu lịch trống, giữ lịch trang phục | ✔ | ✔ |
-| Kho: nhập mới / sửa / đổi trạng thái thủ công / hủy giữ lịch | ✔ | ✖ (hủy giữ lịch do mình tạo: ✔) |
-| Kho: giao / nhận trả trang phục | ✔ | ✔ |
-| Nhân sự: xem danh sách | ✔ | ✔ |
-| Nhân sự: tạo / sửa / đổi trạng thái; giao & quản lý công việc | ✔ | ✖ |
-| Công việc của mình: xem, đánh dấu hoàn thành | ✔ | ✔ |
-| CRM: xem, tạo, sửa, chuyển giai đoạn, ghi chú liên hệ | ✔ | ✔ |
-| CRM: xóa khách hàng | ✔ | ✖ |
-| Hợp đồng: xem, xem trước, tải PDF, chia sẻ Zalo | ✔ | ✔ |
-| Hợp đồng: tạo / sửa / hủy / xác nhận bàn giao / thu hồi link | ✔ | ✖ |
-| Sổ quỹ: xem, ghi thu/chi, hủy phiếu | ✔ | ✖ |
-| Thông báo, Tìm kiếm toàn cục | ✔ | ✔ (kết quả lọc theo quyền xem) |
-| Cài đặt studio: xem | ✔ | ✔ |
-| Cài đặt studio: sửa; Quản lý tài khoản; Nhật ký hệ thống | ✔ | ✖ |
-| Đổi mật khẩu của mình | ✔ | ✔ |
+Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterChain` — chạy *trước* khi parse/validate body nên người thiếu quyền luôn nhận `403 FORBIDDEN` thay vì `400`; (2) `@PreAuthorize` trên controller (phòng thủ chiều sâu). Quyền đọc từ DB ở mỗi request nên đổi quyền có hiệu lực **ngay ở request tiếp theo**, không cần đăng nhập lại. "Của mình" = bản ghi gắn với `users.staff_member_id` của người gọi.
+
+| Quyền (`Permission`) | Cho phép | Mẫu Leader | Mẫu Nhân viên |
+| :--- | :--- | :---: | :---: |
+| `DASHBOARD_VIEW` | KPI, biểu đồ doanh thu (FN-ADM-DASH-01/02); không có thì trang Tổng quan chỉ có lịch hôm nay | ✖ | ✖ |
+| `PACKAGE_CREATE` | Tạo gói dịch vụ | ✖ | ✖ |
+| `PACKAGE_UPDATE` | Sửa gói | ✖ | ✖ |
+| `PACKAGE_TOGGLE` | Bật/tắt kinh doanh gói | ✖ | ✖ |
+| `PACKAGE_DELETE` | Xóa gói | ✖ | ✖ |
+| `CONTRACT_CREATE` | Tạo hợp đồng | ✔ | ✖ |
+| `CONTRACT_DELIVER` | Xác nhận bàn giao, thu hồi link | ✔ | ✖ |
+| `FINANCE_VIEW` | Xem sổ quỹ, tổng hợp | ✖ | ✖ |
+| `FINANCE_CREATE` | Ghi phiếu thu, chi (kể cả thu cho hợp đồng) | ✖ | ✖ |
+| `BOOKING_VIEW_ALL` | Xem lịch toàn studio; không có thì chỉ thấy lịch được phân công cho mình hoặc do mình tạo | ✔ | ✖ |
+| `BOOKING_CREATE` | Tạo lịch hẹn | ✔ | ✔ |
+| `BOOKING_APPROVE` | Duyệt lịch đang chờ và đổi trạng thái lịch của bất kỳ ai; không có thì chỉ đổi lịch của mình đã được duyệt (FN-ADM-CAL-04) | ✔ | ✖ |
+| `ASSET_CREATE` | Nhập món mới vào kho | ✔ | ✖ |
+| `ASSET_RESERVE` | Giữ lịch trang phục | ✔ | ✔ |
+| `STAFF_CREATE` | Thêm hồ sơ nhân sự | ✖ | ✖ |
+| `TASK_MANAGE` | Xem, giao, đánh dấu, xóa công việc của nhân sự | ✔ | ✖ |
+| `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn | ✔ | ✔ |
+
+* **Mọi tài khoản studio:** xem gói dịch vụ, kho, danh sách nhân sự, CRM; hợp đồng (xem, xem trước, tải PDF, chia sẻ Zalo); thông báo, tìm kiếm; xem cài đặt studio; đổi mật khẩu của mình.
+* **Chỉ Quản lý, không trao được:** quản lý tài khoản và quyền (FN-ADM-USER-01), sửa cài đặt studio (FN-ADM-SET-01), Zalo OA (FN-ADM-SET-02). Ai trao được quyền thì có thể tự cấp cho mình mọi quyền.
+* **Cách đọc Phần B:** endpoint ghi `ROLE_ADMIN` nghĩa là Quản lý **hoặc** tài khoản có quyền tương ứng trong bảng trên; chỗ ghi `ROLE_STAFF` "chỉ của mình" áp dụng cho tài khoản không có quyền đó.
+* **Chức năng chưa làm** (sửa/hủy lịch, sửa/hủy hợp đồng, hủy phiếu, sửa kho, sửa nhân sự, xóa khách, nhật ký): quyền được thêm vào bảng cùng lúc với chức năng, mặc định **tắt** với tài khoản đã có; trước đó chỉ Quản lý.
+* **Bảng `user_permissions`** (V22): `user_id` (FK `users`, `ON DELETE CASCADE`), `permission` (VARCHAR 40), khóa chính (`user_id`, `permission`). Migration cấp mẫu Nhân viên cho mọi tài khoản `ROLE_STAFF` đã có.
 
 *(v1.2.0)* Mọi quyền trên chỉ trong **studio của người gọi** (ADR-0001). Vai trò thứ ba `ROLE_PLATFORM_ADMIN` (chủ nền tảng) chỉ dùng Module 5B `/api/v1/platform/**` (tạo, tạm ngưng/gia hạn studio, thêm quản lý) cùng `auth/me`, đổi mật khẩu, đăng xuất; không đọc được dữ liệu của studio nào.
 
@@ -664,6 +669,7 @@ flowchart LR
 * Frontend: chỉ một request refresh tại một thời điểm (single-flight); refresh thất bại → nếu tab khác vừa lưu cặp token mới thì dùng cặp đó, ngược lại xóa token và về trang đăng nhập.
 
 #### `FN-ADM-AUTH-03: Thông tin người dùng hiện tại` ✅
+* *(v1.2.3)* `user` (ở đây, `login`, `refresh`, `change-password`) có thêm `permissions`: các quyền đang có hiệu lực (§1.5); `ROLE_PLATFORM_ADMIN` → `[]`.
 * **Endpoint:** `GET /api/v1/admin/auth/me` → `user` như FN-ADM-AUTH-01.
 
 #### `FN-ADM-AUTH-04: Đăng xuất & Đổi mật khẩu` ✅
@@ -676,10 +682,12 @@ flowchart LR
 #### `FN-ADM-USER-01: Quản lý Tài khoản đăng nhập` ✅
 * **Quyền:** `ROLE_ADMIN`. Màn hình: *Cài đặt → Tài khoản*.
 * **Endpoints:**
-  * `GET /api/v1/admin/users?page&size&role&active` — phân trang (`size` mặc định 20, tối đa 100), chỉ tài khoản `ROLE_ADMIN`/`ROLE_STAFF` (không có tài khoản mobile). Item: `{ id, email, name, role, staffId, staffName, staffCode, staffPosition, isActive, lastLoginAt }` (`staffCode`, `staffPosition` *v1.2.2*).
-  * `POST /api/v1/admin/users` — `{ "email", "name", "role": "ROLE_STAFF|ROLE_ADMIN", "staffId": "uuid|null" }`. Sinh mật khẩu tạm 12 ký tự ngẫu nhiên (có chữ và số, bỏ ký tự dễ nhầm `0/O/1/l/I`), trả về **một lần**: `201 { user: <item>, temporaryPassword }`, `must_change_password = true`. Email trùng (không phân biệt hoa thường, kể cả tài khoản mobile) → `409 EMAIL_EXISTS`. `role` khác hai giá trị trên → `400`. *(v1.2.2)* Body nhận thêm `phone` (§1.1, tùy chọn). `ROLE_STAFF` luôn gắn hồ sơ nhân sự: không gửi `staffId` thì bắt buộc `phone` (thiếu → `400`, lỗi trường `phone`), hệ thống tự tạo hồ sơ `NV-xxx` với `name`, `phone`, `position = "Nhân viên"` rồi gắn vào tài khoản. `staffId` không tồn tại → `404`; mỗi nhân sự gắn tối đa 1 tài khoản → `409 STAFF_ALREADY_LINKED`.
+  * `GET /api/v1/admin/users?page&size&role&active` — phân trang (`size` mặc định 20, tối đa 100), chỉ tài khoản `ROLE_ADMIN`/`ROLE_STAFF` (không có tài khoản mobile). Item: `{ id, email, name, role, staffId, staffName, staffCode, staffPosition, isActive, lastLoginAt }` (`staffCode`, `staffPosition` *v1.2.2*), thêm `permissions` *(v1.2.3)*: các quyền đang có hiệu lực theo thứ tự bảng §1.5 (Quản lý: tất cả).
+  * `POST /api/v1/admin/users` — `{ "email", "name", "role": "ROLE_STAFF|ROLE_ADMIN", "staffId": "uuid|null", "permissions": ["BOOKING_CREATE", …] }`. Sinh mật khẩu tạm 12 ký tự ngẫu nhiên (có chữ và số, bỏ ký tự dễ nhầm `0/O/1/l/I`), trả về **một lần**: `201 { user: <item>, temporaryPassword }`, `must_change_password = true`. Email trùng (không phân biệt hoa thường, kể cả tài khoản mobile) → `409 EMAIL_EXISTS`. `role` khác hai giá trị trên → `400`. *(v1.2.2)* Body nhận thêm `phone` (§1.1, tùy chọn). `ROLE_STAFF` luôn gắn hồ sơ nhân sự: không gửi `staffId` thì bắt buộc `phone` (thiếu → `400`, lỗi trường `phone`), hệ thống tự tạo hồ sơ `NV-xxx` với `name`, `phone`, `position = "Nhân viên"` rồi gắn vào tài khoản. `staffId` không tồn tại → `404`; mỗi nhân sự gắn tối đa 1 tài khoản → `409 STAFF_ALREADY_LINKED`.
   * `PATCH /api/v1/admin/users/{id}` — `{ "name", "role", "isActive", "staffId" }`, **gửi đủ cả bốn trường** (`staffId: null` = bỏ gắn nhân sự; *(v1.2.2)* `ROLE_STAFF` không bỏ gắn được → `400`, lỗi trường `staffId`; riêng tài khoản cũ chưa từng gắn vẫn khóa được với `isActive: false`). Email không đổi được. Khóa tài khoản → thu hồi mọi refresh token. Trả item.
   * `POST /api/v1/admin/users/{id}/reset-password` — sinh mật khẩu tạm mới như trên (`{ user, temporaryPassword }`), bật lại `must_change_password`, mở khóa đăng nhập sai và thu hồi mọi refresh token.
+* *(v1.2.3)* **`permissions`** (§1.5) trong `POST` và `PATCH`: danh sách đầy đủ, thay toàn bộ danh sách cũ; giá trị lạ hoặc `null` trong danh sách → `400`. Bỏ trống trường: tài khoản mới, hoặc Quản lý vừa bị hạ xuống, nhận mẫu Nhân viên; nhân viên đang có thì giữ nguyên. Với `ROLE_ADMIN` trường này bị bỏ qua và quyền cũ bị xóa.
+  * Giao diện: chọn *Quản lý*, hoặc mẫu *Leader* / *Nhân viên* rồi bật/tắt từng ô. Danh sách hiện "Quản lý", "Leader", "Nhân viên", hoặc "Tùy chỉnh" khi khác cả hai mẫu. Menu và nút ẩn theo quyền; người đang mở trang thấy menu mới khi tải lại.
 * *(v1.2.0)* Chỉ thấy và sửa tài khoản **của studio mình**; tài khoản mới thuộc studio của người tạo. Email vẫn duy nhất trên toàn hệ thống (trùng với tài khoản của studio khác hay tài khoản mobile → `409 EMAIL_EXISTS`).
 * **Quy tắc:** Không tự khóa/hạ quyền chính mình → `409 CANNOT_MODIFY_SELF`. Mỗi studio luôn còn ≥ 1 `ROLE_ADMIN` đang active → `409 LAST_ADMIN`. Không xóa cứng tài khoản (giữ lịch sử nhật ký). *(v1.2, chưa làm — cùng §3.2)* Mọi thao tác ghi nhật ký.
 
@@ -859,8 +867,8 @@ flowchart LR
 
 #### `FN-ADM-CAL-04: Cập nhật trạng thái thực hiện` ✅
 * `PATCH /api/v1/admin/bookings/{id}/status` — `{ "status": "CONFIRMED|IN_PROGRESS|COMPLETED" }`, theo §1.6. Giá trị khác (`UPCOMING`, `CANCELLED` — hủy dùng FN-ADM-CAL-03) → `400 BAD_REQUEST` kèm lỗi trường `status`; lịch không tồn tại → `404`. Trả `BookingDto` đã cập nhật.
-* *(v1.2.2)* Lịch đang `UPCOMING` (chờ duyệt) chỉ `ROLE_ADMIN` chuyển được: `ROLE_STAFF` chuyển sang bất kỳ trạng thái nào → `403 FORBIDDEN` "Lịch hẹn đang chờ quản lý duyệt". Duyệt (`UPCOMING → CONFIRMED`) tạo thông báo "Lịch hẹn đã duyệt ✅".
-* `ROLE_STAFF` chỉ cập nhật lịch mình được phân công (nếu không → `403 FORBIDDEN`). Dùng trên điện thoại tại buổi chụp (UI tối giản, nút lớn).
+* *(v1.2.2)* Lịch đang `UPCOMING` (chờ duyệt) chỉ người có `BOOKING_APPROVE` *(v1.2.3)* chuyển được: người khác chuyển sang bất kỳ trạng thái nào → `403 FORBIDDEN` "Lịch hẹn đang chờ duyệt". Duyệt (`UPCOMING → CONFIRMED`) tạo thông báo "Lịch hẹn đã duyệt ✅".
+* Không có `BOOKING_APPROVE` thì chỉ cập nhật lịch mình được phân công (nếu không → `403 FORBIDDEN`). Dùng trên điện thoại tại buổi chụp (UI tối giản, nút lớn).
 * Lịch đầu tiên của hợp đồng chuyển `IN_PROGRESS` → hợp đồng `DEPOSITED → IN_PROGRESS`.
 
 ---

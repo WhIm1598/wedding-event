@@ -9,7 +9,7 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 `notification`, `search`, `settings` (+ `ZaloOaSettingsController`), `user` (FN-ADM-USER-01 login accounts), `platform` (FN-PLT-01..03, `/api/v1/platform/**`, ROLE_PLATFORM_ADMIN). Shared code:
 | Package | Contents |
 |---|---|
-| `security/` | `SecurityConfig` (URL rules, JWT encoder/decoder), `TokenService` (refresh tokens are `refresh_tokens` rows keyed by `jti`, rotated in `AuthService.refresh`), `ConsoleAuthenticationConverter` (reloads the account on every request: locked / role or staff link changed → 401; a temporary password grants only `PASSWORD_CHANGE_REQUIRED`, so routes not opened with `.authenticated()` answer 403 `PASSWORD_CHANGE_REQUIRED`), `CurrentUser.from(jwt)` (`id`, `role`, `staffMemberId`, `isAdmin()`), `SecurityErrorHandler` |
+| `security/` | `SecurityConfig` (URL rules, JWT encoder/decoder), `TokenService` (refresh tokens are `refresh_tokens` rows keyed by `jti`, rotated in `AuthService.refresh`), `ConsoleAuthenticationConverter` (reloads the account on every request: locked / role or staff link changed → 401; a temporary password grants only `PASSWORD_CHANGE_REQUIRED`, so routes not opened with `.authenticated()` answer 403 `PASSWORD_CHANGE_REQUIRED`), `CurrentUser.from(jwt)` (`id`, `role`, `staffMemberId`), `CurrentUser.can(Permission.X)` (the account's permissions, loaded as authorities on every request), `SecurityErrorHandler` |
 | `config/` | `AppProperties` (`app.*`: zone, jwt, cors, demo-data, `public-base-url` for customer links, `zalo` endpoint URLs), `TimeConfig` (`Clock` in Asia/Ho_Chi_Minh) |
 | `zalo/` | `ZaloOaClient` (OAuth v4 token refresh + ZNS send; Zalo answers 200 with `error ≠ 0`), `ZaloOaTokens.accessToken()` (the studio's OA token, refreshed in a `REQUIRES_NEW` transaction under the settings row lock — the refresh token is single-use). Tests fake Zalo with `ZaloStub` (`IntegrationTest.ZALO`) |
 | `contract/ContractShareService` + `PublicContractController` | Zalo sharing and the public `/api/v1/public/contracts/{token}` page (only the token's SHA-256 is stored) |
@@ -36,8 +36,10 @@ Tiny CRUD modules (crm, packages, settings) may use repositories directly from t
    missing rows: `new ResourceNotFoundException("khách hàng", id)`. Codes come from the spec's §1.3 table.
 4. Controller returns `ApiResponse.ok(data[, "message"])`; `@ResponseStatus(HttpStatus.CREATED)` on creates;
    `@Valid @RequestBody`; caller via `@AuthenticationPrincipal Jwt jwt` → `CurrentUser.from(jwt)`.
-5. Authorization (spec §1.5) in **two** places: a URL rule in `SecurityConfig.apiSecurity` for admin-only routes (so staff
-   get 403 before body validation) **and** `@PreAuthorize(SecurityConfig.ADMIN)` on the method. Staff "own data" filtering uses
+5. Authorization (spec §1.5) in **two** places: a URL rule in `SecurityConfig.apiSecurity` (`hasAuthority(Permission.X.name())`, so a
+   caller without it gets 403 before body validation) **and** `@PreAuthorize("hasAuthority('X')")` on the method. A new function
+   that staff may be given = a new `Permission` (enum, spec table, `constants/permissions.ts` in the web, a case in
+   `PermissionApiTest`), off for existing accounts. Accounts, studio settings and Zalo OA stay `SecurityConfig.ADMIN`. Staff "own data" filtering uses
    `CurrentUser.staffMemberId()` in the service.
 6. Integration test in `src/test/java/com/weddingevent/admin/` extending `IntegrationTest`: success, 400 field errors,
    403 for `staffToken()` on admin-only routes, each business error code. Use `uniqueFutureDate()` / `uniquePhone()` so tests

@@ -7,14 +7,17 @@ import { db, delay, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, CreateBookingRequest } from '@/types';
 
 export const bookingsApi = {
-  /** GET /admin/bookings/calendar?view&date&staffId (FN-ADM-CAL-01) — cancelled bookings are hidden */
-  getCalendar(view: CalendarView, date: string, staffId?: string): Promise<Booking[]> {
+  /** GET /admin/bookings/calendar?view&date&staffId (FN-ADM-CAL-01) — cancelled bookings are hidden; without BOOKING_VIEW_ALL only the caller's own */
+  async getCalendar(view: CalendarView, date: string, staffId?: string): Promise<Booking[]> {
     if (!env.useMock) return http.get('/admin/bookings/calendar', { view, date, staffId });
 
     const range: [string, string] = view === 'day' ? [date, date] : view === 'week' ? weekRange(date) : monthRange(date);
+    const me = await authApi.me();
+    const seesAll = me?.permissions.includes('BOOKING_VIEW_ALL');
+    const assignedTo = (b: Booking, id?: string | null) => b.assignedStaff.some((s) => s.id === id);
     const result = db.bookings
       .filter((b) => isWithin(b.date, range) && b.status !== 'CANCELLED')
-      .filter((b) => !staffId || b.assignedStaff.some((s) => s.id === staffId))
+      .filter((b) => (seesAll ? !staffId || assignedTo(b, staffId) : assignedTo(b, me?.staffId) || (!!me && b.createdById === me.id)))
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     return delay(result);
   },

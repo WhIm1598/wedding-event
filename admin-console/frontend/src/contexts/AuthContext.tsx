@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi } from '@/api/auth.api';
-import type { AuthUser, Role } from '@/types';
+import type { AuthUser, Permission, Role } from '@/types';
 
 interface AuthContextValue {
   user: AuthUser | null;
   initializing: boolean;
+  /** The manager: accounts and studio settings. For everything else ask {@link can} */
   isAdmin: boolean;
+  can: (permission: Permission) => boolean;
   login: (email: string, password: string) => Promise<void>;
   loginAsDemo: (role: Role) => Promise<void>;
   logout: () => void;
@@ -30,8 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const can = useCallback((permission: Permission) => !!user?.permissions.includes(permission), [user]);
+
   return (
-    <AuthContext.Provider value={{ user, initializing, isAdmin: user?.role === 'ROLE_ADMIN', login, loginAsDemo, logout, setUser }}>
+    <AuthContext.Provider value={{ user, initializing, isAdmin: user?.role === 'ROLE_ADMIN', can, login, loginAsDemo, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

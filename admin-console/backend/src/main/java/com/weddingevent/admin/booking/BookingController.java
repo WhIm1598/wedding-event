@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,14 +58,15 @@ public class BookingController {
         return ApiResponse.ok(service.calendar(calendarView, day, staffId, includeCancelled, CurrentUser.from(jwt)));
     }
 
-    /** Staff and admins can schedule appointments */
+    /** FN-ADM-CAL-02 */
     @PostMapping
+    @PreAuthorize("hasAuthority('BOOKING_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<BookingDto> create(@Valid @RequestBody CreateBookingRequest req, @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.ok(service.create(req, CurrentUser.from(jwt)), "Đã thêm lịch trình");
     }
 
-    /** Admins any booking, staff only their own (FN-ADM-CAL-04) */
+    /** Approvers any booking, others only their own (FN-ADM-CAL-04) */
     @PatchMapping("/{id}/status")
     public ApiResponse<BookingDto> updateStatus(@PathVariable UUID id, @Valid @RequestBody UpdateStatusRequest req,
             @AuthenticationPrincipal Jwt jwt) {

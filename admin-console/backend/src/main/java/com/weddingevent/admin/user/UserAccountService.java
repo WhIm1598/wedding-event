@@ -6,6 +6,7 @@ import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.common.api.PageResponse;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.User;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,12 +41,12 @@ public class UserAccountService {
     private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
     public record UserAccountDto(String id, String email, String name, Role role, String staffId, String staffName,
-            String staffCode, String staffPosition, boolean isActive, Instant lastLoginAt) {
+            String staffCode, String staffPosition, boolean isActive, Instant lastLoginAt, Set<Permission> permissions) {
         static UserAccountDto of(User u) {
             StaffMember s = u.getStaffMember();
             return new UserAccountDto(u.getId().toString(), u.getEmail(), u.getFullName(), u.getRole(),
                     s == null ? null : s.getId().toString(), s == null ? null : s.getFullName(),
-                    s == null ? null : s.getCode(), s == null ? null : s.getPosition(), u.isActive(), u.getLastLoginAt());
+                    s == null ? null : s.getCode(), s == null ? null : s.getPosition(), u.isActive(), u.getLastLoginAt(), u.effectivePermissions());
         }
     }
 
@@ -57,14 +59,20 @@ public class UserAccountService {
             @NotNull Role role,
             UUID staffId,
             /** Only for a staff account without a profile: the new profile's phone (CR-24) */
-            @Pattern(regexp = StaffService.VN_PHONE, message = "Số điện thoại không hợp lệ") String phone) {}
+            @Pattern(regexp = StaffService.VN_PHONE, message = "Số điện thoại không hợp lệ") String phone,
+            /** Staff only (CR-22); left out = the staff template. A manager has every permission anyway */
+            Set<@NotNull Permission> permissions) {}
 
-    /** The edit form always sends every field; {@code staffId = null} unlinks the staff profile */
+    /**
+     * The edit form always sends every field; {@code staffId = null} unlinks the staff profile. Without
+     * {@code permissions} (web tabs from before CR-22) a staff account keeps its list.
+     */
     public record UpdateUserRequest(
             @NotBlank @Size(max = 100) String name,
             @NotNull Role role,
             @NotNull Boolean isActive,
-            UUID staffId) {}
+            UUID staffId,
+            Set<@NotNull Permission> permissions) {}
 
     private final UserRepository users;
     private final StaffRepository staff;
@@ -107,6 +115,7 @@ public class UserAccountService {
         User u = new User();
         u.setEmail(email);
         u.setFullName(req.name().trim());
+        grant(u, req.role(), req.permissions());
         u.setRole(req.role());
         u.setStudioId(studioId);
         u.setVerified(true);
@@ -139,10 +148,21 @@ public class UserAccountService {
             refreshTokens.revokeAll(u.getId(), clock.instant());
         }
         u.setFullName(req.name().trim());
+        grant(u, req.role(), req.permissions());
         u.setRole(req.role());
         u.setActive(req.isActive());
         u.setStaffMember(linkableStaff(req.staffId(), u.getId()));
         return UserAccountDto.of(u);
+    }
+
+    /** Call before the role changes: becoming staff without a list starts from the template, not from old grants */
+    private static void grant(User u, Role role, Set<Permission> requested) {
+        Set<Permission> granted = role == Role.ROLE_ADMIN ? Set.of()
+                : requested != null ? requested
+                : u.getRole() == Role.ROLE_STAFF ? Set.copyOf(u.getPermissions())
+                : Permission.STAFF_TEMPLATE;
+        u.getPermissions().retainAll(granted);
+        u.getPermissions().addAll(granted);
     }
 
     /** New temporary password; every session of the account ends */

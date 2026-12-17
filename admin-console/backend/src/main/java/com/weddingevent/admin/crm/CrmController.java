@@ -19,6 +19,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -64,6 +65,7 @@ public class CrmController {
     }
 
     @PostMapping("/customers")
+    @PreAuthorize("hasAuthority('CUSTOMER_MANAGE')")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public ApiResponse<LeadDto> create(@Valid @RequestBody CreateLeadRequest req) {
@@ -76,6 +78,7 @@ public class CrmController {
     }
 
     @PatchMapping("/customers/{id}/stage")
+    @PreAuthorize("hasAuthority('CUSTOMER_MANAGE')")
     @Transactional
     public ApiResponse<LeadDto> updateStage(@PathVariable UUID id, @Valid @RequestBody UpdateStageRequest req) {
         Lead lead = leads.findById(id).orElseThrow(() -> new ResourceNotFoundException("khách hàng", id));

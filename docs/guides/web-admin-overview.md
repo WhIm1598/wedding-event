@@ -24,7 +24,7 @@ Ngoài web admin:
 |---|---|---|
 | **Quản trị nền tảng** | Người bán/cho thuê web admin | Chỉ danh sách studio, hạn thuê bao, số quản lý. **Không** xem được dữ liệu bên trong studio |
 | **Quản lý** (studio) | Chủ hoặc quản lý studio | Toàn bộ dữ liệu và cài đặt của studio mình |
-| **Nhân viên** (studio) | Thợ chụp, makeup, sale… | Phần việc hằng ngày, không thấy tiền và cài đặt |
+| **Nhân viên** (studio) | Leader, thợ chụp, makeup, sale… | Những gì Quản lý bật cho từng người (mục 3.4); mặc định là phần việc hằng ngày, không thấy sổ thu chi và doanh thu |
 
 ---
 
@@ -90,17 +90,23 @@ Khách hỏi → CRM: Mới hỏi → Đang tư vấn → Chờ cọc
 | **Kế toán** | Sổ thu chi (TRX-001…), tổng thu/chi/lãi tháng | Khoản thu gắn hợp đồng trừ công nợ; không thu quá số còn nợ; hợp đồng đã hoàn thành không thu thêm |
 | **Thông báo, tìm kiếm** | Chuông (hợp đồng mới, đã thu tiền, khách đồng ý…), Ctrl+K tìm khách/hợp đồng theo tên, số điện thoại, mã | |
 
-### 3.4. Quản lý và nhân viên
+### 3.4. Quản lý và quyền của từng người
 
-| | Quản lý | Nhân viên |
-|---|---|---|
-| Tổng quan (số liệu tiền) | ✅ | Chỉ lịch hôm nay |
-| Lịch trình | Tất cả | Chỉ lịch của mình, chỉ cập nhật lịch của mình |
-| CRM; xem, xuất, gửi Zalo hợp đồng | ✅ | ✅ |
-| Tạo hợp đồng, bàn giao, thu hồi link | ✅ | — |
-| Kho: xem, đặt thuê | ✅ (+ thêm đồ) | ✅ |
-| Gói dịch vụ, Nhân sự, Kế toán, Cài đặt | ✅ | — |
+Quản lý làm được mọi việc. Với những người còn lại, Quản lý **bật/tắt từng quyền cho từng người** ở *Cài đặt → Tài khoản → Sửa*.
+Chọn một mẫu để các ô được đánh dấu sẵn, rồi chỉnh thêm nếu cần:
 
+| | Quản lý | Mẫu Leader | Mẫu Nhân viên |
+|---|---|---|---|
+| Tổng quan (số liệu tiền) | ✅ | Chỉ lịch hôm nay | Chỉ lịch hôm nay |
+| Lịch trình | Tất cả | Tất cả, duyệt lịch | Tạo lịch; chỉ thấy và cập nhật lịch của mình |
+| Khách hàng (CRM); xem, xuất, gửi Zalo hợp đồng | ✅ | ✅ | ✅ |
+| Tạo hợp đồng, bàn giao, thu hồi link | ✅ | ✅ | — |
+| Kho | ✅ | Xem, đặt thuê, thêm đồ | Xem, đặt thuê |
+| Nhân sự | ✅ | Giao việc | — |
+| Gói dịch vụ, Kế toán | ✅ | — (bật được) | — (bật được) |
+| Tài khoản và quyền, cài đặt studio, Zalo OA | ✅ | Không trao được | Không trao được |
+
+- Người không có quyền thì không thấy menu và nút tương ứng. Đổi quyền có hiệu lực ngay; người đó tải lại trang để thấy menu mới.
 - Quản lý tạo, khoá tài khoản và đặt lại mật khẩu cho người khác. Không tự khoá hay tự hạ quyền mình; studio luôn còn ít
   nhất một quản lý.
 - Sai mật khẩu 5 lần → khoá 15 phút. Khoá tài khoản hoặc đổi quyền có hiệu lực **ngay**, không chờ đăng nhập lại.

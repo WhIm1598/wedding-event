@@ -1,8 +1,8 @@
 # Đề xuất thay đổi từ góp ý của studio (13–15/12/2026)
 
-> **Trạng thái:** chờ PO duyệt · **Ngày:** 2026-12-15 · **Cập nhật:** 2026-12-16 (bản 15/12)
+> **Trạng thái:** chờ PO duyệt · **Ngày:** 2026-12-15 · **Cập nhật:** 2026-12-17 (CR-22 đổi sang phân quyền theo từng tài khoản)
 > **Nguồn:** `docs/templates/Chang_Request_15-12-2026.docx` (thay cho bản 14-12): 10 yêu cầu ngày 13/12 và 5 góp ý ngày 15/12, kèm comment ưu tiên của người gửi.
-> **Thay đổi so với bản trước:** thêm CR-28 (bảng thu chi trên điện thoại); sửa cột ưu tiên của YC 1, 2, 3, 5, 6 (bản trước ghép nhầm comment với yêu cầu); bản 15/12 ghi nhóm góp ý thứ hai là ngày 15/12 thay vì 14/12. Sau khi rà soát đối chiếu code (16/12): CR-26 chặn nhân viên tự duyệt; CR-22 thêm thông báo theo người nhận và tách quyền thu chi của Leader; CR-21 lấy phiếu thu qua hồ sơ hợp đồng; thu gọn CR-14, CR-18, CR-20; sửa file mẫu CR-19; CR-24 bắt buộc SĐT.
+> **Thay đổi so với bản trước:** thêm CR-28 (bảng thu chi trên điện thoại); sửa cột ưu tiên của YC 1, 2, 3, 5, 6 (bản trước ghép nhầm comment với yêu cầu); bản 15/12 ghi nhóm góp ý thứ hai là ngày 15/12 thay vì 14/12. Sau khi rà soát đối chiếu code (16/12): CR-26 chặn nhân viên tự duyệt; CR-22 thêm thông báo theo người nhận và tách quyền thu chi của Leader; CR-21 lấy phiếu thu qua hồ sơ hợp đồng; thu gọn CR-14, CR-18, CR-20; sửa file mẫu CR-19; CR-24 bắt buộc SĐT. Ngày 17/12: CR-22 bỏ ba vai trò cố định, chuyển sang bật/tắt quyền theo từng tài khoản và gộp CR-23; Leader được tạo, sửa hợp đồng; đã làm CR-20, CR-24, CR-26, CR-28.
 > **Phạm vi:** admin-console (web quản lý studio). Không đổi app WedPlanner, trừ chỗ ghi rõ.
 > **Liên quan:** [`2026-12-wedding-master-plan.md`](2026-12-wedding-master-plan.md) (CR-01 … CR-13). Các CR trong tài liệu này đánh số tiếp từ **CR-14**. Yêu cầu nào đã có CR cũ thì chỉ dẫn chiếu sang, không viết lại.
 
@@ -29,8 +29,8 @@ Mỗi CR ghi:
 | [CR-19](#cr-19-nhập-kho-từ-file-excel--csv) | YC 7 | Nhập kho từ file Excel / CSV | Không quan trọng lắm | S–M | — |
 | [CR-20](#cr-20-sửa-gói-dịch-vụ) | YC 8 | Sửa gói dịch vụ | Cao (đang phải xóa rồi tạo lại) | S | — |
 | [CR-21](#cr-21-chi-tiết-hợp-đồng-sửa-thông-tin--tiến-trình-thanh-toán) | YC 9 | Chi tiết hợp đồng: sửa thông tin + tiến trình thanh toán | Cao | M | — |
-| [CR-22](#cr-22-phân-quyền-3-cấp-quản-lý--leader--nhân-viên) | YC 10 | Phân quyền 3 cấp: Quản lý → Leader → Nhân viên | Cao | M + S | — |
-| [CR-23](#cr-23-tùy-chỉnh-quyền-cho-từng-tài-khoản-để-sau) | YC 10 | Tùy chỉnh quyền cho từng tài khoản | **Để sau** | L | CR-22 |
+| [CR-22](#cr-22-phân-quyền-linh-động-theo-từng-tài-khoản) | YC 10 | Phân quyền linh động theo từng tài khoản (mẫu Leader, Nhân viên) | Cao | M + S–M | CR-24, CR-26 |
+| [CR-23](#cr-23-tùy-chỉnh-quyền-cho-từng-tài-khoản-đã-gộp-vào-cr-22) | YC 10 | Tùy chỉnh quyền cho từng tài khoản | *Đã gộp vào CR-22* | — | — |
 | [CR-24](#cr-24-gộp-nhân-sự-và-tài-khoản-đăng-nhập) | 15/12 #1 | Gộp nhân sự và tài khoản đăng nhập | Cao | S | — |
 | [CR-25](#cr-25-pipeline-khách-gắn-hợp-đồng-và-người-phụ-trách) | 15/12 #2 | Pipeline khách gắn hợp đồng và người phụ trách | Cao | M | CR-24 |
 | [CR-26](#cr-26-lỗi-lịch-nhân-viên-tạo-không-hiện-trên-lịch-của-họ) | 15/12 #3 | **Lỗi:** lịch nhân viên tạo không hiện trên lịch của họ | **Cao (lỗi)** | S | CR-24 |
@@ -42,7 +42,7 @@ Mỗi CR ghi:
 1. **Đợt 1, sửa lỗi và chỗ dùng hằng ngày:** CR-26 → CR-28 → CR-24 → CR-20 → CR-22.
 2. **Đợt 2, hợp đồng:** CR-01 → CR-14 → CR-21 → CR-15.
 3. **Đợt 3:** CR-18 → CR-25 → CR-27 → CR-16.
-4. **Sau cùng:** CR-17 → CR-19 → CR-23.
+4. **Sau cùng:** CR-17 → CR-19.
 
 Lý do:
 - CR-26 là lỗi đang gặp. CR-28 là lỗi hiển thị nhỏ, sửa nhanh.
@@ -204,7 +204,7 @@ Lý do:
   - **Hợp đồng đã ký không đổi:** hợp đồng giữ tên gói và giá tại lúc ký, vì đã chụp lại khi ký. Chỉ hợp đồng **tạo sau** mới lấy giá mới.
   - **Lịch sử đổi giá** không làm riêng ở CR này. Đặc tả ghi đổi giá vào nhật ký thao tác chung (§3.2, chưa làm), nên sẽ có khi làm §3.2. Hợp đồng cũ đã giữ giá lúc ký nên không bị ảnh hưởng.
   - **Xóa gói:** chỉ xóa được gói chưa dùng trong hợp đồng hay lịch hẹn nào. Gói đã dùng thì chỉ Tắt.
-  - Chỉ **Quản lý** được sửa (xem CR-22).
+  - Chỉ **Quản lý** được sửa. Sau CR-22, Quản lý có thể trao quyền này cho từng người; mẫu Leader không có sẵn.
 - **Độ lớn:** S.
 - **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2): sửa tên, loại, giá, danh sách tính năng; xóa gói chưa dùng. Form chưa có giá khuyến mãi và mô tả, vì form tạo gói hiện nay cũng chưa có hai ô này.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
@@ -231,86 +231,80 @@ Lý do:
     | Hoàn thành / Đã hủy | Chỉ xem |
 
     Mỗi lần sửa ghi người sửa và thời điểm. Nếu hợp đồng đã gửi link cho khách, hiện nhắc "Gửi lại link cho khách".
-  - **Quyền:** Quản lý và Leader mở được chi tiết. Chỉ Quản lý sửa tiền và gói (xem CR-22).
+  - **Quyền:** mọi tài khoản xem được hợp đồng như hiện nay. Sửa, hủy và "Ghi thu" cần quyền tương ứng ở CR-22; mẫu Leader có sẵn quyền sửa (gồm cả tiền và gói khi còn Nháp) và ghi thu.
 - **Độ lớn:** M.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
 
-### CR-22. Phân quyền 3 cấp: Quản lý → Leader → Nhân viên
+### CR-22. Phân quyền linh động theo từng tài khoản
 
-- **Yêu cầu gốc (YC 10 và trao đổi ngày 14/12):**
-  - Tách thêm một mức. **Quản lý** là quyền cao nhất trong studio (chủ studio). **Leader** có khoảng 80% quyền. **Nhân viên** giữ như hiện nay.
-  - Mục đích chính là tách Quản lý ra: Leader **không xem dashboard** và **không sửa gói**.
-  - **Cách làm việc:** sale nhận thông tin khách, địa điểm và yêu cầu, rồi chuyển cho một team. Leader của team lên timeline hoặc kịch bản và tự xử lý sự cố. Việc nhân viên đề xuất (lịch hẹn, lịch dùng trang phục hay thiết bị) thì Leader xem lại và **duyệt**.
+- **Yêu cầu gốc (YC 10, trao đổi ngày 14/12, làm rõ ngày 17/12):**
+  - "Cho phép quản lý tùy chỉnh phân quyền cho các tài khoản dưới quyền."
+  - **Làm rõ 17/12:** Leader **được** tạo và sửa hợp đồng. Leader **không** được tạo, sửa hay bật/tắt gói dịch vụ; quyền đó của Quản lý.
+  - **Làm rõ 17/12:** bật/tắt tạo, sửa, xóa một cách linh động. Có bao nhiêu vai trò không quan trọng, quan trọng là **từng người được trao quyền đến đâu**.
+  - **Cách làm việc:** sale nhận thông tin khách, địa điểm và yêu cầu, rồi chuyển cho một team. Leader của team lên timeline hoặc kịch bản và tự xử lý sự cố. Nhân viên đề xuất (lịch hẹn, lịch dùng đồ) thì Leader xem lại và **duyệt**.
 - **Hiện tại:**
-  - Có hai vai trò: **Quản lý** (`ROLE_ADMIN`) làm được mọi thứ, và **Nhân viên** (`ROLE_STAFF`).
-  - **Nhân viên:**
-    - Chỉ thấy lịch hẹn mình được phân công.
-    - Tạo được lịch hẹn và khách hàng.
-    - Không tạo được hợp đồng, không vào được dashboard, thu chi, tài khoản, giao việc.
-    - Đổi được trạng thái lịch hẹn của chính mình, kể cả tự "xác nhận" lịch mình tạo. Bước duyệt hiện chưa thật sự tách người duyệt.
+  - Quyền gắn cứng vào hai vai trò: **Quản lý** (`ROLE_ADMIN`) làm được mọi thứ, **Nhân viên** (`ROLE_STAFF`) theo một bảng cố định (đặc tả §1.5).
+  - Muốn cho một nhân viên tạo hợp đồng thì phải nâng họ lên Quản lý, tức là cho luôn cả doanh thu, tài khoản và cài đặt.
   - Chủ nền tảng (`ROLE_PLATFORM_ADMIN`) đứng ngoài các studio, không đổi.
-- **Sau thay đổi:** thêm vai trò **Leader** (`ROLE_LEADER`). Quyền cố định theo bảng:
-
-  | Chức năng | Quản lý | Leader | Nhân viên |
-  |---|:-:|:-:|:-:|
-  | Dashboard doanh thu, biểu đồ | ✅ | ❌ | ❌ |
-  | Trang Thu chi (sổ quỹ, tổng hợp) | ✅ | ❌ | ❌ |
-  | Ghi phiếu thu từ hồ sơ hợp đồng | ✅ | ✅ | ❌ |
-  | Gói dịch vụ: tạo, sửa, bật/tắt | ✅ | ❌ (chỉ xem) | ❌ (chỉ xem) |
-  | Tài khoản đăng nhập, gán vai trò | ✅ | ❌ | ❌ |
-  | Cài đặt studio, Zalo OA | ✅ | ❌ | ❌ |
-  | Hợp đồng: tạo, sửa tiền và gói, hủy | ✅ | ❌ | ❌ |
-  | Hợp đồng: xem, sửa ngày, địa chỉ, ghi chú, gửi Zalo, bàn giao | ✅ | ✅ | ❌ |
-  | Lịch hẹn: xem | toàn studio | toàn studio | lịch của mình |
-  | Lịch hẹn: tạo | ✅ (đã duyệt sẵn) | ✅ (đã duyệt sẵn) | ✅ (**chờ duyệt**) |
-  | Lịch hẹn: **duyệt** / từ chối, sửa, hủy, phân công | ✅ | ✅ | ❌ |
-  | Lịch trang phục, thiết bị: giữ lịch | ✅ (đã duyệt sẵn) | ✅ (đã duyệt sẵn) | ✅ (**chờ duyệt**, CR-27) |
-  | Lịch trang phục, thiết bị: **duyệt** / hủy | ✅ | ✅ | ❌ |
-  | Kho: thêm món, nhập file | ✅ | ✅ | ❌ |
-  | Nhân sự: xem, giao việc | ✅ | ✅ | ❌ |
-  | Nhân sự: thêm, sửa hồ sơ | ✅ | ❌ | ❌ |
-  | Khách hàng / Pipeline | ✅ | ✅ | ✅ |
-  | Nhà cung cấp (CR-17): thêm, sửa | ✅ | ✅ | xem |
-  | Việc của tôi, lịch của tôi | ✅ | ✅ | ✅ |
-
-  - **Duyệt:**
-    - Lịch hẹn do Nhân viên tạo ở trạng thái **Chờ xác nhận**. Quản lý và Leader nhận thông báo, bấm **Duyệt** (→ Đã xác nhận) hoặc **Từ chối** (kèm lý do, → Đã hủy, báo lại người tạo).
-    - Nhân viên **không tự duyệt** được nữa. Họ vẫn chuyển được *Đang thực hiện → Hoàn thành* với lịch của mình.
-  - **Quyền thu chi của Leader** (hiện cả nhóm `/financials/**` chỉ cho Quản lý):
-    - Leader được gọi `POST /financials/transactions`, nhưng **chỉ cho phiếu thu có gắn hợp đồng**. Phiếu chi hoặc phiếu không gắn hợp đồng → `403`.
-    - `GET /financials/**` (sổ quỹ, tổng hợp) vẫn chỉ cho Quản lý.
-    - Leader xem phiếu thu của hợp đồng qua hồ sơ hợp đồng (CR-21).
-  - **Thông báo theo người nhận:**
-    - **Hiện tại** thông báo của admin là **một bảng tin chung cho cả studio**. Mọi tài khoản, kể cả nhân viên, thấy cùng một danh sách. Một người bấm "đã đọc" thì thông báo đó thành đã đọc với mọi người.
-    - **Sau thay đổi:** thông báo có thể gửi riêng cho một người, dùng cột `recipientUserId` có sẵn (hiện chỉ app mobile dùng). Bảng tin của mỗi người gồm thông báo chung và thông báo gửi riêng cho họ. Thông báo gửi riêng có cờ đã đọc của người nhận; thông báo chung vẫn dùng chung một cờ.
-    - Dùng cho: báo Quản lý và Leader có lịch chờ duyệt, báo người tạo khi lịch được duyệt hoặc bị từ chối (CR-26), báo Leader nhận khách (CR-25), báo người được giao việc.
-  - **Gán vai trò:** trong *Cài đặt → Tài khoản đăng nhập*, ô vai trò có ba lựa chọn. Chỉ Quản lý đổi được. Studio phải luôn còn ít nhất một Quản lý.
-  - **Menu theo vai trò:** Leader không thấy Dashboard, Thu chi và Cài đặt. Trang mặc định sau khi đăng nhập của Leader là Lịch.
-  - **Tài khoản hiện có:** giữ nguyên vai trò, không ai tự đổi thành Leader.
-- **Đã chốt với người gửi (14/12):**
-  - Chọn ba vai trò cố định.
-  - Tùy chỉnh từng quyền cho từng tài khoản tách sang CR-23 để sau.
-- **PO kiểm tra giúp các ô do đội dev tự điền**, vì người gửi chưa nói rõ:
-  - Leader không xem trang Thu chi.
-  - Leader không tạo hoặc hủy hợp đồng.
-  - Leader không thêm nhân sự.
-  - Leader xem lịch toàn studio, chưa giới hạn theo team (hệ thống chưa có "team"; nếu cần thì làm CR riêng).
-- **Độ lớn:** M + S. M gồm vai trò mới, kiểm quyền ở mọi API, menu và nút trên web, luồng duyệt lịch hẹn, test cho từng ô của bảng. S là thông báo theo người nhận.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
-
-### CR-23. Tùy chỉnh quyền cho từng tài khoản *(để sau)*
-
-- **Yêu cầu gốc (YC 10):** "cho phép quản lý tùy chỉnh phân quyền cho các tài khoản dưới quyền".
-- **Hiện tại:** sau CR-22, quyền đi theo vai trò cố định.
 - **Sau thay đổi:**
-  - Quản lý mở một tài khoản và bật/tắt từng quyền trong danh sách, ví dụ "Xem dashboard", "Sửa gói", "Duyệt lịch hẹn", "Ghi thu", "Thêm nhân sự".
-  - Vai trò chỉ còn là **bộ quyền mặc định**. Quản lý cũng có thể tạo vai trò riêng của studio, ví dụ "Sale", "Kho".
-- **Vì sao để sau:**
-  - Lớn hơn CR-22 khoảng gấp đôi.
-  - Mỗi quyền phải kiểm ở cả backend lẫn giao diện, cấu hình sai thì dễ lộ dữ liệu doanh thu.
-  - Nên chờ studio dùng CR-22 một thời gian, xem bảng quyền cố định còn thiếu chỗ nào, rồi mới làm.
-- **Độ lớn:** L.
-- **Quyết định:** `[ ] Duyệt làm sau CR-22  [ ] Bỏ` — Ghi chú:
+  - **Quản lý** luôn có đủ mọi quyền, không tắt bớt được. Mỗi tài khoản còn lại có **một danh sách quyền riêng**, Quản lý bật/tắt từng quyền.
+  - **Không thêm vai trò Leader.** "Leader" và "Nhân viên" là hai **mẫu quyền**: chọn mẫu thì các ô được đánh dấu sẵn, sau đó chỉnh từng ô cho từng người.
+  - Trong tài liệu này, chỗ nào ghi "Leader được làm X" thì hiểu là: quyền X bật sẵn trong mẫu Leader.
+  - **Danh sách quyền và mẫu mặc định:**
+
+    | Nhóm | Quyền bật/tắt | Mẫu Leader | Mẫu Nhân viên | Chức năng |
+    |---|---|:-:|:-:|---|
+    | Dashboard | Xem doanh thu, biểu đồ | ☐ | ☐ | đã có |
+    | Gói dịch vụ | Tạo | ☐ | ☐ | đã có |
+    | | Sửa | ☐ | ☐ | đã có |
+    | | Bật/tắt kinh doanh | ☐ | ☐ | đã có |
+    | | Xóa | ☐ | ☐ | đã có |
+    | Hợp đồng | Tạo | ☑ | ☐ | đã có |
+    | | Sửa | ☑ | ☐ | CR-21 |
+    | | Hủy | ☐ *(hỏi PO)* | ☐ | CR-21 |
+    | | Xác nhận bàn giao, thu hồi link | ☑ | ☐ | đã có |
+    | Thu chi | Xem sổ quỹ, tổng hợp | ☐ *(hỏi PO)* | ☐ | đã có |
+    | | Ghi phiếu thu, chi | ☐ *(hỏi PO)* | ☐ | đã có |
+    | | Ghi thu cho hợp đồng | ☑ | ☐ | CR-21 |
+    | Lịch hẹn | Xem lịch toàn studio | ☑ | ☐ | đã có |
+    | | Tạo | ☑ | ☑ | đã có |
+    | | Duyệt, từ chối | ☑ | ☐ | duyệt đã có; từ chối làm ở CR này |
+    | | Sửa, hủy, phân công lại | ☑ | ☐ | FN-ADM-CAL-03 (chưa làm) |
+    | Kho | Thêm món, nhập file | ☑ | ☐ | thêm món đã có; nhập file CR-19 |
+    | | Giữ lịch đồ | ☑ | ☑ | đã có |
+    | | Duyệt giữ lịch đồ | ☑ | ☐ | CR-27 |
+    | Nhân sự | Thêm hồ sơ | ☐ *(hỏi PO)* | ☐ | đã có |
+    | | Giao và quản lý công việc | ☑ | ☐ | đã có |
+    | Khách hàng | Tạo, chuyển giai đoạn | ☑ | ☑ | đã có |
+    | Nhà cung cấp | Thêm, sửa | ☑ | ☐ | CR-17 |
+
+    - Quyền của chức năng chưa có thì thêm vào danh sách **khi làm CR đó**, để không có ô bật lên mà không có tác dụng.
+    - Mẫu Nhân viên giữ đúng những gì nhân viên làm được hiện nay. Những thứ mọi tài khoản đang xem được thì không cần ô: gói dịch vụ, kho, khách hàng, danh sách nhân sự, hợp đồng (xem, tải PDF, gửi Zalo), lịch và công việc của mình.
+  - **Chỉ Quản lý có, không trao được:** quản lý tài khoản và phân quyền, sửa cài đặt studio, Zalo OA. Nếu trao được quyền phân quyền, người nhận có thể tự cấp cho mình mọi quyền còn lại.
+  - **Giao diện:**
+    - *Cài đặt → Tài khoản đăng nhập → Sửa*: chọn Quản lý, hoặc chọn mẫu rồi bật/tắt từng quyền theo nhóm.
+    - Danh sách tài khoản hiện "Quản lý", "Leader", "Nhân viên", hoặc "Tùy chỉnh" nếu quyền khác cả hai mẫu.
+    - Không có quyền thì không thấy menu và nút tương ứng. Không xem được doanh thu thì trang Tổng quan chỉ có lịch hôm nay, như nhân viên hiện nay.
+  - **Kiểm quyền ở backend cho từng API**, không chỉ ẩn nút. Gọi thẳng API mà thiếu quyền → `403`. Đổi quyền có hiệu lực **ngay ở lần bấm tiếp theo**, không cần đăng nhập lại; menu cập nhật khi tải lại trang.
+  - **Tài khoản hiện có:** Quản lý giữ nguyên. Nhân viên nhận đúng mẫu Nhân viên, nên không ai mất hay thêm quyền.
+  - **Duyệt lịch hẹn:**
+    - Lịch do người **không** có quyền duyệt tạo thì ở trạng thái **Chờ xác nhận**. Người có quyền duyệt tạo thì lịch được duyệt sẵn.
+    - Người có quyền bấm **Duyệt** (→ Đã xác nhận) hoặc **Từ chối** (kèm lý do, → Đã hủy).
+  - **Thông báo theo người nhận:**
+    - **Hiện tại** thông báo là **một bảng tin chung cho cả studio**. Một người bấm "đã đọc" thì thành đã đọc với mọi người.
+    - **Sau thay đổi:** thông báo có thể gửi riêng cho một người, dùng cột `recipientUserId` có sẵn (hiện chỉ app mobile dùng). Mỗi người thấy thông báo chung và thông báo gửi riêng cho mình.
+    - Dùng cho: báo người có quyền duyệt khi có lịch chờ, báo người tạo khi lịch được duyệt hoặc bị từ chối (CR-26), báo người nhận khách (CR-25), báo người được giao việc.
+- **Không làm ở CR này:** studio tự tạo mẫu quyền riêng ("Sale", "Kho"), và giới hạn theo team (hệ thống chưa có "team"). Chỉnh từng người đã đủ cho studio ít người. Làm sau nếu nhiều tài khoản cần cùng một bộ quyền tùy chỉnh.
+- **Chia hai phần, làm được riêng:**
+  1. **Quyền theo tài khoản** (M): bảng quyền mới, kiểm quyền ở các API đang có, màn bật/tắt, ẩn menu và nút, test cho từng quyền.
+  2. **Từ chối lịch và thông báo theo người nhận** (S–M).
+- **Rủi ro:** bật nhầm ô thì lộ doanh thu. Vì vậy hai mẫu đều tắt sẵn các quyền xem tiền của cả studio, và quyền mới thêm sau này mặc định tắt với tài khoản đã có.
+- **Tình trạng:** Phần 1 đã làm (2026-12-17, đặc tả v1.2.3, §1.5). Mẫu Leader giữ như bảng trên, bốn ô *(hỏi PO)* đang tắt. Việc "người có quyền duyệt tạo thì lịch được duyệt sẵn" làm cùng phần 2.
+- **Quyết định:** `[ ] Duyệt cả hai phần  [x] Chỉ phần 1  [ ] Bỏ  [ ] Sửa` — Ghi chú: duyệt phần 1 ngày 17/12; phần 2 chờ.
+
+### CR-23. Tùy chỉnh quyền cho từng tài khoản *(đã gộp vào CR-22)*
+
+Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới là điều cần, không phải số vai trò. Phần bật/tắt quyền theo tài khoản đã chuyển vào [CR-22](#cr-22-phân-quyền-linh-động-theo-từng-tài-khoản). Số CR-23 giữ lại để các chỗ dẫn chiếu không bị sai.
 
 ### CR-24. Gộp nhân sự và tài khoản đăng nhập
 
@@ -442,7 +436,7 @@ Lý do:
 
 Gom lại từ các CR ở trên để trả lời một lần:
 
-1. **CR-22:** Leader có được xem trang Thu chi, tạo hoặc hủy hợp đồng, thêm nhân sự không? (Hiện đề xuất: không.)
+1. **CR-22:** Mẫu Leader có nên bật sẵn: hủy hợp đồng, xem sổ quỹ, ghi phiếu thu chi chung, thêm nhân sự? (Hiện đề xuất: tắt sẵn. Quản lý bật được cho từng người.)
 2. **CR-25:** Nhân viên thấy toàn bộ pipeline, hay chỉ khách mình phụ trách?
 3. **CR-16:** "File dự án mẫu" là file Excel master plan đã có, hay một file khác?
 4. **CR-18:** Chọn cách (a) link Zalo hay (b) tài khoản khách?

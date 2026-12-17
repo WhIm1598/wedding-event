@@ -13,7 +13,7 @@ import { ContractDocument } from './ContractDocument';
 
 export function ContractExportModal({ contract, onClose }: { contract: Contract | null; onClose: () => void }) {
   const showToast = useToast();
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const { data: studio } = useAsync(() => settingsApi.get());
@@ -78,7 +78,7 @@ export function ContractExportModal({ contract, onClose }: { contract: Contract 
           <Button variant="ghost" onClick={() => window.print()}>
             <Printer size={18} className="mr-2" /> In
           </Button>
-          {isAdmin && (
+          {can('CONTRACT_DELIVER') && (
             <Button variant="ghost" onClick={revokeLink} title="Thu hồi link hợp đồng đã gửi qua Zalo">
               <Link2Off size={18} className="mr-2" /> Thu hồi link
             </Button>

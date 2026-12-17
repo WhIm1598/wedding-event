@@ -20,6 +20,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @EntityGraph(attributePaths = "staffMember")
     Optional<User> findByEmailIgnoreCase(String email);
 
+    /** For the access check on every admin request: one query instead of two */
+    @EntityGraph(attributePaths = "permissions")
+    Optional<User> findWithPermissionsById(UUID id);
+
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByRole(Role role);

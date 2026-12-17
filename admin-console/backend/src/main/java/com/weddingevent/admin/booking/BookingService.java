@@ -11,6 +11,7 @@ import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.enums.BookingStatus;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
 import com.weddingevent.common.repository.BookingRepository;
@@ -98,7 +99,7 @@ public class BookingService {
     }
 
     /**
-     * ROLE_STAFF only sees bookings they are assigned to or created (CR-26), regardless of the staffId filter.
+     * Without BOOKING_VIEW_ALL the caller sees the bookings they are assigned to or created (CR-26), whatever staffId says.
      * Cancelled bookings are hidden unless {@code includeCancelled} is set.
      */
     @Transactional(readOnly = true)
@@ -109,7 +110,7 @@ public class BookingService {
             case MONTH -> DateRange.month(date);
         };
         List<Booking> result;
-        if (!user.isAdmin()) {
+        if (!CurrentUser.can(Permission.BOOKING_VIEW_ALL)) {
             result = bookings.findVisibleToStaffBetween(user.staffMemberId(), user.id(), range.from(), range.to());
         } else if (staffId != null) {
             result = bookings.findVisibleToStaffBetween(staffId, null, range.from(), range.to());
@@ -176,8 +177,8 @@ public class BookingService {
     }
 
     /**
-     * Execution status (FN-ADM-CAL-04) along the §1.6 state machine. Staff may only move bookings they are assigned
-     * to (403). The first booking of an effective contract going IN_PROGRESS starts the contract.
+     * Execution status (FN-ADM-CAL-04) along the §1.6 state machine. Without BOOKING_APPROVE the caller may only
+     * move bookings they are assigned to, once approved (403). The first booking of an effective contract going IN_PROGRESS starts the contract.
      */
     @Transactional
     public BookingDto updateStatus(UUID id, BookingStatus next, CurrentUser user) {
@@ -185,12 +186,13 @@ public class BookingService {
             throw AppException.invalidField("status", "Trạng thái phải là CONFIRMED, IN_PROGRESS hoặc COMPLETED");
         }
         Booking b = bookings.findById(id).orElseThrow(() -> new ResourceNotFoundException("lịch hẹn", id));
-        // Pending bookings are approved by a manager only; UPCOMING -> IN_PROGRESS would skip the approval too (CR-26)
-        if (!user.isAdmin() && b.getStatus() == BookingStatus.UPCOMING) {
-            throw AppException.forbidden("FORBIDDEN", "Lịch hẹn đang chờ quản lý duyệt");
+        boolean approver = CurrentUser.can(Permission.BOOKING_APPROVE);
+        // UPCOMING -> IN_PROGRESS would skip the approval too (CR-26)
+        if (!approver && b.getStatus() == BookingStatus.UPCOMING) {
+            throw AppException.forbidden("FORBIDDEN", "Lịch hẹn đang chờ duyệt");
         }
         boolean approving = b.getStatus() == BookingStatus.UPCOMING && next == BookingStatus.CONFIRMED;
-        if (!user.isAdmin() && b.getStaff().stream().noneMatch(s -> s.getId().equals(user.staffMemberId()))) {
+        if (!approver && b.getStaff().stream().noneMatch(s -> s.getId().equals(user.staffMemberId()))) {
             throw AppException.forbidden("FORBIDDEN", "Bạn chỉ cập nhật được lịch hẹn được phân công cho mình");
         }
         b.moveTo(next);

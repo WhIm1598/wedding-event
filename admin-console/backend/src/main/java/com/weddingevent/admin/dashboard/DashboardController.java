@@ -1,7 +1,5 @@
 package com.weddingevent.admin.dashboard;
 
-import static com.weddingevent.admin.security.SecurityConfig.ADMIN;
-
 import com.weddingevent.admin.dashboard.DashboardService.RevenuePoint;
 import com.weddingevent.admin.dashboard.DashboardService.StatsDto;
 import com.weddingevent.common.api.ApiResponse;
@@ -16,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/admin/dashboard")
-@PreAuthorize(ADMIN)
+@PreAuthorize("hasAuthority('DASHBOARD_VIEW')")
 public class DashboardController {
 
     private final DashboardService service;

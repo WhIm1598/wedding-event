@@ -1,7 +1,5 @@
 package com.weddingevent.admin.contract;
 
-import static com.weddingevent.admin.security.SecurityConfig.ADMIN;
-
 import com.weddingevent.admin.contract.ContractService.ContractDto;
 import com.weddingevent.admin.contract.ContractService.CreateContractRequest;
 import com.weddingevent.admin.contract.ContractService.Document;
@@ -25,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Contracts (FN-ADM-CONTR-01/02). Staff can view/export/share; creating and delivering contracts is admin-only. */
+/** Contracts (FN-ADM-CONTR-01/02). Everyone can view/export/share; creating and delivering need permissions (CR-22). */
 @RestController
 @RequestMapping("/api/v1/admin/contracts")
 public class ContractController {
@@ -45,14 +43,14 @@ public class ContractController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('CONTRACT_CREATE')")
     public ApiResponse<ContractDto> create(@Valid @RequestBody CreateContractRequest req) {
         return ApiResponse.ok(service.create(req), "Đã tạo hợp đồng");
     }
 
     /** "Xác nhận bàn giao" (FN-ADM-CONTR-02, v1.1) */
     @PostMapping("/{id}/deliver")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('CONTRACT_DELIVER')")
     public ApiResponse<ContractDto> deliver(@PathVariable UUID id) {
         return ApiResponse.ok(service.deliver(id), "Đã xác nhận bàn giao");
     }
@@ -65,7 +63,7 @@ public class ContractController {
 
     /** FN-PUB-CONTR-01 */
     @PostMapping("/{id}/revoke-link")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('CONTRACT_DELIVER')")
     public ApiResponse<Void> revokeLink(@PathVariable UUID id) {
         sharing.revokeLink(id);
         return ApiResponse.ok(null, "Đã thu hồi link hợp đồng");

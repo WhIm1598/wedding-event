@@ -1,21 +1,26 @@
 import { CalendarDays, HeartHandshake, LayoutDashboard, Package, PieChart, Settings, Shirt, Users, type LucideIcon } from 'lucide-react';
-import type { Role } from '@/types';
+import type { AuthUser, Permission } from '@/types';
 
 export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  roles: Role[];
+  /** Open with any of these; neither this nor adminOnly = everyone */
+  anyOf?: Permission[];
+  adminOnly?: boolean;
 }
 
-// RBAC: menu + route access per role (spec section 3)
+// Menu + route access (spec §1.5, CR-22)
 export const NAVIGATION: NavItem[] = [
-  { path: '/dashboard', label: 'Tổng Quan', icon: LayoutDashboard, roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
-  { path: '/bookings', label: 'Lịch Trình', icon: CalendarDays, roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
-  { path: '/customers', label: 'Khách Hàng (CRM)', icon: HeartHandshake, roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
-  { path: '/packages', label: 'Gói Dịch Vụ', icon: Package, roles: ['ROLE_ADMIN'] },
-  { path: '/assets', label: 'Kho & Thiết bị', icon: Shirt, roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
-  { path: '/staff', label: 'Nhân Sự', icon: Users, roles: ['ROLE_ADMIN'] },
-  { path: '/financials', label: 'Kế Toán', icon: PieChart, roles: ['ROLE_ADMIN'] },
-  { path: '/settings', label: 'Cài Đặt', icon: Settings, roles: ['ROLE_ADMIN'] },
+  { path: '/dashboard', label: 'Tổng Quan', icon: LayoutDashboard },
+  { path: '/bookings', label: 'Lịch Trình', icon: CalendarDays },
+  { path: '/customers', label: 'Khách Hàng (CRM)', icon: HeartHandshake },
+  { path: '/packages', label: 'Gói Dịch Vụ', icon: Package, anyOf: ['PACKAGE_CREATE', 'PACKAGE_UPDATE', 'PACKAGE_TOGGLE', 'PACKAGE_DELETE'] },
+  { path: '/assets', label: 'Kho & Thiết bị', icon: Shirt },
+  { path: '/staff', label: 'Nhân Sự', icon: Users, anyOf: ['STAFF_CREATE', 'TASK_MANAGE'] },
+  { path: '/financials', label: 'Kế Toán', icon: PieChart, anyOf: ['FINANCE_VIEW', 'FINANCE_CREATE'] },
+  { path: '/settings', label: 'Cài Đặt', icon: Settings, adminOnly: true },
 ];
+
+export const canOpen = (item: NavItem, user: AuthUser): boolean =>
+  item.adminOnly ? user.role === 'ROLE_ADMIN' : !item.anyOf || item.anyOf.some((p) => user.permissions.includes(p));

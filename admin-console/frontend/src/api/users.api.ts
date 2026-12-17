@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { ALL_PERMISSIONS, PERMISSION_TEMPLATES } from '@/constants/permissions';
 import { ApiError, http } from './http';
 import { db, delay, nextId } from './mock/db';
 import type { CreatedAccount, CreateUserRequest, PageResponse, Role, UpdateUserRequest, UserAccount } from '@/types';
@@ -43,7 +44,8 @@ export const usersApi = {
       db.staff.push({ id, code: id.toUpperCase(), name: req.name, position: 'Nhân viên', phone: req.phone, workStatus: 'WORKING', completedThisMonth: 0, accountEmail: null });
       staffId = id;
     }
-    const user: UserAccount = { email: req.email, name: req.name, role: req.role, staffId, ...staffFields(staffId), id: nextId('u'), isActive: true, lastLoginAt: null };
+    const permissions = req.role === 'ROLE_ADMIN' ? ALL_PERMISSIONS : (req.permissions ?? PERMISSION_TEMPLATES.STAFF.permissions);
+    const user: UserAccount = { email: req.email, name: req.name, role: req.role, staffId, ...staffFields(staffId), id: nextId('u'), isActive: true, lastLoginAt: null, permissions };
     db.users.push(user);
     return delay({ user, temporaryPassword: mockTemporaryPassword() });
   },
@@ -65,7 +67,7 @@ export const usersApi = {
       throw new ApiError(400, 'BAD_REQUEST', 'Tài khoản nhân viên phải gắn hồ sơ nhân sự');
     }
     checkStaffLink(req.staffId, id);
-    Object.assign(user, req, staffFields(req.staffId));
+    Object.assign(user, req, staffFields(req.staffId), req.role === 'ROLE_ADMIN' && { permissions: ALL_PERMISSIONS });
     return delay(user);
   },
 

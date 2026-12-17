@@ -23,7 +23,7 @@ const nextBookingLabel = (asset: Asset): string => {
 };
 
 export function AssetsPage() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const [category, setCategory] = useState<AssetCategory | ''>('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { data: assets = [], loading, error, reload } = useAsync(() => assetsApi.list(category || undefined), [category]);
@@ -44,7 +44,7 @@ export function AssetsPage() {
                 </option>
               ))}
             </Select>
-            {isAdmin && (
+            {can('ASSET_CREATE') && (
               <Button onClick={() => setIsCreateOpen(true)}>
                 <Plus size={18} className="mr-2" /> Thêm Đồ
               </Button>

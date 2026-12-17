@@ -1,13 +1,19 @@
 import { env } from '@/config/env';
 import { ApiError, http, tokenStorage } from './http';
-import { delay } from './mock/db';
+import { db, delay } from './mock/db';
 import type { AuthUser, LoginResponse, Role } from '@/types';
 
-const DEMO_USERS: Record<Role, AuthUser> = {
+const DEMO_USERS: Record<Role, Omit<AuthUser, 'permissions'>> = {
   ROLE_ADMIN: { id: 'u-admin', name: 'Quản Lý Studio', email: 'admin@lumiere.vn', role: 'ROLE_ADMIN', mustChangePassword: false, staffId: null },
   ROLE_STAFF: { id: 'u-staff', name: 'Nhân Viên', email: 'staff@lumiere.vn', role: 'ROLE_STAFF', mustChangePassword: false, staffId: 'nv-02' },
   ROLE_PLATFORM_ADMIN: { id: 'u-platform', name: 'Quản Trị Nền Tảng', email: 'platform@lumiere.vn', role: 'ROLE_PLATFORM_ADMIN', mustChangePassword: false, staffId: null },
 };
+
+/** Permissions come from the accounts screen, so toggling them there shows after the next demo login */
+const demoUser = (role: Role): AuthUser => ({
+  ...DEMO_USERS[role],
+  permissions: db.users.find((u) => u.id === DEMO_USERS[role].id)?.permissions ?? [],
+});
 
 export const authApi = {
   /** POST /admin/auth/login (FN-AUTH-01) — under /admin so the nginx gateway routes it to admin-backend */
@@ -20,7 +26,7 @@ export const authApi = {
   /** Demo-only login used by the role picker while VITE_USE_MOCK=true */
   async loginAsDemo(role: Role): Promise<AuthUser> {
     tokenStorage.set(`mock-token-${role}`);
-    return delay(DEMO_USERS[role], 200);
+    return delay(demoUser(role), 200);
   },
 
   /** GET /admin/auth/me — restores the session from the stored token */
@@ -29,7 +35,7 @@ export const authApi = {
     if (!token) return null;
     if (env.useMock) {
       const role = token.replace('mock-token-', '') as Role;
-      return DEMO_USERS[role] ?? null;
+      return role in DEMO_USERS ? demoUser(role) : null;
     }
     try {
       return await http.get<AuthUser>('/admin/auth/me');
@@ -57,6 +63,6 @@ export const authApi = {
     if (!/\p{L}/u.test(newPassword) || !/\d/.test(newPassword)) throw new ApiError(400, 'BAD_REQUEST', 'Mật khẩu mới phải có cả chữ và số');
     if (newPassword === currentPassword) throw new ApiError(400, 'BAD_REQUEST', 'Mật khẩu mới phải khác mật khẩu hiện tại');
     const role = (tokenStorage.get() ?? '').replace('mock-token-', '') as Role;
-    return delay(DEMO_USERS[role], 300);
+    return delay(demoUser(role), 300);
   },
 };
