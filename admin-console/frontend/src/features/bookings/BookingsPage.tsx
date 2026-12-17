@@ -101,6 +101,15 @@ export function BookingsPage() {
         </div>
       )}
 
+      {!schedule.error && (month.error || contracts.error) && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Chưa tải được {contracts.error ? 'ngày cưới của các hợp đồng' : 'các ngày có lịch trong tháng'}, lịch có thể thiếu dấu.{' '}
+          <button onClick={reload} className="font-medium underline">
+            Thử lại
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col lg:flex-row gap-6 flex-1">
         <MonthCalendar selectedDate={selectedDate} bookedDates={bookedDates} weddingDates={weddingDates} onSelect={setSelectedDate} />
         <ScheduleList
@@ -110,6 +119,8 @@ export function BookingsPage() {
           weddings={weddings.filter((c) => isWithin(c.eventDate!, range))}
           onOpenContract={setOpenContractId}
           loading={schedule.loading}
+          error={schedule.error}
+          onRetry={reload}
           onCreate={canCreate ? () => setCreateOpen(true) : undefined}
           onStatusChange={changeStatus}
           onReject={setRejecting}

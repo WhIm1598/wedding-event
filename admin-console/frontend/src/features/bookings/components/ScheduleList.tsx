@@ -2,7 +2,7 @@ import { CalendarDays, Camera, Clock, FileText, Heart, MapPin, Package, Users } 
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { EmptyState, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
 import { BOOKING_NEXT_STEPS, BOOKING_STATUS } from '@/constants/labels';
 import { monthRange, weekRange } from '@/lib/date';
 import { formatDate, splitTime12h } from '@/lib/format';
@@ -16,6 +16,8 @@ interface Props {
   weddings: Contract[];
   onOpenContract: (id: string) => void;
   loading: boolean;
+  error?: Error;
+  onRetry: () => void;
   /** Omitted without BOOKING_CREATE */
   onCreate?: () => void;
   /** FN-ADM-CAL-04; the id of the booking being saved disables its buttons */
@@ -36,7 +38,7 @@ const titleFor = (view: CalendarView, date: string): string => {
   return `Lịch trình ${view === 'week' ? 'tuần' : 'tháng'} ${formatDate(start)} – ${formatDate(end)}`;
 };
 
-export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenContract, loading, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
+export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenContract, loading, error, onRetry, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
   // Stable sort: a day starts with its weddings, then its bookings by time
   const rows = [...weddings.map((w) => ({ date: w.eventDate!, wedding: w })), ...bookings.map((b) => ({ date: b.date, booking: b }))].sort((a, b) => a.date.localeCompare(b.date));
   return (
@@ -45,13 +47,15 @@ export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenCon
         <CalendarDays className="text-rose-600" size={24} />
         <div>
           <h3 className="text-lg font-bold text-slate-900">{titleFor(view, selectedDate)}</h3>
-          <p className="text-sm text-slate-500">{bookings.length} công việc được xếp lịch{weddings.length > 0 && ` • ${weddings.length} ngày cưới`}</p>
+          {!error && <p className="text-sm text-slate-500">{bookings.length} công việc được xếp lịch{weddings.length > 0 && ` • ${weddings.length} ngày cưới`}</p>}
         </div>
       </div>
 
       <div className="p-6 overflow-y-auto flex-1 bg-slate-50/50">
         {loading ? (
           <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={onRetry} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<Clock size={48} className="text-slate-200" />}
