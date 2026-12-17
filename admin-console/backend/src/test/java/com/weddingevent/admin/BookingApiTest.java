@@ -54,7 +54,7 @@ class BookingApiTest extends IntegrationTest {
         mvc.perform(authed(post("/api/v1/admin/bookings"), admin).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.time").value("09:30"))
-                .andExpect(jsonPath("$.data.status").value("UPCOMING"))
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.data.assignedStaff[0].id").value(tuanId));
 
         mvc.perform(authed(post("/api/v1/admin/bookings"), admin).content(body))
@@ -208,9 +208,7 @@ class BookingApiTest extends IntegrationTest {
         String id = createContractBooking(admin, createContract(admin, uniquePhone(), 1_000_000, 0));
         String url = "/api/v1/admin/bookings/" + id + "/status";
 
-        mvc.perform(authed(patch(url), admin).content(json("{'status':'CONFIRMED'}")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        // Made by an approver, so it starts as CONFIRMED (CR-22)
         mvc.perform(authed(patch(url), admin).content(json("{'status':'COMPLETED'}")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
@@ -247,9 +245,6 @@ class BookingApiTest extends IntegrationTest {
         String mine = read(body(post("/api/v1/admin/bookings").content(json(booking.formatted(uniqueFutureDate(), huongId))), admin), "$.data.id");
         String theirs = read(body(post("/api/v1/admin/bookings").content(json(booking.formatted(uniqueFutureDate(), tuanId))), admin), "$.data.id");
 
-        // Pending bookings are approved by a manager first (CR-26)
-        moveBooking(admin, mine, "CONFIRMED");
-        moveBooking(admin, theirs, "CONFIRMED");
         String staff = staffToken();
         moveBooking(staff, mine, "IN_PROGRESS");
         mvc.perform(authed(patch("/api/v1/admin/bookings/" + theirs + "/status"), staff).content(json("{'status':'IN_PROGRESS'}")))
@@ -327,12 +322,12 @@ class BookingApiTest extends IntegrationTest {
     @Test
     void staffCannotMoveAPendingBooking() throws Exception {
         String admin = adminToken();
+        String staff = staffToken();
         Object huongId = first(body(get("/api/v1/admin/staff"), admin), "$.data[?(@.name=='Hương Sale')].id");
         String id = read(body(post("/api/v1/admin/bookings").content(json("""
                 {'clientName':'Chờ Duyệt','type':'Chụp Pre-wedding','eventDate':'%s','eventTime':'08:00','staffIds':['%s']}
-                """.formatted(uniqueFutureDate(), huongId))), admin), "$.data.id");
+                """.formatted(uniqueFutureDate(), huongId))), staff), "$.data.id");
         String url = "/api/v1/admin/bookings/" + id + "/status";
-        String staff = staffToken();
         for (String next : new String[] {"CONFIRMED", "IN_PROGRESS"}) {
             mvc.perform(authed(patch(url), staff).content(json("{'status':'%s'}".formatted(next))))
                     .andExpect(status().isForbidden())
@@ -340,7 +335,7 @@ class BookingApiTest extends IntegrationTest {
         }
 
         moveBooking(admin, id, "CONFIRMED");
-        mvc.perform(authed(get("/api/v1/admin/notifications"), admin))
+        mvc.perform(authed(get("/api/v1/admin/notifications"), staff))
                 .andExpect(jsonPath("$.data[?(@.title=='Lịch hẹn đã duyệt ✅')].description", hasItem(containsString("Chờ Duyệt - Chụp Pre-wedding lúc 08:00 ngày"))));
         moveBooking(staff, id, "IN_PROGRESS");
     }

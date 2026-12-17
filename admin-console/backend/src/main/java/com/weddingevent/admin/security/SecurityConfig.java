@@ -65,6 +65,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/staff/*/tasks", "/api/v1/admin/staff/tasks/**").hasAuthority(Permission.TASK_MANAGE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/staff").hasAuthority(Permission.STAFF_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings").hasAuthority(Permission.BOOKING_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings/*/reject").hasAuthority(Permission.BOOKING_APPROVE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets").hasAuthority(Permission.ASSET_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/booking").hasAuthority(Permission.ASSET_RESERVE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/contracts").hasAuthority(Permission.CONTRACT_CREATE.name())

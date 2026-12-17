@@ -15,7 +15,7 @@ const TOGGLES: Record<Permission, [group: string, label: string]> = {
   FINANCE_CREATE: ['Thu chi', 'Ghi phiếu thu, chi'],
   BOOKING_VIEW_ALL: ['Lịch hẹn', 'Xem lịch toàn studio'],
   BOOKING_CREATE: ['Lịch hẹn', 'Tạo lịch hẹn'],
-  BOOKING_APPROVE: ['Lịch hẹn', 'Duyệt, đổi trạng thái mọi lịch (cần Xem lịch toàn studio)'],
+  BOOKING_APPROVE: ['Lịch hẹn', 'Duyệt, từ chối, đổi trạng thái mọi lịch (cần Xem lịch toàn studio)'],
   ASSET_CREATE: ['Kho', 'Thêm món'],
   ASSET_RESERVE: ['Kho', 'Giữ lịch đồ'],
   STAFF_CREATE: ['Nhân sự', 'Thêm hồ sơ'],

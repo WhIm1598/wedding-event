@@ -1,26 +1,32 @@
 import { env } from '@/config/env';
+import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { checkMockLogo, db, delay } from './mock/db';
 import type { AppNotification, SearchResult, StudioSettings, UpdateZaloOaRequest, ZaloOaSettings } from '@/types';
 
+async function mockInbox() {
+  const me = await authApi.me();
+  return db.notifications.filter((n) => !n.recipientId || n.recipientId === me?.id);
+}
+
 export const notificationsApi = {
-  /** GET /admin/notifications */
-  list(): Promise<AppNotification[]> {
+  /** GET /admin/notifications — the studio's shared ones and the caller's own */
+  async list(): Promise<AppNotification[]> {
     if (!env.useMock) return http.get('/admin/notifications');
-    return delay(db.notifications, 150);
+    return delay(await mockInbox(), 150);
   },
 
   /** PATCH /admin/notifications/{id}/read */
-  markRead(id: string): Promise<void> {
+  async markRead(id: string): Promise<void> {
     if (!env.useMock) return http.patch(`/admin/notifications/${id}/read`);
-    db.notifications.forEach((n) => n.id === id && (n.read = true));
+    (await mockInbox()).forEach((n) => n.id === id && (n.read = true));
     return delay(undefined, 50);
   },
 
   /** PATCH /admin/notifications/read-all */
-  markAllRead(): Promise<void> {
+  async markAllRead(): Promise<void> {
     if (!env.useMock) return http.patch('/admin/notifications/read-all');
-    db.notifications.forEach((n) => (n.read = true));
+    (await mockInbox()).forEach((n) => (n.read = true));
     return delay(undefined, 50);
   },
 };

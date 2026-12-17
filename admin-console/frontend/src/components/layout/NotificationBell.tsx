@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { notificationsApi } from '@/api/system.api';
 import { useAsync } from '@/hooks/useAsync';
@@ -9,7 +10,9 @@ import { cn } from '@/lib/cn';
 export function NotificationBell() {
   const showToast = useToast();
   const [isOpen, setIsOpen] = useState(false);
-  const { data: notifications = [], setData } = useAsync(() => notificationsApi.list());
+  // Reloaded on every screen change and when opened: the app stays open all day. No timer, which would keep idle sessions signed in
+  const { pathname } = useLocation();
+  const { data: notifications = [], setData, reload } = useAsync(() => notificationsApi.list(), [pathname]);
   const unread = notifications.filter((n) => !n.read).length;
 
   const markRead = (id: string) => {
@@ -26,7 +29,10 @@ export function NotificationBell() {
   return (
     <div className="relative">
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (!isOpen) reload();
+          setIsOpen(!isOpen);
+        }}
         className={cn('relative p-2 transition-colors rounded-lg', isOpen ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-600')}
         aria-label="Thông báo"
       >

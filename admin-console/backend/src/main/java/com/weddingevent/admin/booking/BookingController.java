@@ -3,6 +3,7 @@ package com.weddingevent.admin.booking;
 import com.weddingevent.admin.booking.BookingService.BookingDto;
 import com.weddingevent.admin.booking.BookingService.CalendarView;
 import com.weddingevent.admin.booking.BookingService.CreateBookingRequest;
+import com.weddingevent.admin.booking.BookingService.RejectBookingRequest;
 import com.weddingevent.admin.booking.BookingService.UpdateStatusRequest;
 import com.weddingevent.admin.security.CurrentUser;
 import com.weddingevent.common.api.ApiResponse;
@@ -71,5 +72,13 @@ public class BookingController {
     public ApiResponse<BookingDto> updateStatus(@PathVariable UUID id, @Valid @RequestBody UpdateStatusRequest req,
             @AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.ok(service.updateStatus(id, req.status(), CurrentUser.from(jwt)), "Đã cập nhật trạng thái lịch hẹn");
+    }
+
+    /** FN-ADM-CAL-05 */
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('BOOKING_APPROVE')")
+    public ApiResponse<BookingDto> reject(@PathVariable UUID id, @Valid @RequestBody RejectBookingRequest req,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok(service.reject(id, req.reason(), CurrentUser.from(jwt)), "Đã từ chối lịch hẹn");
     }
 }

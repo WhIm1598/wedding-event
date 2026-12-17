@@ -29,8 +29,8 @@ same database. Package root `com.weddingevent.common`. Lombok `@Getter/@Setter` 
 
 ## Rules
 - Shared database, two audiences: `users.role` is null for a mobile account that hasn't picked a role; `notifications`
-  with `recipient_user_id` belong to a mobile user's inbox, without it to the studio feed — every query filters on one
-  of the two (see `NotificationRepository`). A change must keep **both** backends' builds green.
+  with `studio_id` belong to the admin console (with `recipient_user_id` too: to one account only), without it to a mobile
+  user's inbox — every query filters on the studio or the recipient (see `NotificationRepository`). A change must keep **both** backends' builds green.
 - No Spring Boot auto-configuration or web controllers here — only domain + shared infrastructure.
 - No demo data in migrations (the admin backend's `DemoDataSeeder` does that); reference rows the app needs are fine.
 - Check: `./gradlew :backend-common:build` plus both service builds (`:admin-console:backend:build`,

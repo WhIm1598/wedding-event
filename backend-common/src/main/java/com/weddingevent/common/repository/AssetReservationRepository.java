@@ -24,6 +24,8 @@ public interface AssetReservationRepository extends JpaRepository<AssetReservati
             @Param("lockEnd") LocalDate lockEnd,
             @Param("status") ReservationStatus status);
 
+    List<AssetReservation> findByBookingIdAndStatus(UUID bookingId, ReservationStatus status);
+
     /** Reservations still relevant today or later (next booking, effective status, conflict banner) */
     @EntityGraph(attributePaths = "asset")
     List<AssetReservation> findByStatusAndLockEndDateGreaterThanEqualOrderByStartDateAsc(ReservationStatus status, LocalDate date);

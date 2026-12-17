@@ -7,6 +7,7 @@ import com.weddingevent.common.repository.NotificationRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,15 +27,25 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<NotificationDto> latest() {
-        // The caller's studio feed only — rows with a recipient belong to mobile users' inboxes (client-console)
-        return notifications.findTop30ByStudioIdOrderByCreatedAtDesc(CurrentStudio.require()).stream().map(NotificationDto::of).toList();
+    public List<NotificationDto> latest(UUID userId) {
+        return notifications.findLatestFor(CurrentStudio.require(), userId).stream().map(NotificationDto::of).toList();
     }
 
-    /** Called by other services when something needs the team's attention; goes to the current studio's feed */
+    /** Called by other services when something needs the team's attention; everyone in the current studio sees it */
     @Transactional
     public void notify(String title, String description) {
+        save(null, title, description);
+    }
+
+    /** Only these accounts see it (CR-22), each with its own read mark. Nulls and {@code actorId}, who did it, are skipped */
+    @Transactional
+    public void notifyUsers(Stream<UUID> recipients, UUID actorId, String title, String description) {
+        recipients.filter(id -> id != null && !id.equals(actorId)).distinct().forEach(id -> save(id, title, description));
+    }
+
+    private void save(UUID recipientUserId, String title, String description) {
         Notification n = new Notification();
+        n.setRecipientUserId(recipientUserId);
         n.setStudioId(CurrentStudio.require());
         n.setTitle(title);
         n.setDescription(description);
@@ -42,12 +53,12 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markRead(UUID id) {
-        notifications.findByIdAndStudioId(id, CurrentStudio.require()).orElseThrow(() -> new ResourceNotFoundException("thông báo", id)).setRead(true);
+    public void markRead(UUID id, UUID userId) {
+        notifications.findOneFor(id, CurrentStudio.require(), userId).orElseThrow(() -> new ResourceNotFoundException("thông báo", id)).setRead(true);
     }
 
     @Transactional
-    public void markAllRead() {
-        notifications.markAllRead(CurrentStudio.require());
+    public void markAllRead(UUID userId) {
+        notifications.markAllRead(CurrentStudio.require(), userId);
     }
 }

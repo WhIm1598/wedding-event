@@ -1,10 +1,19 @@
 import { env } from '@/config/env';
 import { isWithin, monthRange, todayISO, weekRange } from '@/lib/date';
 import { BOOKING_NEXT_STEPS } from '@/constants/labels';
+import { formatDate } from '@/lib/format';
 import { authApi } from './auth.api';
 import { ApiError, http } from './http';
-import { db, delay, nextId } from './mock/db';
+import { db, delay, mockNotify, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, CreateBookingRequest } from '@/types';
+
+const summary = (b: Booking) => `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.`;
+
+/** Mock: tells whoever created the booking and whoever is assigned to it */
+async function mockNotifyPeople(b: Booking, title: string, description: string) {
+  const assigned = db.users.filter((u) => b.assignedStaff.some((s) => s.id === u.staffId)).map((u) => u.id);
+  mockNotify(title, description, { userIds: [b.createdById, ...assigned], actorId: (await authApi.me())?.id });
+}
 
 export const bookingsApi = {
   /** GET /admin/bookings/calendar?view&date&staffId (FN-ADM-CAL-01) — cancelled bookings are hidden; without BOOKING_VIEW_ALL only the caller's own */
@@ -22,13 +31,13 @@ export const bookingsApi = {
     return delay(result);
   },
 
-  /** POST /admin/bookings (FN-ADM-CAL-02) — rejects with 409 STAFF_SCHEDULE_CONFLICT; a contract fills phone and package */
+  /** POST /admin/bookings (FN-ADM-CAL-02) — rejects with 409 STAFF_SCHEDULE_CONFLICT; a contract fills phone and package; an approver's booking starts CONFIRMED */
   async create(req: CreateBookingRequest): Promise<Booking> {
     if (!env.useMock) return http.post('/admin/bookings', req);
 
     if (req.eventDate < todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày hẹn không được ở trong quá khứ');
     const conflict = db.bookings.find(
-      (b) => b.date === req.eventDate && b.time === req.eventTime && b.assignedStaff.some((s) => req.staffIds.includes(s.id)),
+      (b) => b.status !== 'CANCELLED' && b.date === req.eventDate && b.time === req.eventTime && b.assignedStaff.some((s) => req.staffIds.includes(s.id)),
     );
     if (conflict) {
       const names = conflict.assignedStaff.filter((s) => req.staffIds.includes(s.id)).map((s) => s.name).join(', ');
@@ -38,6 +47,8 @@ export const bookingsApi = {
     if (req.contractId && !contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
 
     const pkg = db.packages.find((p) => p.id === req.servicePackageId);
+    const me = await authApi.me();
+    const approved = !!me?.permissions.includes('BOOKING_APPROVE');
     const booking: Booking = {
       id: nextId('bk'),
       date: req.eventDate,
@@ -47,12 +58,18 @@ export const bookingsApi = {
       type: req.type,
       venueAddress: req.venueAddress,
       packageName: pkg?.name ?? contract?.packageName ?? '—',
-      status: 'UPCOMING',
+      status: approved ? 'CONFIRMED' : 'UPCOMING',
       assignedStaff: db.staff.filter((s) => req.staffIds.includes(s.id)).map((s) => ({ id: s.id, name: s.name, role: s.position })),
       contractId: contract?.id ?? null,
-      createdById: (await authApi.me())?.id ?? null,
+      createdById: me?.id ?? null,
     };
     db.bookings.push(booking);
+    if (approved) {
+      mockNotify('Lịch hẹn mới 📅', summary(booking));
+    } else {
+      const approvers = db.users.filter((u) => u.isActive && u.permissions.includes('BOOKING_APPROVE')).map((u) => u.id);
+      mockNotify('Lịch hẹn chờ duyệt ⏳', summary(booking), { userIds: approvers, actorId: me?.id });
+    }
     return delay(booking);
   },
 
@@ -60,7 +77,7 @@ export const bookingsApi = {
    * PATCH /admin/bookings/{id}/status (FN-ADM-CAL-04) — 409 INVALID_STATUS_TRANSITION outside §1.6; the first booking
    * of an effective contract going IN_PROGRESS starts the contract. Staff scoping (403: not assigned, or the booking still waits for a manager's approval — CR-26) is enforced by the backend.
    */
-  updateStatus(id: string, status: BookingProgressStatus): Promise<Booking> {
+  async updateStatus(id: string, status: BookingProgressStatus): Promise<Booking> {
     if (!env.useMock) return http.patch(`/admin/bookings/${id}/status`, { status });
 
     const booking = db.bookings.find((b) => b.id === id);
@@ -68,9 +85,23 @@ export const bookingsApi = {
     if (!BOOKING_NEXT_STEPS[booking.status].some((s) => s.status === status)) {
       throw new ApiError(409, 'INVALID_STATUS_TRANSITION', `Không thể chuyển lịch hẹn từ trạng thái ${booking.status} sang ${status}`);
     }
+    if (booking.status === 'UPCOMING') await mockNotifyPeople(booking, 'Lịch hẹn đã duyệt ✅', summary(booking));
     booking.status = status;
     const contract = db.contracts.find((c) => c.id === booking.contractId);
     if (status === 'IN_PROGRESS' && contract?.status === 'DEPOSITED') contract.status = 'IN_PROGRESS';
+    return delay(booking, 150);
+  },
+
+  /** POST /admin/bookings/{id}/reject (FN-ADM-CAL-05) — only while it waits for approval, else 409; the reason reaches its creator and assigned staff */
+  async reject(id: string, reason: string): Promise<Booking> {
+    if (!env.useMock) return http.post(`/admin/bookings/${id}/reject`, { reason });
+
+    const booking = db.bookings.find((b) => b.id === id);
+    if (!booking) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy lịch hẹn');
+    if (!reason.trim()) throw new ApiError(400, 'BAD_REQUEST', 'Cần nhập lý do');
+    if (booking.status !== 'UPCOMING') throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Chỉ từ chối được lịch hẹn đang chờ duyệt');
+    booking.status = 'CANCELLED';
+    await mockNotifyPeople(booking, 'Lịch hẹn bị từ chối ❌', `${summary(booking)} Lý do: ${reason.trim()}`);
     return delay(booking, 150);
   },
 };

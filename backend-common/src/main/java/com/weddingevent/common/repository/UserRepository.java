@@ -1,6 +1,7 @@
 package com.weddingevent.common.repository;
 
 import com.weddingevent.common.domain.User;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -23,6 +24,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** For the access check on every admin request: one query instead of two */
     @EntityGraph(attributePaths = "permissions")
     Optional<User> findWithPermissionsById(UUID id);
+
+    /** A studio's active accounts that may do this (CR-22): its managers and the staff granted it */
+    @Query("""
+            select u.id from User u where u.studioId = :studioId and u.active = true
+              and (u.role = com.weddingevent.common.domain.enums.Role.ROLE_ADMIN
+                or (u.role = com.weddingevent.common.domain.enums.Role.ROLE_STAFF and :permission member of u.permissions))""")
+    List<UUID> findIdsAllowedTo(@Param("permission") Permission permission, @Param("studioId") UUID studioId);
 
     boolean existsByEmailIgnoreCase(String email);
 

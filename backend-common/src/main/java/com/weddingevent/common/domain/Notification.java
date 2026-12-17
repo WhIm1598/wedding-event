@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * In-app notification. {@code recipientUserId == null}: the studio team's feed in the admin console ("Thông báo
- * thông minh"); otherwise one mobile user's inbox (FN-NOTI-01).
+ * In-app notification. {@code studioId} set: the admin console's bell, for the whole team or, with
+ * {@code recipientUserId}, for one account (FN-ADM-NOTI-01). {@code studioId} null: a mobile user's inbox (FN-NOTI-01).
  */
 @Getter
 @Setter
@@ -32,7 +32,7 @@ public class Notification extends BaseEntity {
     @Column(name = "recipient_user_id")
     private UUID recipientUserId;
 
-    /** Studio feed owner (ADR-0001); null for a mobile user's inbox. Filtered by hand: the table is shared */
+    /** The studio it belongs to (ADR-0001); null for a mobile user's inbox. Filtered by hand: the table is shared */
     @Column(name = "studio_id")
     private UUID studioId;
 

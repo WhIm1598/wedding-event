@@ -49,7 +49,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
     setSubmitting(true);
     setError(undefined);
     try {
-      await bookingsApi.create({
+      const created = await bookingsApi.create({
         clientName,
         phone,
         type: String(fd.get('type')),
@@ -61,7 +61,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
         staffIds: fd.getAll('staffIds').map(String),
         contractId: contractId || undefined,
       });
-      showToast('Đã thêm lịch trình thành công!');
+      showToast(created.status === 'UPCOMING' ? 'Đã thêm lịch, đang chờ duyệt' : 'Đã thêm lịch trình thành công!');
       onCreated();
       onClose();
     } catch (err) {

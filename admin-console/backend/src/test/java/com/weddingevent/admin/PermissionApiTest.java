@@ -89,13 +89,14 @@ class PermissionApiTest extends IntegrationTest {
             case TASK_MANAGE -> List.of(get(api + "/staff/" + id + "/tasks"), post(api + "/staff/" + id + "/tasks"),
                     patch(api + "/staff/tasks/" + id), delete(api + "/staff/tasks/" + id));
             case CUSTOMER_MANAGE -> List.of(post(api + "/crm/customers"), patch(api + "/crm/customers/" + id + "/stage"));
-            // These two change what a call does, not whether it is allowed
-            case BOOKING_VIEW_ALL, BOOKING_APPROVE -> List.of();
+            case BOOKING_APPROVE -> List.of(post(api + "/bookings/" + id + "/reject"));
+            // Changes what a call returns, not whether it is allowed
+            case BOOKING_VIEW_ALL -> List.of();
         };
     }
 
     @ParameterizedTest
-    @EnumSource(value = Permission.class, names = {"BOOKING_VIEW_ALL", "BOOKING_APPROVE"}, mode = Mode.EXCLUDE)
+    @EnumSource(value = Permission.class, names = "BOOKING_VIEW_ALL", mode = Mode.EXCLUDE)
     void eachPermissionOpensExactlyItsOwnCalls(Permission permission) throws Exception {
         String everythingElse = account(EnumSet.complementOf(EnumSet.of(permission))).token();
         String onlyThis = account(Set.of(permission)).token();
@@ -190,7 +191,8 @@ class PermissionApiTest extends IntegrationTest {
 
     @Test
     void approvingIsItsOwnPermission() throws Exception {
-        String booking = booking(uniqueFutureDate());
+        Account sale = account(SALE);
+        String booking = read(bookingBy(sale, "Cần Duyệt", uniqueFutureDate(), sale.staffId()), "$.data.id");
         String withoutApproval = account(EnumSet.complementOf(EnumSet.of(Permission.BOOKING_APPROVE))).token();
         mvc.perform(authed(patch("/api/v1/admin/bookings/" + booking + "/status"), withoutApproval).content(json("{'status':'CONFIRMED'}")))
                 .andExpect(status().isForbidden());
@@ -217,5 +219,139 @@ class PermissionApiTest extends IntegrationTest {
                         "{'clientName':'Khách Quyền','type':'Tư vấn','eventDate':'%s','eventTime':'10:00','staffIds':[]}".formatted(date))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return read(created, "$.data.id");
+    }
+
+    private static final Set<Permission> SALE = Permission.STAFF_TEMPLATE;
+
+    /** A booking for the given staff profile at 10:00; returns the response body */
+    private String bookingBy(Account creator, String client, LocalDate date, String staffId) throws Exception {
+        return mvc.perform(authed(post("/api/v1/admin/bookings"), creator.token()).content(json(
+                        "{'clientName':'%s','type':'Thử váy','eventDate':'%s','eventTime':'10:00','staffIds':['%s']}".formatted(client, date, staffId))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** "title | description | read" of the caller's notifications that mention the text */
+    private List<String> inbox(String token, String mention) throws Exception {
+        List<java.util.Map<String, Object>> all = JsonPath.read(body(get("/api/v1/admin/notifications"), token), "$.data");
+        return all.stream().map(n -> n.get("title") + " | " + n.get("description") + " | " + n.get("read"))
+                .filter(n -> n.contains(mention)).toList();
+    }
+
+    @Test
+    void aBookingMadeByAnApproverNeedsNoApproval() throws Exception {
+        Account approver = account(Set.of(Permission.BOOKING_CREATE, Permission.BOOKING_APPROVE));
+        Account sale = account(SALE);
+        assertThat(read(bookingBy(approver, "Duyệt Sẵn", uniqueFutureDate(), sale.staffId()), "$.data.status")).isEqualTo("CONFIRMED");
+        assertThat(inbox(sale.token(), "Duyệt Sẵn")).singleElement().asString().startsWith("Lịch hẹn mới");
+        assertThat(read(bookingBy(sale, "Chờ Người Duyệt", uniqueFutureDate(), sale.staffId()), "$.data.status")).isEqualTo("UPCOMING");
+    }
+
+    @Test
+    void approversHearAboutAPendingBookingAndItsPeopleAboutTheAnswer() throws Exception {
+        Account sale = account(SALE);
+        Account assigned = account(SALE);
+        Account bystander = account(SALE);
+        Account approver = account(Set.of(Permission.BOOKING_APPROVE));
+        String booking = read(bookingBy(sale, "Khách Riêng Tư", uniqueFutureDate(), assigned.staffId()), "$.data.id");
+
+        for (String token : List.of(approver.token(), adminToken())) {
+            assertThat(inbox(token, "Khách Riêng Tư")).singleElement().asString().startsWith("Lịch hẹn chờ duyệt");
+        }
+        for (Account other : List.of(sale, assigned, bystander)) {
+            assertThat(inbox(other.token(), "Khách Riêng Tư")).isEmpty();
+        }
+
+        moveBooking(approver.token(), booking, "CONFIRMED");
+        for (Account told : List.of(sale, assigned)) {
+            assertThat(inbox(told.token(), "Khách Riêng Tư")).singleElement().asString().startsWith("Lịch hẹn đã duyệt");
+        }
+        assertThat(inbox(bystander.token(), "Khách Riêng Tư")).isEmpty();
+        assertThat(inbox(approver.token(), "Khách Riêng Tư")).hasSize(1);
+    }
+
+    @Test
+    void readingAPersonalNotificationLeavesTheOthersUnread() throws Exception {
+        Account sale = account(SALE);
+        Account assigned = account(SALE);
+        String booking = read(bookingBy(sale, "Đọc Riêng", uniqueFutureDate(), assigned.staffId()), "$.data.id");
+        moveBooking(adminToken(), booking, "CONFIRMED");
+        String notification = JsonPath.<List<String>>read(body(get("/api/v1/admin/notifications"), sale.token()),
+                "$.data[?(@.description =~ /Đọc Riêng.*/)].id").getFirst();
+
+        mvc.perform(authed(patch("/api/v1/admin/notifications/" + notification + "/read"), assigned.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(patch("/api/v1/admin/notifications/read-all"), assigned.token())).andExpect(status().isOk());
+        assertThat(inbox(assigned.token(), "Đọc Riêng")).singleElement().asString().endsWith("true");
+        assertThat(inbox(sale.token(), "Đọc Riêng")).singleElement().asString().endsWith("false");
+        mvc.perform(authed(patch("/api/v1/admin/notifications/" + notification + "/read"), sale.token())).andExpect(status().isOk());
+        assertThat(inbox(sale.token(), "Đọc Riêng")).singleElement().asString().endsWith("true");
+    }
+
+    @Test
+    void aRejectedBookingIsCancelledWithItsReasonAndFreesStaffAndAssets() throws Exception {
+        Account sale = account(SALE);
+        Account assigned = account(SALE);
+        String admin = adminToken();
+        LocalDate date = uniqueFutureDate();
+        String booking = read(bookingBy(sale, "Bị Từ Chối", date, assigned.staffId()), "$.data.id");
+        String code = "TCL-" + String.format("%03d", new java.util.Random().nextInt(100_000));
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                "{'code':'%s','name':'Váy Từ Chối','category':'DRESS','size':'M','maintenanceBufferDays':0}".formatted(code)))).andExpect(status().isCreated());
+        String reserve = json("{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s','bookingId':'%s'}".formatted(code, date, date, booking));
+        mvc.perform(authed(post("/api/v1/admin/assets/booking"), sale.token()).content(reserve)).andExpect(status().is2xxSuccessful());
+
+        String url = "/api/v1/admin/bookings/" + booking + "/reject";
+        mvc.perform(authed(post(url), admin).content(json("{'reason':' '}"))).andExpect(status().isBadRequest());
+        mvc.perform(authed(post(url), admin).content(json("{'reason':'%s'}".formatted("x".repeat(201))))).andExpect(status().isBadRequest());
+        mvc.perform(authed(post(url), admin).content(json("{'reason':'Team kín lịch'}")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        mvc.perform(authed(post(url), admin).content(json("{'reason':'Lần hai'}")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+
+        for (Account told : List.of(sale, assigned)) {
+            assertThat(inbox(told.token(), "Bị Từ Chối")).singleElement().asString().startsWith("Lịch hẹn bị từ chối").contains("Team kín lịch");
+        }
+        // The same person and the same dress are free again
+        bookingBy(sale, "Đặt Lại", date, assigned.staffId());
+        mvc.perform(authed(post("/api/v1/admin/assets/booking"), sale.token()).content(
+                json("{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s'}".formatted(code, date, date)))).andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void anApprovedBookingCannotBeRejected() throws Exception {
+        mvc.perform(authed(post("/api/v1/admin/bookings/" + booking(uniqueFutureDate()) + "/reject"), adminToken())
+                        .content(json("{'reason':'Muộn rồi'}")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void approvingAndRejectingAtOnceLetsOnlyOneThrough() throws Exception {
+        Account sale = account(SALE);
+        String admin = adminToken();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 5; round++) {
+                String url = "/api/v1/admin/bookings/" + read(bookingBy(sale, "Bấm Cùng Lúc", uniqueFutureDate(), sale.staffId()), "$.data.id");
+                var start = new java.util.concurrent.CountDownLatch(1);
+                var approve = pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(authed(patch(url + "/status"), admin).content(json("{'status':'CONFIRMED'}"))).andReturn().getResponse().getStatus();
+                });
+                var reject = pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(authed(post(url + "/reject"), admin).content(json("{'reason':'Trùng'}"))).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(List.of(approve.get(), reject.get())).containsExactlyInAnyOrder(200, 409);
+            }
+        }
+    }
+
+    @Test
+    void anAssignedTaskIsAnnouncedToItsPersonOnly() throws Exception {
+        Account worker = account(SALE);
+        Account bystander = account(SALE);
+        mvc.perform(authed(post("/api/v1/admin/staff/" + worker.staffId() + "/tasks"), adminToken()).content(json(
+                "{'title':'Ủi Váy Cho Khách','dueDate':'%s'}".formatted(uniqueFutureDate())))).andExpect(status().isCreated());
+        assertThat(inbox(worker.token(), "Ủi Váy Cho Khách")).singleElement().asString().startsWith("Việc mới được giao");
+        assertThat(inbox(bystander.token(), "Ủi Váy Cho Khách")).isEmpty();
     }
 }

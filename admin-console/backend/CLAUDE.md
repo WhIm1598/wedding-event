@@ -15,7 +15,7 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 | `contract/ContractShareService` + `PublicContractController` | Zalo sharing and the public `/api/v1/public/contracts/{token}` page (only the token's SHA-256 is stored) |
 | `settings/StudioLogo` | `apply(settings, dataUrl)` / `dataUrl(settings)`: the studio logo as a PNG/JPEG data URL ≤ 200 KB and ≤ 1024 px per side (header read with ImageIO) (`null`/`""` clears); used by settings, platform studios, the contract PDF and the public page |
 | `support/` | `DateRange` (day / Monday-based week / month, instant bounds) |
-| `notification/` | `NotificationService.notify(title, description)` — call it for events the team should see |
+| `notification/` | `NotificationService.notify(title, description)` — events the whole team should see; `notifyUsers(userIds, actorId, title, description)` — only those accounts, except whoever did it |
 | `crm/CustomerStageSync` | `contractChanged(contract)` — call after any contract status change (payment, delivery) so the customer's stage follows (FN-ADM-CRM-03) |
 | `demo/` | `DemoDataSeeder` — seeds the empty dev/test database (profile flag `app.demo-data.enabled`). There is no default profile: run with `--spring.profiles.active=dev` |
 | `auth/AdminBootstrap` | Production's platform admin from env `ADMIN_EMAIL`/`ADMIN_PASSWORD` while no `ROLE_PLATFORM_ADMIN` exists; with `ADMIN_RESET_PASSWORD=true` it overwrites that platform admin's forgotten password instead (deploy: `deploy/README.md`) |

@@ -17,6 +17,8 @@ interface Props {
   onCreate?: () => void;
   /** FN-ADM-CAL-04; the id of the booking being saved disables its buttons */
   onStatusChange: (booking: Booking, status: BookingProgressStatus) => void;
+  /** FN-ADM-CAL-05, offered on pending bookings with BOOKING_APPROVE */
+  onReject: (booking: Booking) => void;
   savingId?: string;
   /** BOOKING_APPROVE: approves and moves any booking; others move only their assigned ones, once approved (CR-26) */
   canApprove: boolean;
@@ -31,7 +33,7 @@ const titleFor = (view: CalendarView, date: string): string => {
   return `Lịch trình ${view === 'week' ? 'tuần' : 'tháng'} ${formatDate(start)} – ${formatDate(end)}`;
 };
 
-export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, onStatusChange, savingId, canApprove, userId, staffId }: Props) {
+export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
   return (
     <Card className="flex-1 overflow-hidden flex flex-col">
       <div className="border-b border-slate-200 p-6 bg-slate-50 flex items-center gap-3">
@@ -69,6 +71,7 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
                 assignedToMe={booking.assignedStaff.some((s) => s.id === staffId)}
                 createdByMe={!!userId && booking.createdById === userId}
                 onStatusChange={(status) => onStatusChange(booking, status)}
+                onReject={() => onReject(booking)}
               />
             ))}
           </div>
@@ -83,12 +86,13 @@ interface CardProps {
   showDate: boolean;
   saving: boolean;
   onStatusChange: (status: BookingProgressStatus) => void;
+  onReject: () => void;
   canApprove: boolean;
   assignedToMe: boolean;
   createdByMe: boolean;
 }
 
-function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, assignedToMe, createdByMe }: CardProps) {
+function BookingCard({ booking, showDate, saving, onStatusChange, onReject, canApprove, assignedToMe, createdByMe }: CardProps) {
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
   const pending = !canApprove && booking.status === 'UPCOMING';
@@ -150,6 +154,11 @@ function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, as
                 {step.label}
               </Button>
             ))}
+            {booking.status === 'UPCOMING' && (
+              <Button variant="ghost" className="px-5 py-3 text-rose-600" disabled={saving} onClick={onReject}>
+                Từ chối
+              </Button>
+            )}
           </div>
         )}
       </div>
