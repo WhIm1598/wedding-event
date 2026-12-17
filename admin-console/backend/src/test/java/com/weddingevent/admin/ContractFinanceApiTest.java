@@ -219,7 +219,7 @@ class ContractFinanceApiTest extends IntegrationTest {
         String admin = adminToken();
         String pkgs = mvc.perform(authed(get("/api/v1/admin/packages"), admin)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         mvc.perform(authed(post("/api/v1/admin/contracts"), admin).content(json("""
-                        {'customerName':'X','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':1000000,'depositAmount':2000000}
+                        {'customerName':'X','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':1000000}],'depositAmount':2000000}
                         """.formatted(uniquePhone(), read(pkgs, "$.data[0].id")))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("DEPOSIT_EXCEEDS_TOTAL"));

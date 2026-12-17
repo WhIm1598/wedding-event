@@ -46,20 +46,11 @@ public class Contract extends StudioOwnedEntity {
     @Column(name = "has_zalo", nullable = false)
     private boolean hasZalo;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "service_package_id")
-    private ServicePackage servicePackage;
-
-    /** Snapshot so later package renames don't change signed contracts */
-    @Column(name = "package_name", nullable = false)
-    private String packageName;
-
-    /** Snapshot of the package's benefits (clause 3), so later package edits don't change the contract */
+    /** The packages sold, at least one; {@link #useItems} keeps the total in step */
     @ElementCollection
-    @CollectionTable(name = "contract_features", joinColumns = @JoinColumn(name = "contract_id"))
+    @CollectionTable(name = "contract_items", joinColumns = @JoinColumn(name = "contract_id"))
     @OrderColumn(name = "position")
-    @Column(name = "feature", nullable = false)
-    private List<String> features = new ArrayList<>();
+    private List<ContractItem> items = new ArrayList<>();
 
     @Column(name = "total_amount", nullable = false, precision = 15, scale = 0)
     private BigDecimal totalAmount;
@@ -115,12 +106,12 @@ public class Contract extends StudioOwnedEntity {
     @Version
     private long version;
 
-    /** Links the package and copies what the customer agrees to */
-    public void usePackage(ServicePackage pkg) {
-        servicePackage = pkg;
-        packageName = pkg.getName();
-        features.clear();
-        features.addAll(pkg.getFeatures());
+    /** Sets the lines; the total is always their sum (CR-14) */
+    public void useItems(List<ContractItem> lines) {
+        items.clear();
+        items.addAll(lines);
+        totalAmount = lines.stream().map(ContractItem::getUnitPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+        remainingAmount = totalAmount.subtract(paidAmount);
     }
 
     /**

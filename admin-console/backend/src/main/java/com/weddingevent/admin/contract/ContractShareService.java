@@ -59,8 +59,10 @@ public class ContractShareService {
 
     public record PublicStudioDto(String name, String address, String bankInfo, String logo) {}
 
+    public record PublicItemDto(String packageName, List<String> features, BigDecimal unitPrice) {}
+
     public record PublicContractDto(String contractNumber, PublicStudioDto studio, String customerName, String phone,
-            String packageName, List<String> features, BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount,
+            List<PublicItemDto> items, BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount,
             List<Installment> installments, LocalDate eventDate, ContractStatus status, Instant acceptedAt) {}
 
     private final ContractRepository contracts;
@@ -153,13 +155,13 @@ public class ContractShareService {
     public PublicContractDto publicView(String token) {
         Contract c = byToken(token);
         StudioSettings s = settings.findById(CurrentStudio.require()).orElseGet(StudioSettings::new);
-        List<String> features = List.copyOf(c.getFeatures());
         // Contracts from before CR-01 have no date: their first booking is the best guess
         LocalDate eventDate = c.getEventDate() != null ? c.getEventDate()
                 : bookings.findFirstByContractIdAndStatusNotOrderByEventDateAsc(c.getId(), BookingStatus.CANCELLED)
                 .map(Booking::getEventDate).orElse(null);
         return new PublicContractDto(c.getContractNumber(), new PublicStudioDto(s.getName(), s.getAddress(), s.getBankInfo(), StudioLogo.dataUrl(s)),
-                c.getCustomerName(), mask(c.getPhone()), c.getPackageName(), features, c.getTotalAmount(), c.getPaidAmount(),
+                c.getCustomerName(), mask(c.getPhone()), c.getItems().stream().map(i -> new PublicItemDto(i.getPackageName(), i.getFeatures(), i.getUnitPrice())).toList(),
+                c.getTotalAmount(), c.getPaidAmount(),
                 c.getRemainingAmount(), ContractDocumentRenderer.installments(c.getTotalAmount()), eventDate, c.getStatus(),
                 c.getAcceptedAt());
     }

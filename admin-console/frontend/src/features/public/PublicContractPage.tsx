@@ -85,15 +85,25 @@ export function PublicContractPage() {
           </dl>
         </Card>
 
-        <Card className="p-5 space-y-2">
-          <h2 className="font-semibold text-slate-900">{data.packageName}</h2>
-          {data.features.length > 0 && (
-            <ul className="list-disc pl-5 text-sm text-slate-600 space-y-0.5">
-              {data.features.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          )}
+        <Card className="p-5 space-y-3">
+          <h2 className="font-semibold text-slate-900">Hạng mục dịch vụ</h2>
+          <ul className="divide-y divide-slate-100">
+            {data.items.map((item, index) => (
+              <li key={index} className="py-2 space-y-1">
+                <div className="flex justify-between gap-3 text-sm font-medium text-slate-900">
+                  <span>{item.packageName}</span>
+                  <span className="whitespace-nowrap">{formatVND(item.unitPrice)}</span>
+                </div>
+                {item.features.length > 0 && (
+                  <ul className="list-disc pl-5 text-sm text-slate-600 space-y-0.5">
+                    {item.features.map((f, i) => (
+                      <li key={i}>{f}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
         </Card>
 
         <Card className="p-5 space-y-3">

@@ -8,12 +8,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
+    @EntityGraph(attributePaths = "items")
     List<Contract> findAllByOrderByContractDateDescCreatedAtDesc();
 
     long countByStatusIn(Collection<ContractStatus> statuses);
@@ -34,7 +36,8 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
     List<LeadEventDate> findEventDates(@Param("leadIds") Collection<UUID> leadIds, @Param("today") LocalDate today);
 
     /** A package used by a contract can only be switched off (FN-ADM-PKG-01) */
-    boolean existsByServicePackageId(UUID servicePackageId);
+    @Query("select count(c) > 0 from Contract c join c.items i where i.servicePackage.id = :servicePackageId")
+    boolean existsByServicePackageId(@Param("servicePackageId") UUID servicePackageId);
 
     Optional<Contract> findByPublicTokenHash(String publicTokenHash);
 

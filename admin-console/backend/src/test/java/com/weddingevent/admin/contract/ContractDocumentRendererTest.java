@@ -3,6 +3,8 @@ package com.weddingevent.admin.contract;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.weddingevent.common.domain.Contract;
+import com.weddingevent.common.domain.ContractItem;
+import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StudioSettings;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -10,6 +12,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -22,9 +25,9 @@ class ContractDocumentRendererTest {
         c.setContractNumber("HD-001");
         c.setCustomerName("Khách A");
         c.setPhone("0901234567");
-        c.setPackageName("Gói cưới");
-        c.setTotalAmount(BigDecimal.valueOf(1_000_000));
-        c.setRemainingAmount(BigDecimal.valueOf(1_000_000));
+        ServicePackage pkg = new ServicePackage();
+        pkg.setName("Gói cưới");
+        c.useItems(List.of(new ContractItem(pkg, BigDecimal.valueOf(1_000_000))));
         c.setContractDate(LocalDate.of(2026, 11, 26));
         return c;
     }

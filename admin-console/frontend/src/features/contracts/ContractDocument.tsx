@@ -84,13 +84,28 @@ export function ContractDocument({ contract, studio }: { contract: Contract; stu
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="border border-slate-300 p-2">
-                  {contract.packageName}
-                  {contract.notes && <div className="text-xs text-slate-500 mt-1">Ghi chú: {contract.notes}</div>}
-                </td>
-                <td className="border border-slate-300 p-2 text-right font-medium">{formatVND(contract.totalAmount)}</td>
-              </tr>
+              {contract.items.map((item, index) => (
+                <tr key={index}>
+                  <td className="border border-slate-300 p-2">
+                    {item.packageName}
+                    {item.features.length > 0 && (
+                      <ul className="list-disc pl-5 text-xs text-slate-500 mt-1">
+                        {item.features.map((f, i) => (
+                          <li key={i}>{f}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="border border-slate-300 p-2 text-right font-medium">{formatVND(item.unitPrice)}</td>
+                </tr>
+              ))}
+              {contract.notes && (
+                <tr>
+                  <td colSpan={2} className="border border-slate-300 p-2 text-xs text-slate-500">
+                    Ghi chú: {contract.notes}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </section>

@@ -57,7 +57,10 @@ export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliv
                     )}
                   </td>
                   <td className="py-4 px-6">
-                    <div className="text-sm font-medium text-slate-700">{c.packageName}</div>
+                    <div className="text-sm font-medium text-slate-700" title={c.items.map((i) => i.packageName).join(', ')}>
+                      {c.items[0]?.packageName}
+                      {c.items.length > 1 && <span className="ml-1 whitespace-nowrap text-rose-600">+{c.items.length - 1} gói</span>}
+                    </div>
                     <div className="text-xs text-slate-400 mt-1 font-mono">{c.contractNumber}</div>
                   </td>
                   <td className="py-4 px-6">

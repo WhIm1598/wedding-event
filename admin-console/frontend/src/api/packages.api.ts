@@ -23,8 +23,6 @@ export const packagesApi = {
     if (!env.useMock) return http.put(`/admin/packages/${id}`, req);
     const pkg = db.packages.find((p) => p.id === id);
     if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
-    // Contracts keep the benefits copied when they were created
-    for (const c of db.contracts) if (c.packageName === pkg.name) db.contractFeatures[c.id] ??= pkg.features;
     Object.assign(pkg, req);
     return delay(pkg);
   },
@@ -34,8 +32,8 @@ export const packagesApi = {
     if (!env.useMock) return http.delete(`/admin/packages/${id}`);
     const pkg = db.packages.find((p) => p.id === id);
     if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
-    // shortcut: mock contracts and bookings only keep the package name, so a renamed package counts as unused
-    if (db.contracts.some((c) => c.packageName === pkg.name) || db.bookings.some((b) => b.packageName === pkg.name)) {
+    // shortcut: mock bookings only keep the package name, so one under a renamed package counts as unused
+    if (db.contracts.some((c) => c.items.some((i) => i.servicePackageId === id)) || db.bookings.some((b) => b.packageName === pkg.name)) {
       throw new ApiError(409, 'PACKAGE_IN_USE', 'Gói đã dùng trong hợp đồng hoặc lịch hẹn, chỉ có thể tắt');
     }
     db.packages.splice(db.packages.indexOf(pkg), 1);

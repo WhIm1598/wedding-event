@@ -57,14 +57,14 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String id = newPackage(admin);
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Giữ Giá','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Giữ Giá','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':10000000}],'depositAmount':0}
                 """.formatted(uniquePhone(), id))), admin), "$.data.id");
-        Object oldName = contractField(admin, contract, "packageName");
+        Object oldName = contractField(admin, contract, "items[0].packageName");
 
         mvc.perform(authed(put("/api/v1/admin/packages/" + id), admin).content(edit("Gói Đổi Tên", 15_000_000)))
                 .andExpect(status().isOk());
 
-        assertThat(contractField(admin, contract, "packageName")).isEqualTo(oldName);
+        assertThat(contractField(admin, contract, "items[0].packageName")).isEqualTo(oldName);
         assertThat(String.valueOf(contractField(admin, contract, "totalAmount"))).isEqualTo("10000000");
         // The deliverables agreed in clause 3 stay too
         assertThat(body(get("/api/v1/admin/contracts/" + contract + "/preview-html"), admin))
@@ -104,7 +104,7 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String byContract = newPackage(admin);
         body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Dùng Gói','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Dùng Gói','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':10000000}],'depositAmount':0}
                 """.formatted(uniquePhone(), byContract))), admin);
         mvc.perform(authed(delete("/api/v1/admin/packages/" + byContract), admin))
                 .andExpect(status().isConflict())
@@ -125,11 +125,11 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String pkg = newPackage(admin);
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Cùng Lúc','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Cùng Lúc','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':10000000}],'depositAmount':0}
                 """.formatted(uniquePhone(), newPackage(admin)))), admin), "$.data.id");
 
         CompletableFuture<String> deleted = new TransactionTemplate(transactions).execute(tx -> {
-            jdbc.update("update contracts set service_package_id = ? where id = ?", UUID.fromString(pkg), UUID.fromString(contract));
+            jdbc.update("update contract_items set service_package_id = ? where contract_id = ?", UUID.fromString(pkg), UUID.fromString(contract));
             CompletableFuture<String> call = CompletableFuture.supplyAsync(() -> {
                 try {
                     return body(delete("/api/v1/admin/packages/" + pkg), admin);

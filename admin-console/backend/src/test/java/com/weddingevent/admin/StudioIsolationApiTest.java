@@ -101,7 +101,7 @@ class StudioIsolationApiTest extends IntegrationTest {
         String pkg = body(post("/api/v1/admin/packages")
                 .content(json("{'name':'Gói B','type':'Trọn gói','price':5000000,'features':[]}")), b.token());
         String contract = body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách B','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':5000000,'depositAmount':1000000}
+                {'customerName':'Khách B','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':5000000}],'depositAmount':1000000}
                 """.formatted(uniquePhone(), read(pkg, "$.data.id")))), b.token());
         assertThat(read(contract, "$.data.contractNumber")).isEqualTo("HD-001");
         String cashBook = body(get("/api/v1/admin/financials/transactions"), b.token());
@@ -272,7 +272,7 @@ class StudioIsolationApiTest extends IntegrationTest {
                 .content(json("{'name':'Gói Của B','type':'Pre-wedding','price':1000000,'features':[]}"))).andExpect(status().isNotFound());
         mvc.perform(authed(delete("/api/v1/admin/packages/" + pkgA), b.token())).andExpect(status().isNotFound());
         mvc.perform(authed(post("/api/v1/admin/contracts"), b.token()).content(json("""
-                {'customerName':'Khách B','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':1000000,'depositAmount':0}
+                {'customerName':'Khách B','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':1000000}],'depositAmount':0}
                 """.formatted(uniquePhone(), pkgA)))).andExpect(status().isNotFound());
         mvc.perform(authed(post("/api/v1/admin/bookings"), b.token()).content(json("""
                 {'clientName':'Khách B','type':'Thử váy','eventDate':'%s','eventTime':'09:00','staffIds':['%s']}

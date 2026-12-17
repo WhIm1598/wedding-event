@@ -191,13 +191,22 @@ export type CreateLeadRequest = Pick<Lead, 'name' | 'phone' | 'hasZalo' | 'inter
 // COMPLETED = paid in full AND delivered (spec §1.6); paid in full alone is remainingAmount === 0
 export type ContractStatus = 'DRAFT' | 'DEPOSITED' | 'IN_PROGRESS' | 'COMPLETED';
 
+/** One package of a contract; name and benefits as agreed, not as the package is today (CR-14) */
+export interface ContractItem {
+  servicePackageId: string | null;
+  packageName: string;
+  features: string[];
+  unitPrice: number;
+}
+
 export interface Contract {
   id: string;
   contractNumber: string;
   customerName: string;
   phone: string;
   hasZalo: boolean;
-  packageName: string;
+  items: ContractItem[];
+  /** sum of the items */
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;
@@ -216,8 +225,7 @@ export interface CreateContractRequest {
   phone: string;
   customerAddress: string;
   eventDate: string;
-  servicePackageId: string;
-  totalAmount: number;
+  items: Array<{ servicePackageId: string; unitPrice: number }>;
   depositAmount: number;
   notes?: string;
 }
@@ -362,8 +370,7 @@ export interface PublicContract {
   customerName: string;
   /** masked */
   phone: string;
-  packageName: string;
-  features: string[];
+  items: Array<Omit<ContractItem, 'servicePackageId'>>;
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;

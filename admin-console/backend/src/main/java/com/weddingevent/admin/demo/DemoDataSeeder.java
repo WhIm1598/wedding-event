@@ -5,6 +5,7 @@ import com.weddingevent.common.domain.Asset;
 import com.weddingevent.common.domain.AssetReservation;
 import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.Contract;
+import com.weddingevent.common.domain.ContractItem;
 import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.Notification;
 import com.weddingevent.common.domain.ServicePackage;
@@ -294,9 +295,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         c.setCustomerName(lead.getName());
         c.setPhone(lead.getPhone());
         c.setHasZalo(lead.isHasZalo());
-        c.usePackage(pkg);
-        c.setTotalAmount(pkg.getPrice());
-        c.setRemainingAmount(pkg.getPrice());
+        c.useItems(List.of(new ContractItem(pkg, pkg.getPrice())));
         c.setContractDate(date);
         c.setEventDate(eventDate);
         c.setCustomerAddress("45 Lê Lợi, Q1, TP.HCM");

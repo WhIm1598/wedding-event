@@ -148,7 +148,7 @@ public abstract class IntegrationTest {
     protected String createContract(String admin, String phone, long total, long deposit) throws Exception {
         String pkgId = read(body(get("/api/v1/admin/packages"), admin), "$.data[0].id");
         String created = mvc.perform(authed(post("/api/v1/admin/contracts"), admin).content(json("""
-                        {'customerName':'Phạm Thu Hà','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':%d,'depositAmount':%d}
+                        {'customerName':'Phạm Thu Hà','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':%d}],'depositAmount':%d}
                         """.formatted(phone, pkgId, total, deposit))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
