@@ -57,7 +57,7 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String id = newPackage(admin);
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Giữ Giá','phone':'%s','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Giữ Giá','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
                 """.formatted(uniquePhone(), id))), admin), "$.data.id");
         Object oldName = contractField(admin, contract, "packageName");
 
@@ -104,7 +104,7 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String byContract = newPackage(admin);
         body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Dùng Gói','phone':'%s','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Dùng Gói','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
                 """.formatted(uniquePhone(), byContract))), admin);
         mvc.perform(authed(delete("/api/v1/admin/packages/" + byContract), admin))
                 .andExpect(status().isConflict())
@@ -125,7 +125,7 @@ class PackageApiTest extends IntegrationTest {
         String admin = adminToken();
         String pkg = newPackage(admin);
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Cùng Lúc','phone':'%s','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Cùng Lúc','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
                 """.formatted(uniquePhone(), newPackage(admin)))), admin), "$.data.id");
 
         CompletableFuture<String> deleted = new TransactionTemplate(transactions).execute(tx -> {

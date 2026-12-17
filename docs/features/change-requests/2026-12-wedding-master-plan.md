@@ -75,7 +75,7 @@ Ba CR đầu giải quyết trực tiếp góp ý #3 và #4 sau buổi demo ("gi
   - Lọc "cưới trong 30 ngày tới".
 - **Lợi ích:** mọi tính năng tính hạn (CR-02, CR-05, CR-08) cần một mốc chung. Đây là nền cho các CR khác.
 - **Độ lớn:** S.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: làm xong 17/12/2026 (đặc tả v1.2.5). Cột tên `eventDate` theo đặc tả; ngày và địa chỉ khách bắt buộc, hợp đồng chỉ thuê đồ nhập ngày sử dụng đồ. Sửa ngày sau khi tạo làm cùng CR-21; hồ sơ khách (FN-ADM-CRM-02) chưa có màn hình nên chưa hiện ở đó.
 
 ### CR-02. Mẫu quy trình công việc theo gói
 

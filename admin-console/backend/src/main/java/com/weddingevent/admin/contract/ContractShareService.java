@@ -154,7 +154,9 @@ public class ContractShareService {
         Contract c = byToken(token);
         StudioSettings s = settings.findById(CurrentStudio.require()).orElseGet(StudioSettings::new);
         List<String> features = List.copyOf(c.getFeatures());
-        LocalDate eventDate = bookings.findFirstByContractIdAndStatusNotOrderByEventDateAsc(c.getId(), BookingStatus.CANCELLED)
+        // Contracts from before CR-01 have no date: their first booking is the best guess
+        LocalDate eventDate = c.getEventDate() != null ? c.getEventDate()
+                : bookings.findFirstByContractIdAndStatusNotOrderByEventDateAsc(c.getId(), BookingStatus.CANCELLED)
                 .map(Booking::getEventDate).orElse(null);
         return new PublicContractDto(c.getContractNumber(), new PublicStudioDto(s.getName(), s.getAddress(), s.getBankInfo(), StudioLogo.dataUrl(s)),
                 c.getCustomerName(), mask(c.getPhone()), c.getPackageName(), features, c.getTotalAmount(), c.getPaidAmount(),

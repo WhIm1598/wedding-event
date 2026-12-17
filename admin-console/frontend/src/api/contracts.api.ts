@@ -14,6 +14,7 @@ export const contractsApi = {
   /** POST /admin/contracts — a deposit makes it effective and moves the customer to IN_PROGRESS (FN-ADM-CRM-03) */
   create(req: CreateContractRequest): Promise<Contract> {
     if (!env.useMock) return http.post('/admin/contracts', req);
+    if (req.eventDate < todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày cưới không được trước ngày hôm nay');
     const pkg = db.packages.find((p) => p.id === req.servicePackageId);
     const id = nextId('hd');
     const contract: Contract = {
@@ -27,6 +28,8 @@ export const contractsApi = {
       paidAmount: 0,
       remainingAmount: req.totalAmount,
       contractDate: todayISO(),
+      eventDate: req.eventDate,
+      customerAddress: req.customerAddress.trim(),
       status: 'DRAFT',
       notes: req.notes,
       deliveredAt: null,
@@ -116,7 +119,7 @@ function toPublic(c: Contract): PublicContract {
     paidAmount: c.paidAmount,
     remainingAmount: c.remainingAmount,
     installments: INSTALLMENTS.map(([label, percent]) => ({ label, percent, amount: Math.round((c.totalAmount * percent) / 100) })),
-    eventDate: db.bookings.filter((b) => b.contractId === c.id && b.status !== 'CANCELLED').map((b) => b.date).sort()[0] ?? null,
+    eventDate: c.eventDate ?? db.bookings.filter((b) => b.contractId === c.id && b.status !== 'CANCELLED').map((b) => b.date).sort()[0] ?? null,
     status: c.status,
     acceptedAt: db.acceptedAt[c.id] ?? null,
   };

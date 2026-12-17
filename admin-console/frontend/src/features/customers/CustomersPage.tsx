@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { cn } from '@/lib/cn';
+import { addDays, isWithin, todayISO } from '@/lib/date';
 import { ContractExportModal } from '@/features/contracts/ContractExportModal';
 import type { Contract, LeadStage } from '@/types';
 import { LeadKanban } from './components/LeadKanban';
@@ -27,9 +28,10 @@ export function CustomersPage() {
   const [params, setParams] = useSearchParams();
   const viewType: ViewType = params.get('view') === 'kanban' ? 'kanban' : 'table';
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [weddingSoon, setWeddingSoon] = useState(false);
   const [exporting, setExporting] = useState<Contract | null>(null);
 
-  const leads = useAsync(() => crmApi.getPipeline());
+  const leads = useAsync(() => crmApi.getPipeline(), [contractsVersion]);
   const contracts = useAsync(() => contractsApi.list(), [contractsVersion]);
 
   const moveLead = async (leadId: string, stage: LeadStage) => {
@@ -57,6 +59,10 @@ export function CustomersPage() {
       setDeliveringId(undefined);
     }
   };
+
+  const shownContracts = (contracts.data ?? []).filter(
+    (c) => !weddingSoon || (c.eventDate && isWithin(c.eventDate, [todayISO(), addDays(todayISO(), 30)])),
+  );
 
   const active = viewType === 'kanban' ? leads : contracts;
 
@@ -98,12 +104,19 @@ export function CustomersPage() {
         (viewType === 'kanban' ? (
           <LeadKanban leads={leads.data ?? []} onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined} />
         ) : (
-          <ContractTable
-            contracts={contracts.data ?? []}
-            onExport={setExporting}
-            onDeliver={can('CONTRACT_DELIVER') ? deliver : undefined}
-            deliveringId={deliveringId}
-          />
+          <>
+            <label className="self-start flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" checked={weddingSoon} onChange={(e) => setWeddingSoon(e.target.checked)} className="accent-rose-600" />
+              Cưới trong 30 ngày tới
+            </label>
+            <ContractTable
+              contracts={shownContracts}
+              emptyText={weddingSoon ? 'Không có đám cưới nào trong 30 ngày tới.' : 'Chưa có hợp đồng nào.'}
+              onExport={setExporting}
+              onDeliver={can('CONTRACT_DELIVER') ? deliver : undefined}
+              deliveringId={deliveringId}
+            />
+          </>
         ))}
 
       <CreateLeadModal

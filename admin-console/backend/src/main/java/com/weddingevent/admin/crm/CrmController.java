@@ -7,6 +7,7 @@ import com.weddingevent.common.domain.enums.LeadStage;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
 import com.weddingevent.common.repository.ContractRepository;
+import com.weddingevent.common.repository.ContractRepository.LeadEventDate;
 import com.weddingevent.common.repository.LeadRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -17,7 +18,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/crm")
 public class CrmController {
 
-    public record LeadDto(String id, String name, String phone, boolean hasZalo, String interest, LeadStage stage, LocalDate createdAt) {}
+    public record LeadDto(String id, String name, String phone, boolean hasZalo, String interest, LeadStage stage, LocalDate createdAt,
+            LocalDate eventDate) {}
 
     public record CreateLeadRequest(
             @NotBlank @Size(max = 100) String name,
@@ -61,7 +65,7 @@ public class CrmController {
     @GetMapping("/pipeline")
     @Transactional(readOnly = true)
     public ApiResponse<List<LeadDto>> pipeline() {
-        return ApiResponse.ok(leads.findAllByOrderByCreatedAtDesc().stream().map(this::toDto).toList());
+        return ApiResponse.ok(toDtos(leads.findAllByOrderByCreatedAtDesc()));
     }
 
     @PostMapping("/customers")
@@ -74,7 +78,7 @@ public class CrmController {
         lead.setPhone(req.phone());
         lead.setHasZalo(Boolean.TRUE.equals(req.hasZalo()));
         lead.setInterest(req.interest() == null || req.interest().isBlank() ? null : req.interest().trim());
-        return ApiResponse.ok(toDto(leads.save(lead)), "Đã lưu khách hàng");
+        return ApiResponse.ok(toDtos(List.of(leads.save(lead))).getFirst(), "Đã lưu khách hàng");
     }
 
     @PatchMapping("/customers/{id}/stage")
@@ -87,11 +91,17 @@ public class CrmController {
                     "Khách hàng chưa có hợp đồng, hãy tạo hợp đồng trước khi chuyển sang giai đoạn này");
         }
         lead.setStage(req.stage());
-        return ApiResponse.ok(toDto(lead));
+        return ApiResponse.ok(toDtos(List.of(lead)).getFirst());
     }
 
-    private LeadDto toDto(Lead l) {
+    private List<LeadDto> toDtos(List<Lead> found) {
+        Map<UUID, LocalDate> eventDates = contracts.findEventDates(found.stream().map(Lead::getId).toList(), LocalDate.now(clock))
+                .stream().collect(Collectors.toMap(LeadEventDate::leadId, LeadEventDate::eventDate));
+        return found.stream().map(l -> toDto(l, eventDates.get(l.getId()))).toList();
+    }
+
+    private LeadDto toDto(Lead l, LocalDate eventDate) {
         LocalDate created = l.getCreatedAt() == null ? LocalDate.now(clock) : l.getCreatedAt().atZone(clock.getZone()).toLocalDate();
-        return new LeadDto(l.getId().toString(), l.getName(), l.getPhone(), l.isHasZalo(), l.getInterest(), l.getStage(), created);
+        return new LeadDto(l.getId().toString(), l.getName(), l.getPhone(), l.isHasZalo(), l.getInterest(), l.getStage(), created, eventDate);
     }
 }

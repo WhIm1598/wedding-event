@@ -90,9 +90,9 @@ export const db = {
   ] as StaffTask[],
 
   contracts: [
-    { id: 'hd-102', contractNumber: 'HD-102', customerName: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, packageName: 'Gói Kim Cương (Ngày Cưới)', totalAmount: 25_000_000, paidAmount: 10_000_000, remainingAmount: 15_000_000, contractDate: addDays(today, -20), status: 'IN_PROGRESS' },
-    { id: 'hd-103', contractNumber: 'HD-103', customerName: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, packageName: 'Gói Lễ Ăn Hỏi', totalAmount: 6_000_000, paidAmount: 6_000_000, remainingAmount: 0, contractDate: addDays(today, -45), status: 'COMPLETED', deliveredAt: `${addDays(today, -41)}T03:00:00Z` },
-    { id: 'hd-104', contractNumber: 'HD-104', customerName: 'Lê Hoàng C', phone: '0911223344', hasZalo: false, packageName: 'Gói Tiêu Chuẩn (Pre-wedding)', totalAmount: 12_500_000, paidAmount: 2_500_000, remainingAmount: 10_000_000, contractDate: addDays(today, -3), status: 'DEPOSITED' },
+    { id: 'hd-102', contractNumber: 'HD-102', customerName: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, packageName: 'Gói Kim Cương (Ngày Cưới)', totalAmount: 25_000_000, paidAmount: 10_000_000, remainingAmount: 15_000_000, contractDate: addDays(today, -20), eventDate: addDays(today, 23), customerAddress: '45 Lê Lợi, Q1, TP.HCM', status: 'IN_PROGRESS' },
+    { id: 'hd-103', contractNumber: 'HD-103', customerName: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, packageName: 'Gói Lễ Ăn Hỏi', totalAmount: 6_000_000, paidAmount: 6_000_000, remainingAmount: 0, contractDate: addDays(today, -45), eventDate: addDays(today, -43), customerAddress: '12 Trần Phú, Q5, TP.HCM', status: 'COMPLETED', deliveredAt: `${addDays(today, -41)}T03:00:00Z` },
+    { id: 'hd-104', contractNumber: 'HD-104', customerName: 'Lê Hoàng C', phone: '0911223344', hasZalo: false, packageName: 'Gói Tiêu Chuẩn (Pre-wedding)', totalAmount: 12_500_000, paidAmount: 2_500_000, remainingAmount: 10_000_000, contractDate: addDays(today, -3), eventDate: addDays(today, 75), customerAddress: '8 Nguyễn Trãi, Q5, TP.HCM', status: 'DEPOSITED' },
   ] as Contract[],
 
   leads: [

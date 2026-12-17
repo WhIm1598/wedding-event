@@ -48,6 +48,11 @@ export function ContractDocument({ contract, studio }: { contract: Contract; stu
             <p>
               <strong>Số điện thoại:</strong> {contract.phone}
             </p>
+            {contract.customerAddress && (
+              <p className="col-span-2">
+                <strong>Địa chỉ:</strong> {contract.customerAddress}
+              </p>
+            )}
           </div>
         </section>
 

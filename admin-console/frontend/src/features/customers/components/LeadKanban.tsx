@@ -3,7 +3,7 @@ import { Phone } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { LEAD_STAGES } from '@/constants/labels';
-import { formatDate } from '@/lib/format';
+import { formatDate, weddingCountdown } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { Lead, LeadStage } from '@/types';
 
@@ -60,6 +60,11 @@ export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove?: (leadId:
                         <Phone size={12} className="mr-1" /> {lead.phone}
                         {lead.hasZalo && <span className="ml-2 bg-blue-100 text-blue-700 text-[10px] px-1.5 rounded font-bold">ZALO</span>}
                       </p>
+                      {lead.eventDate && (
+                        <p className="text-xs text-slate-500 mt-1">
+                          Cưới {formatDate(lead.eventDate)} • <span className="font-medium text-rose-600">{weddingCountdown(lead.eventDate)}</span>
+                        </p>
+                      )}
                       <div className="mt-3 pt-3 border-t border-slate-100">
                         <Badge>{lead.interest}</Badge>
                       </div>

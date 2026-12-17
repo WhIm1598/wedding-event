@@ -2,20 +2,21 @@ import { HeartHandshake, MessageCircle, PackageCheck, Phone, Printer } from 'luc
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { CONTRACT_STATUS } from '@/constants/labels';
-import { formatVND } from '@/lib/format';
+import { formatDate, formatVND, weddingCountdown } from '@/lib/format';
 import type { Contract } from '@/types';
 
 const HEADERS = ['Thông tin Khách', 'Gói Dịch Vụ', 'Thanh Toán', 'Trạng Thái'];
 
 interface Props {
   contracts: Contract[];
+  emptyText: string;
   onExport: (c: Contract) => void;
   /** "Xác nhận bàn giao" (FN-ADM-CONTR-02); omitted without CONTRACT_DELIVER */
   onDeliver?: (c: Contract) => void;
   deliveringId?: string;
 }
 
-export function ContractTable({ contracts, onExport, onDeliver, deliveringId }: Props) {
+export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliveringId }: Props) {
   return (
     <Card className="overflow-hidden">
       <div className="overflow-x-auto">
@@ -35,7 +36,7 @@ export function ContractTable({ contracts, onExport, onDeliver, deliveringId }: 
               <tr>
                 <td colSpan={5} className="py-12 text-center text-slate-400">
                   <HeartHandshake size={48} className="mx-auto mb-3 text-slate-200" />
-                  Chưa có hợp đồng nào.
+                  {emptyText}
                 </td>
               </tr>
             ) : (
@@ -49,6 +50,11 @@ export function ContractTable({ contracts, onExport, onDeliver, deliveringId }: 
                     <div className="text-xs text-slate-500 mt-1 flex items-center">
                       <Phone size={12} className="mr-1" /> {c.phone}
                     </div>
+                    {c.eventDate && (
+                      <div className="text-xs text-slate-500 mt-1 whitespace-nowrap">
+                        Cưới {formatDate(c.eventDate)} • <span className="font-medium text-rose-600">{weddingCountdown(c.eventDate)}</span>
+                      </div>
+                    )}
                   </td>
                   <td className="py-4 px-6">
                     <div className="text-sm font-medium text-slate-700">{c.packageName}</div>

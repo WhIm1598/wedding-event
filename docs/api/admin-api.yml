@@ -3930,7 +3930,7 @@ components:
     # ------------------------------------------------------------ crm
     LeadDto:
       type: object
-      required: [id, name, phone, hasZalo, interest, stage, createdAt]
+      required: [id, name, phone, hasZalo, interest, stage, createdAt, eventDate]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3948,6 +3948,10 @@ components:
           type: string
           format: date
           description: Creation date (Asia/Ho_Chi_Minh), date only.
+        eventDate:
+          type: [string, 'null']
+          format: date
+          description: From the customer's contracts, the next wedding date, else the latest past one; null when no contract has a date.
     CreateLeadRequest:
       type: object
       required: [name, phone]
@@ -3974,7 +3978,7 @@ components:
     # ------------------------------------------------------------ contracts
     ContractDto:
       type: object
-      required: [id, contractNumber, customerName, phone, hasZalo, packageName, totalAmount, paidAmount, remainingAmount, contractDate, status, notes, deliveredAt]
+      required: [id, contractNumber, customerName, phone, hasZalo, packageName, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3998,6 +4002,13 @@ components:
           $ref: '#/components/schemas/Money'
         contractDate:
           $ref: '#/components/schemas/LocalDate'
+        eventDate:
+          type: [string, 'null']
+          format: date
+          description: Wedding day, or the day rented items are used. Null only on contracts created before V23.
+        customerAddress:
+          type: [string, 'null']
+          description: Null only on contracts created before V23.
         status:
           $ref: '#/components/schemas/ContractStatus'
         notes:
@@ -4008,7 +4019,7 @@ components:
           description: When the hand-over was confirmed; set with `remainingAmount > 0` = delivered but still owing.
     CreateContractRequest:
       type: object
-      required: [customerName, phone, servicePackageId, totalAmount, depositAmount]
+      required: [customerName, phone, customerAddress, eventDate, servicePackageId, totalAmount, depositAmount]
       properties:
         customerName:
           type: string
@@ -4016,6 +4027,14 @@ components:
           maxLength: 100
         phone:
           $ref: '#/components/schemas/VnPhone'
+        customerAddress:
+          type: string
+          minLength: 1
+          maxLength: 255
+        eventDate:
+          type: string
+          format: date
+          description: Wedding day, or the day rented items are used; not before today (`400 BAD_REQUEST`).
         servicePackageId:
           type: string
           format: uuid

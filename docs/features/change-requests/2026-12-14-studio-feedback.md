@@ -41,14 +41,14 @@ Mỗi CR ghi:
 
 1. **Đợt 1, sửa lỗi và chỗ dùng hằng ngày:** CR-26 → CR-28 → CR-24 → CR-20 → CR-22.
 2. **Đợt 2, hợp đồng:** CR-01 → CR-14 → CR-21 → CR-15.
-3. **Đợt 3:** CR-18 → CR-25 → CR-27 → CR-16.
+3. **Đợt 3:** CR-27 → CR-18 → CR-25 → CR-16. *(17/12: CR-27 lên đầu, vì chặn trùng váy cần màn hình giữ đồ.)*
 4. **Sau cùng:** CR-17 → CR-19.
 
 Lý do:
 - CR-26 là lỗi đang gặp. CR-28 là lỗi hiển thị nhỏ, sửa nhanh.
 - CR-24 và CR-22 là nền cho chuyện "ai làm gì, ai thấy gì" mà nhiều CR sau dựa vào.
 - CR-14 được đánh dấu quan trọng. Nên làm cùng CR-21, vì cả hai cùng sửa màn hợp đồng. CR-01 đi trước vì CR-14, CR-15 và CR-18 đều cần ngày cưới.
-- CR-18 được đánh dấu quan trọng, nhưng cần CR-15 (lịch trình) có trước, nên đứng đầu đợt 3.
+- CR-18 được đánh dấu quan trọng, nhưng cần CR-15 (lịch trình) có trước, nên đứng ở đợt 3.
 - CR-17 và CR-19 được đánh dấu "không quan trọng lắm".
 
 ---
@@ -60,7 +60,7 @@ Lý do:
 - **Nội dung đã viết trong** [CR-01 của tài liệu 12/12](2026-12-wedding-master-plan.md#cr-01-ngày-cưới-trên-hợp-đồng--đếm-ngược).
 - **Bổ sung từ yêu cầu lần này:** ngày diễn ra còn dùng để lên **timeline dự kiến các việc cần làm** cho ngày cưới. Phần timeline này là CR-02 cũ (mẫu quy trình công việc theo gói, hạn tính lùi từ ngày cưới).
 - **Comment của người gửi:** "Xong thì có thể note tại đây". Làm xong thì ghi chú kết quả vào mục này. CR-01 vẫn đi đầu đợt 2, vì CR-14, CR-15 và CR-18 đều cần ngày cưới.
-- **Quyết định:** duyệt ở tài liệu 12/12.
+- **Quyết định:** duyệt ở tài liệu 12/12. Làm xong 17/12/2026 (đặc tả v1.2.5): ngày cưới và địa chỉ bắt buộc khi tạo hợp đồng, đếm ngược ở danh sách hợp đồng và thẻ khách, lọc "Cưới trong 30 ngày tới". Phần timeline (CR-02) để sau đợt 2.
 
 ### CR-14. Một hợp đồng gồm nhiều gói
 
@@ -233,7 +233,7 @@ Lý do:
     Mỗi lần sửa ghi người sửa và thời điểm. Nếu hợp đồng đã gửi link cho khách, hiện nhắc "Gửi lại link cho khách".
   - **Quyền:** mọi tài khoản xem được hợp đồng như hiện nay. Sửa, hủy và "Ghi thu" cần quyền tương ứng ở CR-22; mẫu Leader có sẵn quyền sửa (gồm cả tiền và gói khi còn Nháp) và ghi thu.
 - **Độ lớn:** M.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 17/12/2026: **không khóa gói sau khi cọc**, khách đổi lên hoặc xuống gói đều được khi hợp đồng chưa Hoàn thành / Đã hủy (thay cho dòng "Gói và tiền bị khóa" ở bảng trên).
 
 ### CR-22. Phân quyền linh động theo từng tài khoản
 
