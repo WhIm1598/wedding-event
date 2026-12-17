@@ -4,12 +4,12 @@ import { errorMessage } from '@/api/http';
 import { settingsApi } from '@/api/system.api';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
-import { NAVIGATION } from '@/app/navigation';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Input, Textarea } from '@/components/ui/Form';
 import { LogoInput } from '@/components/ui/LogoInput';
 import { Spinner } from '@/components/ui/States';
+import { PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS } from '@/constants/permissions';
 import { cn } from '@/lib/cn';
 import { AccountsSection } from './AccountsSection';
 import { ZaloOaSection } from './ZaloOaSection';
@@ -141,26 +141,43 @@ function ContractTemplateInfo() {
   );
 }
 
+/** What the templates start with; each account's own toggles are in Tài Khoản → Sửa (CR-22) */
 function RolesMatrix() {
   return (
     <div>
-      <h3 className="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Ma trận Phân Quyền</h3>
+      <h3 className="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Phân Quyền</h3>
+      <p className="text-sm text-slate-600 mb-4">
+        Quản lý có mọi quyền. Leader và Nhân viên là mẫu đánh dấu sẵn; bật/tắt từng quyền cho từng người ở <b>Tài Khoản → Sửa</b>. Chỉ Quản lý
+        được quản lý tài khoản, cài đặt studio và Zalo OA.
+      </p>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-slate-500 text-xs uppercase">
-            <th className="py-2">Chức năng</th>
+            <th className="py-2">Quyền</th>
             <th className="py-2 text-center">Quản lý</th>
-            <th className="py-2 text-center">Nhân viên</th>
+            {TEMPLATE_IDS.map((id) => (
+              <th key={id} className="py-2 text-center">
+                {PERMISSION_TEMPLATES[id].label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {NAVIGATION.map((n) => (
-            <tr key={n.path}>
-              <td className="py-2 font-medium text-slate-700">{n.label}</td>
-              <td className="py-2 text-center">{n.roles.includes('ROLE_ADMIN') ? '✅' : '—'}</td>
-              <td className="py-2 text-center">{n.roles.includes('ROLE_STAFF') ? '✅' : '—'}</td>
-            </tr>
-          ))}
+          {PERMISSION_GROUPS.flatMap((g) =>
+            g.items.map((p) => (
+              <tr key={p.id}>
+                <td className="py-2 text-slate-700">
+                  <span className="font-medium">{g.label}:</span> {p.label}
+                </td>
+                <td className="py-2 text-center">✅</td>
+                {TEMPLATE_IDS.map((id) => (
+                  <td key={id} className="py-2 text-center">
+                    {PERMISSION_TEMPLATES[id].permissions.includes(p.id) ? '✅' : '—'}
+                  </td>
+                ))}
+              </tr>
+            )),
+          )}
         </tbody>
       </table>
     </div>

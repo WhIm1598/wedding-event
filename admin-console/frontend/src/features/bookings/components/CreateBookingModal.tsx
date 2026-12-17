@@ -23,9 +23,9 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const { data: staff = [] } = useAsync(() => staffApi.list());
-  // Staff schedule for themselves most of the time, so their own profile starts ticked (CR-26)
-  const { user, isAdmin } = useAuth();
-  const ownStaffId = isAdmin ? null : user?.staffId;
+  // Whoever sees only their own calendar schedules for themselves most of the time, so their own profile starts ticked (CR-26)
+  const { user, can } = useAuth();
+  const ownStaffId = can('BOOKING_VIEW_ALL') ? null : user?.staffId;
   const { data: packages = [] } = useAsync(() => packagesApi.list());
   const { data: contracts = [] } = useAsync(() => contractsApi.list());
   const openContracts = contracts.filter((c) => c.status !== 'COMPLETED');

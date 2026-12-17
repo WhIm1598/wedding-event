@@ -18,6 +18,7 @@ import com.weddingevent.common.domain.enums.AssetStatus;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.LeadStage;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import com.weddingevent.common.domain.enums.StaffWorkStatus;
 import com.weddingevent.common.domain.enums.TransactionType;
@@ -227,6 +228,9 @@ public class DemoDataSeeder implements ApplicationRunner {
         u.setVerified(true);
         u.setStudioId(studioId);
         u.setStaffMember(staffMember);
+        if (role == Role.ROLE_STAFF) {
+            u.getPermissions().addAll(Permission.STAFF_TEMPLATE);
+        }
         users.save(u);
     }
 

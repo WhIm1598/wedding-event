@@ -1,7 +1,5 @@
 package com.weddingevent.admin.asset;
 
-import static com.weddingevent.admin.security.SecurityConfig.ADMIN;
-
 import com.weddingevent.admin.asset.AssetService.AssetConflictDto;
 import com.weddingevent.admin.asset.AssetService.AssetDto;
 import com.weddingevent.admin.asset.AssetService.CreateAssetRequest;
@@ -43,13 +41,14 @@ public class AssetController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('ASSET_CREATE')")
     public ApiResponse<AssetDto> create(@Valid @RequestBody CreateAssetRequest req) {
         return ApiResponse.ok(service.create(req), "Đã thêm sản phẩm");
     }
 
-    /** POST /assets/booking — reserve an item for a rental period (staff and admins) */
+    /** POST /assets/booking — reserve an item for a rental period */
     @PostMapping("/booking")
+    @PreAuthorize("hasAuthority('ASSET_RESERVE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ReservationDto> reserve(@Valid @RequestBody ReserveRequest req) {
         return ApiResponse.ok(service.reserve(req), "Khóa lịch thành công");

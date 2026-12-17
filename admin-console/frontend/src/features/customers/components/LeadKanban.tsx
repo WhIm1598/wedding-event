@@ -7,13 +7,14 @@ import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { Lead, LeadStage } from '@/types';
 
-/** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01) */
-export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove: (leadId: string, stage: LeadStage) => void }) {
+/** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01); read-only without onMove */
+export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove?: (leadId: string, stage: LeadStage) => void }) {
   const [dragOver, setDragOver] = useState<LeadStage | null>(null);
 
   const handleDrop = (e: DragEvent, stage: LeadStage) => {
     e.preventDefault();
     setDragOver(null);
+    if (!onMove) return;
     const leadId = e.dataTransfer.getData('text/plain');
     const lead = leads.find((l) => l.id === leadId);
     if (lead && lead.stage !== stage) onMove(leadId, stage);
@@ -28,6 +29,7 @@ export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove: (leadId: 
             <div
               key={stage.id}
               onDragOver={(e) => {
+                if (!onMove) return;
                 e.preventDefault();
                 setDragOver(stage.id);
               }}
@@ -41,14 +43,14 @@ export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove: (leadId: 
               </h4>
               <div className="flex-1 overflow-y-auto space-y-3">
                 {items.length === 0 ? (
-                  <div className="text-center py-6 border-2 border-dashed border-slate-200 rounded-lg text-slate-400 text-sm">Kéo thả lead vào đây</div>
+                  <div className="text-center py-6 border-2 border-dashed border-slate-200 rounded-lg text-slate-400 text-sm">{onMove ? 'Kéo thả lead vào đây' : 'Chưa có lead'}</div>
                 ) : (
                   items.map((lead) => (
                     <Card
                       key={lead.id}
-                      draggable
+                      draggable={!!onMove}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}
-                      className="p-4 cursor-grab active:cursor-grabbing hover:border-rose-300 hover:shadow-md transition-all group"
+                      className={cn('p-4 hover:border-rose-300 hover:shadow-md transition-all group', onMove && 'cursor-grab active:cursor-grabbing')}
                     >
                       <div className="flex justify-between items-start mb-2 gap-2">
                         <p className="font-bold text-sm text-slate-900 group-hover:text-rose-600 transition-colors">{lead.name}</p>

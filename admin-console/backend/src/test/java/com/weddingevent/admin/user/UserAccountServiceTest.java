@@ -49,8 +49,8 @@ class UserAccountServiceTest {
         when(users.findActiveAdminsForUpdate(studio)).thenReturn(List.of(last));
         UUID actor = UUID.randomUUID();
 
-        for (UpdateUserRequest req : List.of(new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, null),
-                new UpdateUserRequest("Quản Lý", Role.ROLE_ADMIN, false, null))) {
+        for (UpdateUserRequest req : List.of(new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, null, null),
+                new UpdateUserRequest("Quản Lý", Role.ROLE_ADMIN, false, null, null))) {
             assertThatThrownBy(() -> StudioTenant.callAs(studio, () -> service.update(actor, last.getId(), req)))
                     .isInstanceOf(AppException.class)
                     .extracting("code").isEqualTo("LAST_ADMIN");
@@ -69,7 +69,7 @@ class UserAccountServiceTest {
         when(staff.findAllByIdForUpdate(List.of(profile))).thenReturn(List.of(member));
 
         assertThat(StudioTenant.callAs(studio, () -> service.update(other.getId(), target.getId(),
-                new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, profile))).role())
+                new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, profile, null))).role())
                 .isEqualTo(Role.ROLE_STAFF);
     }
 }

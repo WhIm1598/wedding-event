@@ -16,8 +16,9 @@ info:
     * Authentication: `Authorization: Bearer <accessToken>` (JWT HS256, 2 h). Only tokens with `typ=access` are
       accepted; refresh tokens (30 days) can only be used on `POST /auth/refresh`.
     * Authorization (spec §1.5) is enforced twice: URL rules in `SecurityConfig` (evaluated before body parsing, so
-      `ROLE_STAFF` receives `403` instead of `400` on admin-only routes) and `@PreAuthorize` on the controllers.
-      Each operation lists its roles in `x-roles`.
+      a caller without access receives `403` instead of `400`) and `@PreAuthorize` on the controllers.
+      Each operation lists its roles in `x-roles`; with `x-permission`, a `ROLE_STAFF` account also needs that
+      permission (v1.2.3). Permissions are read from the database, so a change applies to the next request.
     * Generic errors not repeated on every operation: `405 METHOD_NOT_ALLOWED` (unsupported HTTP method) and
       `500 INTERNAL_SERVER_ERROR` (unexpected failure), both in the `ApiError` envelope.
     * User-facing messages are Vietnamese.
@@ -36,7 +37,7 @@ tags:
   - name: auth
     description: Admin console login, token refresh and current user (Module 5A).
   - name: dashboard
-    description: Executive KPIs and revenue chart (Module 5). Admin only.
+    description: Executive KPIs and revenue chart (Module 5).
   - name: bookings
     description: Smart booking calendar and appointment dispatch (Module 6).
   - name: packages
@@ -50,7 +51,7 @@ tags:
   - name: contracts
     description: Contracts, A4 preview/PDF export and Zalo sharing (Module 7).
   - name: financials
-    description: Cash book (Module 5). Admin only.
+    description: Cash book (Module 5).
   - name: notifications
     description: In-app notifications of the studio team (Module 9).
   - name: search
@@ -366,7 +367,8 @@ paths:
           > 0, 0 when both are 0. All percentages rounded to 1 decimal (HALF_UP); `isIncrease = trendPercentage >= 0`
           (rental rate: `percentage >= lastMonthPercentage`).
       x-spec-function: FN-ADM-DASH-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: DASHBOARD_VIEW
       responses:
         '200':
           description: KPIs.
@@ -399,7 +401,8 @@ paths:
       summary: Monthly revenue of a year
       description: Always 12 points (months 1–12); months without `INCOME` transactions have `amount = 0`.
       x-spec-function: FN-ADM-DASH-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: DASHBOARD_VIEW
       parameters:
         - name: year
           in: query
@@ -481,7 +484,7 @@ paths:
         - name: staffId
           in: query
           required: false
-          description: Only bookings assigned to this staff member (admins only; ignored for staff).
+          description: Only bookings assigned to this staff member (ignored without `BOOKING_VIEW_ALL`).
           schema:
             type: string
             format: uuid
@@ -561,6 +564,7 @@ paths:
         packages are not rejected.
       x-spec-function: FN-ADM-CAL-02
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: BOOKING_CREATE
       requestBody:
         required: true
         content:
@@ -758,7 +762,8 @@ paths:
       summary: Create a service package
       description: Creates an active studio package. Names, type and features are trimmed.
       x-spec-function: FN-ADM-PKG-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: PACKAGE_CREATE
       requestBody:
         required: true
         content:
@@ -815,7 +820,8 @@ paths:
         Replaces name, type, price and features; `isActive` is kept. Existing contracts keep the package name, price
         and features they copied. Packages of vendors or other studios are `404 NOT_FOUND`.
       x-spec-function: FN-ADM-PKG-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: PACKAGE_UPDATE
       requestBody:
         required: true
         content:
@@ -852,7 +858,8 @@ paths:
       summary: Delete an unused package
       description: Only a package no contract or booking refers to; a used one can only be deactivated.
       x-spec-function: FN-ADM-PKG-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: PACKAGE_DELETE
       responses:
         '200':
           description: Package deleted (no `data`).
@@ -884,7 +891,8 @@ paths:
       summary: Activate or deactivate a package
       description: Toggles `isActive`. Existing contracts are not affected.
       x-spec-function: FN-ADM-PKG-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: PACKAGE_TOGGLE
       parameters:
         - name: id
           in: path
@@ -997,7 +1005,8 @@ paths:
         `code` is stored upper-case and must be unique (case-insensitive, `409 ASSET_CODE_EXISTS`). A blank or
         missing `size` is stored as `"N/A"`. A missing `maintenanceBufferDays` means 0. New items are `AVAILABLE`.
       x-spec-function: FN-ADM-ASSET-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_CREATE
       requestBody:
         required: true
         content:
@@ -1101,6 +1110,7 @@ paths:
         `bookingId` → `404 NOT_FOUND`. Creates a `CONFIRMED` reservation.
       x-spec-function: FN-ADM-ASSET-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_RESERVE
       requestBody:
         required: true
         content:
@@ -1703,7 +1713,8 @@ paths:
       summary: Add a staff member
       description: Generates the next `NV-xxx` code; `workStatus = WORKING`, `completedThisMonth = 0`.
       x-spec-function: FN-ADM-STAFF-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: STAFF_CREATE
       requestBody:
         required: true
         content:
@@ -1760,7 +1771,8 @@ paths:
       summary: List the tasks of a staff member
       description: Sorted by `dueDate`, then creation time. Unknown staff member → `404 NOT_FOUND`.
       x-spec-function: FN-ADM-STAFF-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: TASK_MANAGE
       responses:
         '200':
           description: Tasks.
@@ -1799,7 +1811,8 @@ paths:
       summary: Assign a task to a staff member
       description: Creates an open task (`completed = false`). Blank `notes` are stored as null. Unknown staff member → `404 NOT_FOUND`.
       x-spec-function: FN-ADM-STAFF-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: TASK_MANAGE
       requestBody:
         required: true
         content:
@@ -1856,7 +1869,8 @@ paths:
       summary: Mark a task done or open
       description: Sets `completed`. Unknown task → `404 NOT_FOUND`.
       x-spec-function: FN-ADM-STAFF-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: TASK_MANAGE
       requestBody:
         required: true
         content:
@@ -1901,7 +1915,8 @@ paths:
       summary: Delete a task
       description: Hard-deletes the task. Unknown task → `404 NOT_FOUND`. Returns `200` with no `data`.
       x-spec-function: FN-ADM-STAFF-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: TASK_MANAGE
       responses:
         '200':
           description: Task deleted.
@@ -1974,6 +1989,7 @@ paths:
       description: Creates a lead in stage `NEW_LEAD`. `hasZalo` defaults to false; blank `interest` is stored as null. Duplicate phone numbers are not checked.
       x-spec-function: FN-ADM-CRM-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CUSTOMER_MANAGE
       requestBody:
         required: true
         content:
@@ -2024,6 +2040,7 @@ paths:
         Setting the current stage again is always allowed.
       x-spec-function: FN-ADM-CRM-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CUSTOMER_MANAGE
       parameters:
         - name: id
           in: path
@@ -2134,7 +2151,8 @@ paths:
         `NEW_LEAD`/`IN_CONSULTATION`/`AWAITING_DEPOSIT` move to `IN_PROGRESS`; a draft leaves the lead's stage
         alone. Creates a "Hợp đồng mới" notification.
       x-spec-function: FN-ADM-CONTR-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_CREATE
       requestBody:
         required: true
         content:
@@ -2216,7 +2234,8 @@ paths:
         Creates a "Đã bàn giao hợp đồng" notification. The `require_full_payment_before_delivery` setting
         (`409 CONTRACT_NOT_PAID`) is not implemented yet.
       x-spec-function: FN-ADM-CONTR-02
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_DELIVER
       parameters:
         - name: id
           in: path
@@ -2367,7 +2386,8 @@ paths:
       summary: Revoke the public contract link
       description: The shared link answers `410 SHARE_LINK_EXPIRED` from now on; sharing again issues a new one.
       x-spec-function: FN-PUB-CONTR-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_DELIVER
       parameters:
         - $ref: '#/components/parameters/ContractId'
       responses:
@@ -2392,7 +2412,8 @@ paths:
       summary: Cash book
       description: All transactions (no paging, no filters), newest `transactionDate` first, then newest created.
       x-spec-function: FN-ADM-FIN-03
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: FINANCE_VIEW
       responses:
         '200':
           description: Transactions.
@@ -2446,7 +2467,8 @@ paths:
         thanh toán đủ" when nothing remains, else "Đã thu tiền". An `EXPENSE` with `contractId` does not change the debt.
         Concurrent updates of the same contract → `409 CONCURRENT_MODIFICATION` (optimistic lock).
       x-spec-function: FN-ADM-FIN-01
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: FINANCE_CREATE
       requestBody:
         required: true
         content:
@@ -2539,7 +2561,8 @@ paths:
       summary: Totals of the current month
       description: Current calendar month (Asia/Ho_Chi_Minh). `netProfit = totalIncome − totalExpense` (may be negative).
       x-spec-function: FN-ADM-FIN-03
-      x-roles: [ROLE_ADMIN]
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: FINANCE_VIEW
       responses:
         '200':
           description: Monthly summary.
@@ -2901,7 +2924,7 @@ components:
             code: UNAUTHORIZED
             message: Phiên đăng nhập không hợp lệ hoặc đã hết hạn
     Forbidden:
-      description: '`FORBIDDEN` — the caller''s role may not perform this operation (admin-only route called by `ROLE_STAFF`), `PASSWORD_CHANGE_REQUIRED` while the account still has a temporary password, or `STUDIO_SUSPENDED` when the caller''s studio is suspended or past its subscription.'
+      description: '`FORBIDDEN` — the caller''s role or permissions do not allow this operation, `PASSWORD_CHANGE_REQUIRED` while the account still has a temporary password, or `STUDIO_SUSPENDED` when the caller''s studio is suspended or past its subscription.'
       content:
         application/json:
           schema:
@@ -3051,9 +3074,17 @@ components:
           minLength: 8
           maxLength: 100
           pattern: '^(?=.*\p{L})(?=.*\d).*$'
+    Permission:
+      type: string
+      description: >-
+        v1.2.3 (spec §1.5, CR-22): what a `ROLE_STAFF` account may do, granted one by one by a manager. `ROLE_ADMIN`
+        always has all of them. `BOOKING_VIEW_ALL` and `BOOKING_APPROVE` widen what the calendar and status calls reach.
+      enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_DELIVER,
+        FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE,
+        STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE]
     AuthUserDto:
       type: object
-      required: [id, name, email, role, mustChangePassword, staffId]
+      required: [id, name, email, role, mustChangePassword, staffId, permissions]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3074,6 +3105,12 @@ components:
           type: [string, 'null']
           format: uuid
           description: Linked staff profile; null for accounts without one.
+        permissions:
+          type: array
+          uniqueItems: true
+          description: In effect now; all of them for a manager, empty for the platform admin.
+          items:
+            $ref: '#/components/schemas/Permission'
     LoginResponse:
       type: object
       required: [accessToken, refreshToken, user]
@@ -3325,7 +3362,7 @@ components:
     # ------------------------------------------------------------ users
     UserAccountDto:
       type: object
-      required: [id, email, name, role, isActive]
+      required: [id, email, name, role, isActive, permissions]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3352,6 +3389,12 @@ components:
         lastLoginAt:
           type: [string, 'null']
           format: date-time
+        permissions:
+          type: array
+          uniqueItems: true
+          description: In effect now; all of them for a manager.
+          items:
+            $ref: '#/components/schemas/Permission'
     CreatedAccountDto:
       type: object
       required: [user, temporaryPassword]
@@ -3386,6 +3429,12 @@ components:
           type: [string, 'null']
           pattern: '^0(3|5|7|8|9)[0-9]{8}$'
           description: Required for `ROLE_STAFF` without `staffId` (phone of the new staff profile); otherwise ignored.
+        permissions:
+          type: array
+          uniqueItems: true
+          description: Left out = the staff template (`BOOKING_CREATE`, `ASSET_RESERVE`, `CUSTOMER_MANAGE`); ignored for `ROLE_ADMIN`.
+          items:
+            $ref: '#/components/schemas/Permission'
     UpdateUserRequest:
       type: object
       description: Every field is sent; `staffId = null` unlinks the staff profile (admins only).
@@ -3404,6 +3453,12 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Uuid'
             - type: 'null'
+        permissions:
+          type: array
+          uniqueItems: true
+          description: Replaces the whole list. Left out = unchanged, or the staff template for a demoted manager; ignored for `ROLE_ADMIN`.
+          items:
+            $ref: '#/components/schemas/Permission'
     UserAccountPage:
       type: object
       required: [items, page, size, totalElements, totalPages]

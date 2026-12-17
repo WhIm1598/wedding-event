@@ -10,7 +10,7 @@ const HEADERS = ['Thông tin Khách', 'Gói Dịch Vụ', 'Thanh Toán', 'Trạn
 interface Props {
   contracts: Contract[];
   onExport: (c: Contract) => void;
-  /** "Xác nhận bàn giao" (FN-ADM-CONTR-02); omitted for staff, who can't deliver */
+  /** "Xác nhận bàn giao" (FN-ADM-CONTR-02); omitted without CONTRACT_DELIVER */
   onDeliver?: (c: Contract) => void;
   deliveringId?: string;
 }

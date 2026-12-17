@@ -1,7 +1,5 @@
 package com.weddingevent.admin.packages;
 
-import static com.weddingevent.admin.security.SecurityConfig.ADMIN;
-
 import com.weddingevent.admin.security.CurrentStudio;
 import com.weddingevent.common.api.ApiResponse;
 import com.weddingevent.common.domain.ServicePackage;
@@ -33,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Service packages (feature spec §5.4). Staff can read (booking/lead forms); only admins manage. */
+/** Service packages (feature spec §5.4). Everyone can read (booking/lead forms); each change needs its permission (CR-22). */
 @RestController
 @RequestMapping("/api/v1/admin/packages")
 public class PackageController {
@@ -70,7 +68,7 @@ public class PackageController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('PACKAGE_CREATE')")
     @Transactional
     public ApiResponse<PackageDto> create(@Valid @RequestBody CreatePackageRequest req) {
         ServicePackage p = new ServicePackage();
@@ -81,7 +79,7 @@ public class PackageController {
 
     /** Existing contracts keep the name, price and benefits they copied when created */
     @PutMapping("/{id}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('PACKAGE_UPDATE')")
     @Transactional
     public ApiResponse<PackageDto> update(@PathVariable UUID id, @Valid @RequestBody CreatePackageRequest req) {
         ServicePackage p = studioPackage(id);
@@ -91,7 +89,7 @@ public class PackageController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('PACKAGE_DELETE')")
     @Transactional
     public ApiResponse<Void> delete(@PathVariable UUID id) {
         ServicePackage p = studioPackage(id);
@@ -125,7 +123,7 @@ public class PackageController {
     }
 
     @PatchMapping("/{id}/active")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('PACKAGE_TOGGLE')")
     @Transactional
     public ApiResponse<PackageDto> setActive(@PathVariable UUID id, @Valid @RequestBody SetActiveRequest req) {
         ServicePackage p = studioPackage(id);

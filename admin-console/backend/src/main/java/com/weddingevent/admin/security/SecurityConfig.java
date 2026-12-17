@@ -2,6 +2,7 @@ package com.weddingevent.admin.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.weddingevent.admin.config.AppProperties;
+import com.weddingevent.common.domain.enums.Permission;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.crypto.SecretKey;
@@ -32,8 +33,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Stateless JWT (HS256) security. Every /api/v1/admin/** call needs ROLE_ADMIN or ROLE_STAFF;
- * admin-only operations are guarded with @PreAuthorize on the controllers.
+ * Stateless JWT (HS256) security. Every /api/v1/admin/** call needs ROLE_ADMIN or ROLE_STAFF; the
+ * operations of spec §1.5 also need their {@link Permission}, repeated with @PreAuthorize on the controllers.
  */
 @Configuration
 @EnableMethodSecurity
@@ -56,17 +57,27 @@ public class SecurityConfig {
                         // Also reachable with a temporary password, which grants no role (FN-ADM-AUTH-01 step 6)
                         .requestMatchers("/api/v1/admin/auth/me", "/api/v1/admin/auth/change-password",
                                 "/api/v1/admin/auth/logout-all").authenticated()
-                        // Admin-only operations are enforced here, before request parsing/validation, so
-                        // staff get 403 rather than validation details. @PreAuthorize repeats them as defense in depth.
-                        .requestMatchers("/api/v1/admin/dashboard/**", "/api/v1/admin/financials/**", "/api/v1/admin/users/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/admin/staff/*/tasks", "/api/v1/admin/staff/tasks/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/packages", "/api/v1/admin/assets",
-                                "/api/v1/admin/staff", "/api/v1/admin/contracts", "/api/v1/admin/contracts/*/deliver",
-                                "/api/v1/admin/contracts/*/revoke-link").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/admin/settings/zalo-oa").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/packages/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/packages/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/packages/**").hasRole("ADMIN")
+                        // Permissions are enforced here, before request parsing/validation, so a caller without one
+                        // gets 403 rather than validation details. @PreAuthorize repeats them as defense in depth.
+                        .requestMatchers("/api/v1/admin/dashboard/**").hasAuthority(Permission.DASHBOARD_VIEW.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/financials/**").hasAuthority(Permission.FINANCE_CREATE.name())
+                        .requestMatchers("/api/v1/admin/financials/**").hasAuthority(Permission.FINANCE_VIEW.name())
+                        .requestMatchers("/api/v1/admin/staff/*/tasks", "/api/v1/admin/staff/tasks/**").hasAuthority(Permission.TASK_MANAGE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/staff").hasAuthority(Permission.STAFF_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings").hasAuthority(Permission.BOOKING_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets").hasAuthority(Permission.ASSET_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/booking").hasAuthority(Permission.ASSET_RESERVE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/contracts").hasAuthority(Permission.CONTRACT_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/contracts/*/deliver", "/api/v1/admin/contracts/*/revoke-link")
+                                .hasAuthority(Permission.CONTRACT_DELIVER.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/crm/customers").hasAuthority(Permission.CUSTOMER_MANAGE.name())
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/crm/customers/**").hasAuthority(Permission.CUSTOMER_MANAGE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/packages").hasAuthority(Permission.PACKAGE_CREATE.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_UPDATE.name())
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_TOGGLE.name())
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_DELETE.name())
+                        // Never grantable (CR-22): accounts, studio settings, Zalo OA
+                        .requestMatchers("/api/v1/admin/users/**", "/api/v1/admin/settings/zalo-oa").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/settings/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                         // Studios are managed by the platform admin only (ADR-0001)

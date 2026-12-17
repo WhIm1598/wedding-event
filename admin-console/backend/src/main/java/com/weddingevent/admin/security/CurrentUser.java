@@ -1,8 +1,10 @@
 package com.weddingevent.admin.security;
 
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /** The authenticated caller, read from the access token. */
@@ -20,7 +22,9 @@ public record CurrentUser(UUID id, String email, Role role, UUID staffMemberId, 
                 studioId == null ? null : UUID.fromString(studioId));
     }
 
-    public boolean isAdmin() {
-        return role == Role.ROLE_ADMIN;
+    /** Whether the caller of this request has the permission now (CR-22), as loaded by ConsoleAuthenticationConverter */
+    public static boolean can(Permission permission) {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> permission.name().equals(a.getAuthority()));
     }
 }

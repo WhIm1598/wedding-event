@@ -14,7 +14,7 @@ import { FinancialsPage } from '@/features/financials/FinancialsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { PublicContractPage } from '@/features/public/PublicContractPage';
 import { PlatformPage } from '@/features/platform/PlatformPage';
-import type { Role } from '@/types';
+import { canOpen, NAVIGATION } from './navigation';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
@@ -34,13 +34,15 @@ function RequirePlatformAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
+/** Same rule as the menu entry of that path */
+function RequireAccess({ path, children }: { path: string; children: ReactNode }) {
   const { user } = useAuth();
-  if (!user || !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  const item = NAVIGATION.find((nav) => nav.path === path);
+  if (!user || !item || !canOpen(item, user)) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
-const adminOnly = (el: ReactNode) => <RequireRole roles={['ROLE_ADMIN']}>{el}</RequireRole>;
+const guarded = (path: string, el: ReactNode) => ({ path, element: <RequireAccess path={path}>{el}</RequireAccess> });
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -67,10 +69,10 @@ export const router = createBrowserRouter([
       { path: 'bookings', element: <BookingsPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'assets', element: <AssetsPage /> },
-      { path: 'packages', element: adminOnly(<PackagesPage />) },
-      { path: 'staff', element: adminOnly(<StaffPage />) },
-      { path: 'financials', element: adminOnly(<FinancialsPage />) },
-      { path: 'settings', element: adminOnly(<SettingsPage />) },
+      guarded('/packages', <PackagesPage />),
+      guarded('/staff', <StaffPage />),
+      guarded('/financials', <FinancialsPage />),
+      guarded('/settings', <SettingsPage />),
       { path: '*', element: <Navigate to="/dashboard" replace /> },
     ],
   },

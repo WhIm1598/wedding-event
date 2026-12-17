@@ -4,6 +4,7 @@ import { errorMessage } from '@/api/http';
 import { staffApi } from '@/api/staff.api';
 import { usersApi } from '@/api/users.api';
 import { useAsync } from '@/hooks/useAsync';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ import { AccountFormModal, TemporaryPasswordModal } from '@/features/settings/Ac
 import { StaffDetailPanel } from './components/StaffDetailPanel';
 
 export function StaffPage() {
+  const { isAdmin, can } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selected, setSelected] = useState<StaffMember | null>(null);
   const { data: staff = [], loading, error, reload } = useAsync(() => staffApi.list());
@@ -31,9 +33,11 @@ export function StaffPage() {
         title="Quản Lý Nhân Sự"
         description="Quản lý hồ sơ nhân viên, thợ chụp, chuyên viên makeup."
         actions={
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus size={18} className="mr-2" /> Thêm Nhân Sự
-          </Button>
+          can('STAFF_CREATE') && (
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <Plus size={18} className="mr-2" /> Thêm Nhân Sự
+            </Button>
+          )
         }
       />
 
@@ -55,20 +59,24 @@ export function StaffPage() {
               ) : (
                 <div className="flex flex-col items-center gap-1">
                   <Badge variant="warning">Chưa có tài khoản</Badge>
-                  <button onClick={() => setGrantFor(member)} className="text-rose-600 font-medium hover:underline">
-                    Cấp tài khoản
-                  </button>
+                  {isAdmin && (
+                    <button onClick={() => setGrantFor(member)} className="text-rose-600 font-medium hover:underline">
+                      Cấp tài khoản
+                    </button>
+                  )}
                 </div>
               )}
             </div>
-            <div className="mt-4 pt-4 border-t border-slate-100">
-              <button
-                onClick={() => setSelected(member)}
-                className="w-full py-2 bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-700 text-sm font-medium rounded-lg transition-colors"
-              >
-                Chi tiết & Giao Việc
-              </button>
-            </div>
+            {can('TASK_MANAGE') && (
+              <div className="mt-4 pt-4 border-t border-slate-100">
+                <button
+                  onClick={() => setSelected(member)}
+                  className="w-full py-2 bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-700 text-sm font-medium rounded-lg transition-colors"
+                >
+                  Chi tiết & Giao Việc
+                </button>
+              </div>
+            )}
           </Card>
         ))}
       </div>
@@ -101,6 +109,7 @@ export function StaffPage() {
 
 function CreateStaffModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onClose: () => void; onCreated: (account?: CreatedAccount) => void }) {
   const showToast = useToast();
+  const { isAdmin } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [withAccount, setWithAccount] = useState(false);
 
@@ -146,10 +155,12 @@ function CreateStaffModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
             ))}
           </Select>
         </Field>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={withAccount} onChange={(e) => setWithAccount(e.target.checked)} className="rounded accent-rose-600" />
-          Tạo tài khoản đăng nhập
-        </label>
+        {isAdmin && (
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={withAccount} onChange={(e) => setWithAccount(e.target.checked)} className="rounded accent-rose-600" />
+            Tạo tài khoản đăng nhập
+          </label>
+        )}
         {withAccount && (
           <Field label="Email đăng nhập" required>
             <Input name="email" type="email" required maxLength={255} />

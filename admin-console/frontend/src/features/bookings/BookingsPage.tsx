@@ -24,14 +24,15 @@ const VIEWS: Array<{ id: CalendarView; label: string }> = [
 
 export function BookingsPage() {
   const showToast = useToast();
-  const { user, isAdmin } = useAuth();
+  const { user, can } = useAuth();
   const [params, setParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [view, setView] = useState<CalendarView>('day');
-  const isCreateOpen = params.get('create') === '1';
+  const canCreate = can('BOOKING_CREATE');
+  const isCreateOpen = canCreate && params.get('create') === '1';
   const setCreateOpen = (open: boolean) => setParams(open ? { create: '1' } : {}, { replace: true });
 
-  // Staff scoping (ROLE_STAFF sees own bookings only) is enforced by the backend from the JWT.
+  // Without BOOKING_VIEW_ALL the API returns only the caller's own bookings.
   const schedule = useAsync(() => bookingsApi.getCalendar(view, selectedDate), [view, selectedDate]);
   const month = useAsync(() => bookingsApi.getCalendar('month', selectedDate), [selectedDate.slice(0, 7)]);
   const bookedDates = useMemo(() => new Set((month.data ?? []).map((b) => b.date)), [month.data]);
@@ -73,14 +74,16 @@ export function BookingsPage() {
                 </button>
               ))}
             </div>
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus size={18} className="mr-2" /> Thêm Lịch Mới
-            </Button>
+            {canCreate && (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus size={18} className="mr-2" /> Thêm Lịch Mới
+              </Button>
+            )}
           </>
         }
       />
 
-      {!isAdmin && !user?.staffId && (
+      {!can('BOOKING_VIEW_ALL') && !user?.staffId && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý gắn giúp rồi tải lại trang để thấy lịch được phân công.
         </div>
@@ -93,10 +96,10 @@ export function BookingsPage() {
           selectedDate={selectedDate}
           bookings={schedule.data ?? []}
           loading={schedule.loading}
-          onCreate={() => setCreateOpen(true)}
+          onCreate={canCreate ? () => setCreateOpen(true) : undefined}
           onStatusChange={changeStatus}
           savingId={savingId}
-          canApprove={isAdmin}
+          canApprove={can('BOOKING_APPROVE')}
           userId={user?.id}
           staffId={user?.staffId}
         />

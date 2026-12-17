@@ -1,5 +1,6 @@
 // In-memory mock database seeded from docs/templates/lumi_re_studios_admin_dashboard.tsx.
 // Dates are relative to today so the demo always has "today" data. Data resets on page reload.
+import { ALL_PERMISSIONS, PERMISSION_TEMPLATES } from '@/constants/permissions';
 import { ApiError } from '../http';
 import { addDays, todayISO } from '@/lib/date';
 import { MAX_LOGO_BYTES } from '@/lib/image';
@@ -51,8 +52,8 @@ export const db = {
 
   // Login accounts (FN-ADM-USER-01); ids match the demo users in auth.api.ts
   users: [
-    { id: 'u-admin', email: 'admin@lumiere.vn', name: 'Quản Lý Studio', role: 'ROLE_ADMIN', staffId: null, staffName: null, staffCode: null, staffPosition: null, isActive: true, lastLoginAt: minutesAgo(5) },
-    { id: 'u-staff', email: 'staff@lumiere.vn', name: 'Nhân Viên', role: 'ROLE_STAFF', staffId: 'nv-02', staffName: 'Hương Sale', staffCode: 'NV-002', staffPosition: 'Tư Vấn Viên', isActive: true, lastLoginAt: minutesAgo(180) },
+    { id: 'u-admin', email: 'admin@lumiere.vn', name: 'Quản Lý Studio', role: 'ROLE_ADMIN', staffId: null, staffName: null, staffCode: null, staffPosition: null, isActive: true, lastLoginAt: minutesAgo(5), permissions: ALL_PERMISSIONS },
+    { id: 'u-staff', email: 'staff@lumiere.vn', name: 'Nhân Viên', role: 'ROLE_STAFF', staffId: 'nv-02', staffName: 'Hương Sale', staffCode: 'NV-002', staffPosition: 'Tư Vấn Viên', isActive: true, lastLoginAt: minutesAgo(180), permissions: PERMISSION_TEMPLATES.STAFF.permissions },
   ] as UserAccount[],
 
   packages: [

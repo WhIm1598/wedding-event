@@ -1,7 +1,10 @@
 package com.weddingevent.common.domain;
 
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,9 +13,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 @Getter
 @Setter
@@ -76,4 +84,19 @@ public class User extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "staff_member_id")
     private StaffMember staffMember;
+
+    /** Granted one by one to a ROLE_STAFF account (CR-22); read {@link #effectivePermissions()} to check access */
+    @ElementCollection
+    @CollectionTable(name = "user_permissions", joinColumns = @JoinColumn(name = "user_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permission", nullable = false)
+    @BatchSize(size = 100)
+    private Set<Permission> permissions = new HashSet<>();
+
+    /** What the account may do, in enum order: everything for a manager, its own list for staff */
+    public Set<Permission> effectivePermissions() {
+        return role == Role.ROLE_ADMIN ? EnumSet.allOf(Permission.class)
+                : role == Role.ROLE_STAFF ? new TreeSet<>(permissions)
+                : Set.of();
+    }
 }

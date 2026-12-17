@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Camera, KeyRound, LogOut, X } from 'lucide-react';
 import { STUDIO_SETTINGS_CHANGED, settingsApi } from '@/api/system.api';
-import { NAVIGATION } from '@/app/navigation';
+import { canOpen, NAVIGATION } from '@/app/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
 import { useAsync } from '@/hooks/useAsync';
@@ -23,7 +23,7 @@ export function Sidebar({ isMobileOpen, onClose }: { isMobileOpen: boolean; onCl
   }, [reloadStudio]);
   if (!user) return null;
 
-  const items = NAVIGATION.filter((nav) => nav.roles.includes(user.role));
+  const items = NAVIGATION.filter((nav) => canOpen(nav, user));
 
   // The modal sits outside <aside>: its transform would trap position:fixed
   return (

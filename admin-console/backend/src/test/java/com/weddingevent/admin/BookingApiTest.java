@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.User;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.repository.BookingRepository;
@@ -309,6 +310,7 @@ class BookingApiTest extends IntegrationTest {
         u.setStudioId(demoStudioId());
         u.setVerified(true);
         u.setPasswordHash(passwordEncoder.encode("Unlinked@123"));
+        u.getPermissions().addAll(Permission.STAFF_TEMPLATE);
         users.save(u);
         String token = login(email, "Unlinked@123");
         LocalDate date = uniqueFutureDate();

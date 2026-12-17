@@ -13,11 +13,12 @@ interface Props {
   selectedDate: string;
   bookings: Booking[];
   loading: boolean;
-  onCreate: () => void;
+  /** Omitted without BOOKING_CREATE */
+  onCreate?: () => void;
   /** FN-ADM-CAL-04; the id of the booking being saved disables its buttons */
   onStatusChange: (booking: Booking, status: BookingProgressStatus) => void;
   savingId?: string;
-  /** Managers approve pending bookings; staff only see that it waits (CR-26) */
+  /** BOOKING_APPROVE: approves and moves any booking; others move only their assigned ones, once approved (CR-26) */
   canApprove: boolean;
   /** The signed-in account, to mark bookings a staff member created without being assigned */
   userId?: string;
@@ -49,9 +50,11 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
             icon={<Clock size={48} className="text-slate-200" />}
             message="Không có lịch trình nào trong khoảng thời gian này."
             action={
-              <button onClick={onCreate} className="text-rose-600 font-medium hover:underline text-sm">
-                + Thêm lịch mới ngay
-              </button>
+              onCreate && (
+                <button onClick={onCreate} className="text-rose-600 font-medium hover:underline text-sm">
+                  + Thêm lịch mới ngay
+                </button>
+              )
             }
           />
         ) : (
@@ -63,7 +66,8 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
                 showDate={view !== 'day'}
                 saving={savingId === booking.id}
                 canApprove={canApprove}
-                createdByMeOnly={!canApprove && !!userId && booking.createdById === userId && !booking.assignedStaff.some((s) => s.id === staffId)}
+                assignedToMe={booking.assignedStaff.some((s) => s.id === staffId)}
+                createdByMe={!!userId && booking.createdById === userId}
                 onStatusChange={(status) => onStatusChange(booking, status)}
               />
             ))}
@@ -80,15 +84,17 @@ interface CardProps {
   saving: boolean;
   onStatusChange: (status: BookingProgressStatus) => void;
   canApprove: boolean;
-  createdByMeOnly: boolean;
+  assignedToMe: boolean;
+  createdByMe: boolean;
 }
 
-function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, createdByMeOnly }: CardProps) {
+function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, assignedToMe, createdByMe }: CardProps) {
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
   const pending = !canApprove && booking.status === 'UPCOMING';
-  // Staff move only bookings assigned to them; the backend answers 403 otherwise (FN-ADM-CAL-04)
-  const nextSteps = pending || createdByMeOnly ? [] : BOOKING_NEXT_STEPS[booking.status];
+  const createdByMeOnly = !canApprove && createdByMe && !assignedToMe;
+  // The backend answers 403 otherwise (FN-ADM-CAL-04)
+  const nextSteps = pending || !(canApprove || assignedToMe) ? [] : BOOKING_NEXT_STEPS[booking.status];
   return (
     <div className={`flex flex-col md:flex-row gap-4 md:gap-6 p-4 rounded-xl border hover:shadow-md transition-shadow bg-white relative overflow-hidden ${createdByMeOnly ? 'border-dashed border-slate-400' : 'border-slate-200'}`}>
       <div className="absolute left-0 top-0 bottom-0 w-1 bg-rose-500" />
@@ -128,7 +134,7 @@ function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, cr
             </span>
           )}
         </div>
-        {pending && <p className="mt-3 text-sm text-amber-700">Chờ quản lý duyệt</p>}
+        {pending && <p className="mt-3 text-sm text-amber-700">Chờ duyệt</p>}
         {nextSteps.length > 0 && (
           // Large touch targets: staff update the status on their phone during the shoot (FN-ADM-CAL-04)
           <div className="mt-3 flex flex-wrap gap-2">

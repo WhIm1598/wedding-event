@@ -6,6 +6,7 @@ import com.weddingevent.common.repository.StudioRepository;
 import com.weddingevent.common.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -48,7 +49,7 @@ public class ConsoleAuthenticationConverter implements Converter<Jwt, AbstractAu
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         CurrentUser claims = CurrentUser.from(jwt);
-        User user = users.findById(claims.id())
+        User user = users.findWithPermissionsById(claims.id())
                 .filter(User::isActive)
                 .filter(u -> u.getRole() == claims.role() && isConsoleUser(u))
                 .filter(u -> Objects.equals(staffId(u), claims.staffMemberId()))
@@ -56,10 +57,16 @@ public class ConsoleAuthenticationConverter implements Converter<Jwt, AbstractAu
                 .orElseThrow(() -> new InvalidBearerTokenException("Account locked or changed"));
         // A temporary password or a suspended studio grants no role, so only the routes SecurityConfig opens to any
         // signed-in user work; SecurityErrorHandler names the reason
-        String authority = user.isMustChangePassword() ? PASSWORD_CHANGE_REQUIRED
+        String blocked = user.isMustChangePassword() ? PASSWORD_CHANGE_REQUIRED
                 : !studioUsable(user) ? STUDIO_SUSPENDED
-                : user.getRole().name();
-        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)), user.getId().toString());
+                : null;
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority(blocked == null ? user.getRole().name() : blocked));
+        if (blocked == null) {
+            // From the database, not the token, so a change applies to the next request (CR-22)
+            user.effectivePermissions().forEach(p -> authorities.add(new SimpleGrantedAuthority(p.name())));
+        }
+        return new JwtAuthenticationToken(jwt, authorities, user.getId().toString());
     }
 
     /** Mobile accounts (couple/vendor, or no role yet) can't use the admin console. Set.of(...).contains(null) throws. */

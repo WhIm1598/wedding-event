@@ -6,6 +6,26 @@ export type Role = 'ROLE_ADMIN' | 'ROLE_STAFF' | 'ROLE_PLATFORM_ADMIN';
 /** Roles inside one studio (accounts screen, role matrix) */
 export type StudioRole = Exclude<Role, 'ROLE_PLATFORM_ADMIN'>;
 
+/** What a ROLE_STAFF account may do, one by one (CR-22, spec §1.5); labels and groups in constants/permissions.ts */
+export type Permission =
+  | 'DASHBOARD_VIEW'
+  | 'PACKAGE_CREATE'
+  | 'PACKAGE_UPDATE'
+  | 'PACKAGE_TOGGLE'
+  | 'PACKAGE_DELETE'
+  | 'CONTRACT_CREATE'
+  | 'CONTRACT_DELIVER'
+  | 'FINANCE_VIEW'
+  | 'FINANCE_CREATE'
+  | 'BOOKING_VIEW_ALL'
+  | 'BOOKING_CREATE'
+  | 'BOOKING_APPROVE'
+  | 'ASSET_CREATE'
+  | 'ASSET_RESERVE'
+  | 'STAFF_CREATE'
+  | 'TASK_MANAGE'
+  | 'CUSTOMER_MANAGE';
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -15,6 +35,8 @@ export interface AuthUser {
   mustChangePassword: boolean;
   /** Staff profile linked to the account (v1.2.2); null = none */
   staffId: string | null;
+  /** Everything for a manager */
+  permissions: Permission[];
 }
 
 export interface LoginResponse {
@@ -273,6 +295,8 @@ export interface UserAccount {
   staffPosition: string | null;
   isActive: boolean;
   lastLoginAt: string | null;
+  /** Everything for a manager */
+  permissions: Permission[];
 }
 
 /** temporaryPassword is shown once and never again */
@@ -288,9 +312,11 @@ export interface CreateUserRequest {
   staffId: string | null;
   /** A staff account without staffId gets a new profile with this phone (CR-24) */
   phone?: string | null;
+  /** Staff only; left out = the "Nhân viên" template */
+  permissions?: Permission[];
 }
 
-export type UpdateUserRequest = Pick<UserAccount, 'name' | 'role' | 'isActive' | 'staffId'>;
+export type UpdateUserRequest = Pick<UserAccount, 'name' | 'role' | 'isActive' | 'staffId' | 'permissions'>;
 
 // --- Zalo sharing & public contract page (FN-ADM-CONTR-01 endpoint 3, FN-PUB-CONTR-01, FN-ADM-SET-02) ---
 export interface ShareResult {

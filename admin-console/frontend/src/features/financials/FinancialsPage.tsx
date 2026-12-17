@@ -1,20 +1,25 @@
 import { useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { financialsApi } from '@/api/financials.api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { ErrorState, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
 import { formatDate, formatVND } from '@/lib/format';
 import { CreateTransactionModal } from './components/CreateTransactionModal';
 
 export function FinancialsPage() {
   const [params, setParams] = useSearchParams();
-  const isCreateOpen = params.get('create') === '1';
-  const summary = useAsync(() => financialsApi.getSummary());
-  const transactions = useAsync(() => financialsApi.listTransactions());
+  const { can } = useAuth();
+  // Someone may record transactions without seeing the ledger (CR-22)
+  const canView = can('FINANCE_VIEW');
+  const canCreate = can('FINANCE_CREATE');
+  const isCreateOpen = canCreate && params.get('create') === '1';
+  const summary = useAsync(() => (canView ? financialsApi.getSummary() : Promise.resolve(undefined)));
+  const transactions = useAsync(() => (canView ? financialsApi.listTransactions() : Promise.resolve(undefined)));
 
   const cards = summary.data
     ? [
@@ -30,11 +35,15 @@ export function FinancialsPage() {
         title="Kế Toán & Chi Phí"
         description="Theo dõi thu chi, lợi nhuận thực tế và các khoản outsource."
         actions={
-          <Button onClick={() => setParams({ create: '1' })}>
-            <Plus size={18} className="mr-2" /> Ghi Chép Mới
-          </Button>
+          canCreate && (
+            <Button onClick={() => setParams({ create: '1' })}>
+              <Plus size={18} className="mr-2" /> Ghi Chép Mới
+            </Button>
+          )
         }
       />
+
+      {!canView && <EmptyState message="Bạn có quyền ghi phiếu thu, chi nhưng không xem được sổ quỹ." />}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {cards.map((c) => (
@@ -45,7 +54,7 @@ export function FinancialsPage() {
         ))}
       </div>
 
-      <Card className="overflow-hidden">
+      <Card className={canView ? 'overflow-hidden' : 'hidden'}>
         <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
           <h3 className="font-bold text-slate-900">Giao dịch gần đây</h3>
         </div>

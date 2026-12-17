@@ -1,7 +1,5 @@
 package com.weddingevent.admin.staff;
 
-import static com.weddingevent.admin.security.SecurityConfig.ADMIN;
-
 import com.weddingevent.admin.staff.StaffService.CreateStaffRequest;
 import com.weddingevent.admin.staff.StaffService.CreateTaskRequest;
 import com.weddingevent.admin.staff.StaffService.StaffDto;
@@ -41,32 +39,32 @@ public class StaffController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('STAFF_CREATE')")
     public ApiResponse<StaffDto> create(@Valid @RequestBody CreateStaffRequest req) {
         return ApiResponse.ok(service.create(req), "Đã thêm nhân sự");
     }
 
     @GetMapping("/{staffId}/tasks")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('TASK_MANAGE')")
     public ApiResponse<List<TaskDto>> tasks(@PathVariable UUID staffId) {
         return ApiResponse.ok(service.tasks(staffId));
     }
 
     @PostMapping("/{staffId}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('TASK_MANAGE')")
     public ApiResponse<TaskDto> createTask(@PathVariable UUID staffId, @Valid @RequestBody CreateTaskRequest req) {
         return ApiResponse.ok(service.createTask(staffId, req), "Đã giao việc");
     }
 
     @PatchMapping("/tasks/{taskId}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('TASK_MANAGE')")
     public ApiResponse<TaskDto> updateTask(@PathVariable UUID taskId, @Valid @RequestBody UpdateTaskRequest req) {
         return ApiResponse.ok(service.updateTask(taskId, req));
     }
 
     @DeleteMapping("/tasks/{taskId}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize("hasAuthority('TASK_MANAGE')")
     public ApiResponse<Void> deleteTask(@PathVariable UUID taskId) {
         service.deleteTask(taskId);
         return ApiResponse.ok(null);

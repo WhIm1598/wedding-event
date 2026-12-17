@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState, Spinner } from '@/components/ui/States';
-import { ROLES } from '@/constants/labels';
-import type { CreatedAccount, StudioRole, UserAccount } from '@/types';
+import { accessLabel, PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
+import type { CreatedAccount, Permission, StudioRole, UserAccount } from '@/types';
 
 const formatLogin = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'Chưa đăng nhập');
 
@@ -58,7 +58,7 @@ export function AccountsSection() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-medium text-slate-900">{u.name}</span>
-                <Badge variant={ROLES[u.role].variant}>{ROLES[u.role].label}</Badge>
+                <Badge variant={accessLabel(u).variant}>{accessLabel(u).label}</Badge>
                 {!u.isActive && <Badge variant="danger">Đã khóa</Badge>}
               </div>
               <p className="text-sm text-slate-500 truncate">
@@ -111,6 +111,17 @@ export function AccountFormModal({
   const [saving, setSaving] = useState(false);
   const { data: staff = [] } = useAsync(() => staffApi.list());
   const [role, setRole] = useState<StudioRole>(account?.role ?? 'ROLE_STAFF');
+  // A manager demoted here starts from the staff template, not from every permission
+  const [permissions, setPermissions] = useState<Permission[]>(
+    account?.role === 'ROLE_STAFF' ? account.permissions : PERMISSION_TEMPLATES.STAFF.permissions,
+  );
+  const access = role === 'ROLE_ADMIN' ? 'ADMIN' : (templateOf(permissions) ?? 'CUSTOM');
+  const pickAccess = (value: string) => {
+    setRole(value === 'ADMIN' ? 'ROLE_ADMIN' : 'ROLE_STAFF');
+    const template = TEMPLATE_IDS.find((id) => id === value);
+    if (template) setPermissions(PERMISSION_TEMPLATES[template].permissions);
+  };
+  const toggle = (id: Permission) => setPermissions((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
   const [isActive, setIsActive] = useState(account?.isActive ?? true);
   const [staffId, setStaffId] = useState(account?.staffId ?? preset?.staffId ?? '');
   // A new staff account without a profile gets one, which needs a phone
@@ -124,8 +135,9 @@ export function AccountFormModal({
     const fd = new FormData(e.currentTarget);
     const common = {
       name: String(fd.get('name')).trim(),
-      role: fd.get('role') as StudioRole,
+      role,
       staffId: staffId || null,
+      permissions: role === 'ROLE_STAFF' ? permissions : [],
     };
     setSaving(true);
     try {
@@ -151,15 +163,32 @@ export function AccountFormModal({
         <Field label="Họ tên" required>
           <Input name="name" defaultValue={account?.name ?? preset?.name} required maxLength={100} />
         </Field>
-        <Field label="Vai trò" required>
-          <Select name="role" value={role} onChange={(e) => setRole(e.target.value as StudioRole)}>
-            {(Object.keys(ROLES) as StudioRole[]).map((r) => (
-              <option key={r} value={r}>
-                {ROLES[r].label}
+        <Field label="Quyền" required>
+          <Select value={access} onChange={(e) => pickAccess(e.target.value)} aria-label="Quyền">
+            <option value="ADMIN">Quản lý (toàn quyền)</option>
+            {TEMPLATE_IDS.map((id) => (
+              <option key={id} value={id}>
+                {PERMISSION_TEMPLATES[id].label} (mẫu)
               </option>
             ))}
+            {access === 'CUSTOM' && <option value="CUSTOM">Tùy chỉnh</option>}
           </Select>
         </Field>
+        {role === 'ROLE_STAFF' && (
+          <div className="rounded-lg border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+            {PERMISSION_GROUPS.map((g) => (
+              <fieldset key={g.label}>
+                <legend className="text-xs font-bold text-slate-500 uppercase mb-1">{g.label}</legend>
+                {g.items.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
+                    <input type="checkbox" checked={permissions.includes(p.id)} onChange={() => toggle(p.id)} className="rounded accent-rose-600" />
+                    {p.label}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+        )}
         <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={needsProfile}>
           <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={needsProfile}>
             <option value="">{role === 'ROLE_STAFF' ? (account ? '— Chọn hồ sơ —' : '— Tạo hồ sơ mới —') : '— Không gắn —'}</option>
