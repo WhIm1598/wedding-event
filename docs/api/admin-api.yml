@@ -457,8 +457,8 @@ paths:
       description: |
         Range: `day` = that date; `week` = Monday–Sunday containing `date`; `month` = the calendar month containing
         `date`. Sorted by `date`, `time`. `CANCELLED` bookings are hidden unless `includeCancelled=true`.
-        `ROLE_STAFF` always sees only the bookings assigned to their own staff member (the `staffId` claim of the
-        JWT) and the `staffId` parameter is ignored; a staff account not linked to a staff member gets an empty list.
+        `ROLE_STAFF` always sees only the bookings assigned to their own staff member plus the ones they created,
+        and the `staffId` parameter is ignored.
       x-spec-function: FN-ADM-CAL-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       parameters:
@@ -549,7 +549,8 @@ paths:
       operationId: createBooking
       summary: Create an appointment and assign staff
       description: |
-        Creates a booking with status `UPCOMING` and a "Lịch hẹn mới" notification.
+        Creates a booking with status `UPCOMING`, records the caller as its creator (`createdById`) and adds a
+        "Lịch hẹn mới" notification.
         Checks, in order: `eventDate` not before today (`400 BAD_REQUEST`); every `staffIds` entry exists
         (duplicates ignored, `400 STAFF_NOT_FOUND`); no assigned staff member already has another non-cancelled
         booking at exactly the same `eventDate` + `eventTime` (`409 STAFF_SCHEDULE_CONFLICT`, message lists the
@@ -606,6 +607,7 @@ paths:
                     - { id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d, name: Tuấn Photo, role: Thợ Chụp Chính }
                     - { id: 4d5e6f70-8192-4a3b-8c4d-5e6f7a8b9c0d, name: Trang Makeup, role: Chuyên Viên Trang Điểm }
                   contractId: null
+                  createdById: 7b1c2d3e-4f50-4a61-8b72-9c83d4e5f601
         '400':
           description: '`BAD_REQUEST` (field validation, malformed body, `eventDate` in the past, `leadId` not the contract''s customer) or `STAFF_NOT_FOUND`.'
           content:
@@ -655,7 +657,8 @@ paths:
         `CONFIRMED → IN_PROGRESS`, `IN_PROGRESS → COMPLETED`; anything else (including from `COMPLETED`/`CANCELLED`)
         is `409 INVALID_STATUS_TRANSITION`. `UPCOMING` and `CANCELLED` are not accepted here (`400 BAD_REQUEST`,
         field `status`; cancelling is FN-ADM-CAL-03). Staff may only update bookings they are assigned to
-        (`403 FORBIDDEN`). When a booking of a `DEPOSITED` contract goes `IN_PROGRESS`, the contract becomes
+        (`403 FORBIDDEN`), and only an admin may move an `UPCOMING` booking (`403 FORBIDDEN` for staff, even when
+        assigned); the admin's `UPCOMING → CONFIRMED` adds a "Lịch hẹn đã duyệt ✅" notification. When a booking of a `DEPOSITED` contract goes `IN_PROGRESS`, the contract becomes
         `IN_PROGRESS`; a `DRAFT` contract is left as is.
       x-spec-function: FN-ADM-CAL-04
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
@@ -795,6 +798,84 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/packages/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Package id.
+        schema:
+          $ref: '#/components/schemas/Uuid'
+    put:
+      tags: [packages]
+      operationId: updatePackage
+      summary: Edit a service package
+      description: |
+        Replaces name, type, price and features; `isActive` is kept. Existing contracts keep the package name, price
+        and features they copied. Packages of vendors or other studios are `404 NOT_FOUND`.
+      x-spec-function: FN-ADM-PKG-01
+      x-roles: [ROLE_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePackageRequest'
+            example:
+              name: Gói Lễ Ăn Hỏi
+              type: Lễ Ăn Hỏi
+              price: 7000000
+              features: [1 Thợ Chụp truyền thống, Giao toàn bộ file gốc, Chỉnh sửa 50 file]
+      responses:
+        '200':
+          description: Updated package.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/PackageDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [packages]
+      operationId: deletePackage
+      summary: Delete an unused package
+      description: Only a package no contract or booking refers to; a used one can only be deactivated.
+      x-spec-function: FN-ADM-PKG-01
+      x-roles: [ROLE_ADMIN]
+      responses:
+        '200':
+          description: Package deleted (no `data`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`PACKAGE_IN_USE`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                code: PACKAGE_IN_USE
+                message: Gói đã dùng trong hợp đồng hoặc lịch hẹn, chỉ có thể tắt
 
   /api/v1/admin/packages/{id}/active:
     patch:
@@ -1404,7 +1485,9 @@ paths:
       summary: Create an account with a temporary password
       description: |
         Generates a random 12-character temporary password (letters and digits, no look-alikes), returned only
-        here; the account has `mustChangePassword = true`. A staff profile has at most one account.
+        here; the account has `mustChangePassword = true`. A staff profile has at most one account. A `ROLE_STAFF`
+        account always has a profile: without `staffId`, `phone` is required (`400 BAD_REQUEST`, field `phone`) and a
+        profile `NV-xxx` with position "Nhân viên" is created from the name and phone.
       x-spec-function: FN-ADM-USER-01
       x-roles: [ROLE_ADMIN]
       requestBody:
@@ -1441,6 +1524,8 @@ paths:
                     role: ROLE_STAFF
                     staffId: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
                     staffName: Tuấn Photo
+                    staffCode: NV-001
+                    staffPosition: Thợ Chụp Chính
                     isActive: true
                     lastLoginAt: null
                   temporaryPassword: Kq7mWx3pRt9a
@@ -1474,7 +1559,8 @@ paths:
       description: |
         Every field is sent. Locking (`isActive = false`) revokes every refresh token; access tokens stop working at
         once because each request re-reads the account. An admin can't lock or demote themselves, and at least one
-        active admin must remain.
+        active admin must remain. A `ROLE_STAFF` account must keep a staff profile (`400 BAD_REQUEST`, field
+        `staffId`), except that an old account that never had one can still be locked.
       x-spec-function: FN-ADM-USER-01
       x-roles: [ROLE_ADMIN]
       requestBody:
@@ -1487,7 +1573,7 @@ paths:
               name: Tuấn Photo
               role: ROLE_STAFF
               isActive: false
-              staffId: null
+              staffId: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
       responses:
         '200':
           description: Updated account.
@@ -1552,6 +1638,8 @@ paths:
                     role: ROLE_STAFF
                     staffId: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
                     staffName: Tuấn Photo
+                    staffCode: NV-001
+                    staffPosition: Thợ Chụp Chính
                     isActive: true
                     lastLoginAt: null
                   temporaryPassword: Kq7mWx3pRt9a
@@ -1569,7 +1657,8 @@ paths:
       summary: List staff members
       description: |
         Sorted by `code`. `completedThisMonth` = non-cancelled bookings assigned to the member with `eventDate` from
-        the 1st of the current month up to and including today (commission/KPI basis).
+        the 1st of the current month up to and including today (commission/KPI basis). `accountEmail` = login email of
+        the linked account, null when there is none.
       x-spec-function: FN-ADM-STAFF-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       responses:
@@ -1597,6 +1686,7 @@ paths:
                     phone: '0900000011'
                     workStatus: WORKING
                     completedThisMonth: 2
+                    accountEmail: tuan@lumiere.vn
                   - id: 3c4d5e6f-7081-4a2b-9c3d-4e5f6a7b8c9d
                     code: NV-003
                     name: Minh Video
@@ -1604,6 +1694,7 @@ paths:
                     phone: '0900000013'
                     workStatus: ON_LEAVE
                     completedThisMonth: 0
+                    accountEmail: null
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -1646,6 +1737,7 @@ paths:
                   phone: '0900000015'
                   workStatus: WORKING
                   completedThisMonth: 0
+                  accountEmail: null
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2961,7 +3053,7 @@ components:
           pattern: '^(?=.*\p{L})(?=.*\d).*$'
     AuthUserDto:
       type: object
-      required: [id, name, email, role, mustChangePassword]
+      required: [id, name, email, role, mustChangePassword, staffId]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -2978,6 +3070,10 @@ components:
           description: |
             Temporary password (FN-ADM-USER-01). Until it is changed, every route except `auth/me`,
             `auth/change-password`, `auth/logout` and `auth/logout-all` answers `403 PASSWORD_CHANGE_REQUIRED`.
+        staffId:
+          type: [string, 'null']
+          format: uuid
+          description: Linked staff profile; null for accounts without one.
     LoginResponse:
       type: object
       required: [accessToken, refreshToken, user]
@@ -3246,6 +3342,11 @@ components:
             - type: 'null'
         staffName:
           type: [string, 'null']
+        staffCode:
+          type: [string, 'null']
+          examples: [NV-001]
+        staffPosition:
+          type: [string, 'null']
         isActive:
           type: boolean
         lastLoginAt:
@@ -3281,9 +3382,13 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Uuid'
             - type: 'null'
+        phone:
+          type: [string, 'null']
+          pattern: '^0(3|5|7|8|9)[0-9]{8}$'
+          description: Required for `ROLE_STAFF` without `staffId` (phone of the new staff profile); otherwise ignored.
     UpdateUserRequest:
       type: object
-      description: Every field is sent; `staffId = null` unlinks the staff profile.
+      description: Every field is sent; `staffId = null` unlinks the staff profile (admins only).
       required: [name, role, isActive]
       properties:
         name:
@@ -3398,7 +3503,7 @@ components:
           description: The staff member's position (job title), not a security role.
     BookingDto:
       type: object
-      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId]
+      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId, createdById]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3431,6 +3536,10 @@ components:
           type: [string, 'null']
           format: uuid
           description: The contract this session belongs to; null for consultations before signing.
+        createdById:
+          type: [string, 'null']
+          format: uuid
+          description: Account that created the booking; null for bookings created before this was recorded.
     CreateBookingRequest:
       type: object
       required: [clientName, type, eventDate, eventTime]
@@ -3626,7 +3735,7 @@ components:
     # ------------------------------------------------------------ staff
     StaffDto:
       type: object
-      required: [id, code, name, position, phone, workStatus, completedThisMonth]
+      required: [id, code, name, position, phone, workStatus, completedThisMonth, accountEmail]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3645,6 +3754,9 @@ components:
           type: integer
           format: int64
           minimum: 0
+        accountEmail:
+          type: [string, 'null']
+          format: email
     TaskDto:
       type: object
       required: [id, staffId, title, dueDate, notes, completed]

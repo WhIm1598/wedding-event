@@ -206,6 +206,7 @@ Lý do:
   - **Xóa gói:** chỉ xóa được gói chưa dùng trong hợp đồng hay lịch hẹn nào. Gói đã dùng thì chỉ Tắt.
   - Chỉ **Quản lý** được sửa (xem CR-22).
 - **Độ lớn:** S.
+- **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2): sửa tên, loại, giá, danh sách tính năng; xóa gói chưa dùng. Form chưa có giá khuyến mãi và mô tả, vì form tạo gói hiện nay cũng chưa có hai ô này.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
 
 ### CR-21. Chi tiết hợp đồng: sửa thông tin + tiến trình thanh toán
@@ -334,6 +335,7 @@ Lý do:
   - **Danh sách tài khoản** hiện mã NV và chức vụ của hồ sơ đã gắn.
   - **Dữ liệu cũ:** liệt kê các tài khoản Nhân viên đang chưa gắn hồ sơ để Quản lý gắn tay, hiện thành banner nhắc trong Cài đặt. Không tự đoán ghép theo tên.
 - **Độ lớn:** S (phần gắn đã có trong backend; chủ yếu là form, ràng buộc và hiển thị).
+- **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2) cho vai trò Nhân viên. Phần Leader chờ CR-22.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
 
 ### CR-25. Pipeline khách gắn hợp đồng và người phụ trách
@@ -377,6 +379,7 @@ Lý do:
   - **Duyệt hoặc từ chối** gửi thông báo riêng cho người tạo và người được phân công. Phần gửi riêng làm trong CR-22; trước khi có CR-22 thì vẫn vào bảng tin chung.
   - Tài khoản chưa gắn hồ sơ: trang Lịch hiện thông báo "Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý", thay vì để trống không giải thích. CR-24 xử lý tận gốc.
 - **Độ lớn:** S.
+- **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2). Thông báo duyệt vẫn vào bảng tin chung; gửi riêng từng người chờ CR-22.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
 
 ### CR-27. Lịch sử dụng sản phẩm (trang phục, thiết bị)
@@ -430,6 +433,7 @@ Lý do:
   - Rà nhanh các bảng khác có cùng lỗi trên điện thoại (danh sách hợp đồng, kho) và ghi lại. Phần sửa các bảng đó chỉ làm nếu PO duyệt thêm.
 - **Ảnh hưởng:** chỉ giao diện web, không đổi API hay dữ liệu.
 - **Độ lớn:** S.
+- **Tình trạng:** Đã làm (2026-12-17). Rà ở 390 px: bảng khách hàng/hợp đồng và bảng kho vẫn phải kéo ngang, chưa sửa (chờ PO).
 - **Quyết định:** `[ ] Duyệt  [ ] Duyệt + sửa luôn các bảng khác  [ ] Bỏ` — Ghi chú:
 
 ---
