@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { cn } from '@/lib/cn';
 import { addDays, isWithin, todayISO } from '@/lib/date';
+import { ContractDetailPanel } from '@/features/contracts/ContractDetailPanel';
 import { ContractExportModal } from '@/features/contracts/ContractExportModal';
 import type { Contract, LeadStage } from '@/types';
 import { LeadKanban } from './components/LeadKanban';
@@ -31,7 +32,9 @@ export function CustomersPage() {
   const [weddingSoon, setWeddingSoon] = useState(false);
   const [exporting, setExporting] = useState<Contract | null>(null);
 
-  const leads = useAsync(() => crmApi.getPipeline(), [contractsVersion]);
+  const [showLost, setShowLost] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const leads = useAsync(() => crmApi.getPipeline(showLost), [contractsVersion, showLost]);
   const contracts = useAsync(() => contractsApi.list(), [contractsVersion]);
 
   const moveLead = async (leadId: string, stage: LeadStage) => {
@@ -44,14 +47,19 @@ export function CustomersPage() {
     }
   };
 
+  /** Shows the saved contract without reloading the table; its customer's stage or wedding date may have changed too */
+  const replace = (updated: Contract) => {
+    contracts.setData((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)));
+    leads.reload();
+  };
+
   const [deliveringId, setDeliveringId] = useState<string>();
   const deliver = async (contract: Contract) => {
     if (!window.confirm(`Xác nhận đã bàn giao toàn bộ sản phẩm của hợp đồng ${contract.contractNumber}?`)) return;
     setDeliveringId(contract.id);
     try {
       const updated = await contractsApi.deliver(contract);
-      contracts.setData((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)));
-      leads.reload(); // a completed contract may complete the customer
+      replace(updated);
       showToast(updated.status === 'COMPLETED' ? 'Hợp đồng đã bàn giao và hoàn thành' : 'Đã bàn giao — hợp đồng vẫn còn công nợ');
     } catch (err) {
       showToast(errorMessage(err), 'error');
@@ -61,7 +69,7 @@ export function CustomersPage() {
   };
 
   const shownContracts = (contracts.data ?? []).filter(
-    (c) => !weddingSoon || (c.eventDate && isWithin(c.eventDate, [todayISO(), addDays(todayISO(), 30)])),
+    (c) => !weddingSoon || (c.status !== 'CANCELLED' && c.eventDate && isWithin(c.eventDate, [todayISO(), addDays(todayISO(), 30)])),
   );
 
   const active = viewType === 'kanban' ? leads : contracts;
@@ -102,7 +110,13 @@ export function CustomersPage() {
       {!active.loading &&
         !active.error &&
         (viewType === 'kanban' ? (
-          <LeadKanban leads={leads.data ?? []} onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined} />
+          <>
+            <label className="self-start flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" checked={showLost} onChange={(e) => setShowLost(e.target.checked)} className="accent-rose-600" />
+              Hiện khách đã mất
+            </label>
+            <LeadKanban leads={leads.data ?? []} showLost={showLost} onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined} />
+          </>
         ) : (
           <>
             <label className="self-start flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -112,6 +126,7 @@ export function CustomersPage() {
             <ContractTable
               contracts={shownContracts}
               emptyText={weddingSoon ? 'Không có đám cưới nào trong 30 ngày tới.' : 'Chưa có hợp đồng nào.'}
+              onOpen={(c) => setOpenId(c.id)}
               onExport={setExporting}
               onDeliver={can('CONTRACT_DELIVER') ? deliver : undefined}
               deliveringId={deliveringId}
@@ -127,6 +142,7 @@ export function CustomersPage() {
           setParams({ view: 'kanban' });
         }}
       />
+      {openId && <ContractDetailPanel contractId={openId} onClose={() => setOpenId(null)} onChanged={replace} />}
       <ContractExportModal contract={exporting} onClose={() => setExporting(null)} />
     </div>
   );

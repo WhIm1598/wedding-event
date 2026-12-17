@@ -55,7 +55,7 @@ public class Contract extends StudioOwnedEntity {
     @Column(name = "total_amount", nullable = false, precision = 15, scale = 0)
     private BigDecimal totalAmount;
 
-    /** Sum of INCOME transactions linked to this contract (GLOSSARY: Paid Amount; the spec's deposit_amount) */
+    /** Sum of INCOME transactions linked to this contract, less what was given back (GLOSSARY: Paid Amount; the spec's deposit_amount) */
     @Column(name = "paid_amount", nullable = false, precision = 15, scale = 0)
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
@@ -112,6 +112,41 @@ public class Contract extends StudioOwnedEntity {
         items.addAll(lines);
         totalAmount = lines.stream().map(ContractItem::getUnitPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
         remainingAmount = totalAmount.subtract(paidAmount);
+        completeIfDone();
+    }
+
+    /** Money given back to the customer (CR-21) */
+    public void refund(BigDecimal amount) {
+        paidAmount = paidAmount.subtract(amount);
+        remainingAmount = totalAmount.subtract(paidAmount);
+        completeIfDone();
+    }
+
+    /** Nothing about it changes any more */
+    public boolean isClosed() {
+        return status == ContractStatus.COMPLETED || status == ContractStatus.CANCELLED;
+    }
+
+    /** CR-21: the customer owes nothing more and the public link stops working; 409 INVALID_STATUS_TRANSITION once closed. */
+    public void cancel() {
+        if (isClosed()) {
+            throw AppException.conflict("INVALID_STATUS_TRANSITION", "Không hủy được hợp đồng đã hoàn thành hoặc đã hủy");
+        }
+        status = ContractStatus.CANCELLED;
+        remainingAmount = BigDecimal.ZERO;
+        revokeLink();
+    }
+
+    public void revokeLink() {
+        publicTokenHash = null;
+        shareExpiresAt = null;
+    }
+
+    /** The customer agreed to something that has changed since */
+    public void clearAcceptance() {
+        acceptedAt = null;
+        acceptedIp = null;
+        acceptedUserAgent = null;
     }
 
     /**

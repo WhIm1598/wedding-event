@@ -261,6 +261,14 @@ class StudioIsolationApiTest extends IntegrationTest {
         mvc.perform(authed(get("/api/v1/admin/contracts/" + contractA + "/preview-html"), b.token())).andExpect(status().isNotFound());
         mvc.perform(authed(get("/api/v1/admin/contracts/" + contractA + "/export-pdf"), b.token())).andExpect(status().isNotFound());
         mvc.perform(authed(post("/api/v1/admin/contracts/" + contractA + "/deliver"), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(get("/api/v1/admin/contracts/" + contractA), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(put("/api/v1/admin/contracts/" + contractA), b.token()).content(json("""
+                {'version':0,'customerName':'X','phone':'%s','customerAddress':'Y','eventDate':'2099-11-15','items':[{'unitPrice':1000}]}
+                """.formatted(phone)))).andExpect(status().isNotFound());
+        mvc.perform(authed(post("/api/v1/admin/contracts/" + contractA + "/payments"), b.token())
+                .content(json("{'amount':1000,'transactionDate':'2026-01-01','description':'X'}"))).andExpect(status().isNotFound());
+        mvc.perform(authed(post("/api/v1/admin/contracts/" + contractA + "/cancel"), b.token())
+                .content(json("{'version':0,'reason':'X','refundAmount':0}"))).andExpect(status().isNotFound());
         mvc.perform(authed(patch("/api/v1/admin/bookings/" + bookingA + "/status"), b.token())
                 .content(json("{'status':'CONFIRMED'}"))).andExpect(status().isNotFound());
         mvc.perform(authed(patch("/api/v1/admin/crm/customers/" + leadA + "/stage"), b.token())

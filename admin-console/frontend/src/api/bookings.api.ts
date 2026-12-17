@@ -5,7 +5,7 @@ import { formatDate } from '@/lib/format';
 import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { db, delay, mockNotify, nextId } from './mock/db';
-import type { Booking, BookingProgressStatus, CalendarView, CreateBookingRequest } from '@/types';
+import type { Booking, BookingProgressStatus, CalendarView, Contract, CreateBookingRequest } from '@/types';
 
 const summary = (b: Booking) => `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.`;
 
@@ -13,6 +13,15 @@ const summary = (b: Booking) => `${b.clientName} - ${b.type} lúc ${b.time} ngà
 async function mockNotifyPeople(b: Booking, title: string, description: string) {
   const assigned = db.users.filter((u) => b.assignedStaff.some((s) => s.id === u.staffId)).map((u) => u.id);
   mockNotify(title, description, { userIds: [b.createdById, ...assigned], actorId: (await authApi.me())?.id });
+}
+
+/** Mock: a cancelled contract cancels its bookings from today on that haven't started (CR-21) */
+export async function cancelMockBookings(contract: Contract) {
+  for (const b of db.bookings) {
+    if (b.contractId !== contract.id || b.date < todayISO() || (b.status !== 'UPCOMING' && b.status !== 'CONFIRMED')) continue;
+    b.status = 'CANCELLED';
+    await mockNotifyPeople(b, 'Lịch hẹn đã hủy ❌', `${summary(b)} Hợp đồng ${contract.contractNumber} đã hủy.`);
+  }
 }
 
 export const bookingsApi = {
@@ -45,6 +54,7 @@ export const bookingsApi = {
     }
     const contract = req.contractId ? db.contracts.find((c) => c.id === req.contractId) : undefined;
     if (req.contractId && !contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
+    if (contract?.status === 'CANCELLED') throw new ApiError(409, 'CONTRACT_LOCKED', `Hợp đồng ${contract.contractNumber} đã hủy, không đặt lịch được`);
 
     // One of the contract's packages (CR-14); left empty, the only one, or none when there are several
     const line = contract?.items.find((i) => (req.servicePackageId ? i.servicePackageId === req.servicePackageId : contract.items.length === 1));

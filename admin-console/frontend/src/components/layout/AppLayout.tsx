@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Outlet, useOutletContext } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { CreateContractModal } from '@/features/contracts/CreateContractModal';
+import { ContractFormModal } from '@/features/contracts/ContractFormModal';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -48,10 +48,10 @@ export function AppLayout() {
         </div>
       </main>
 
-      <CreateContractModal
+      <ContractFormModal
         isOpen={isContractOpen}
         onClose={() => setIsContractOpen(false)}
-        onCreated={() => setContractsVersion((v) => v + 1)}
+        onSaved={() => setContractsVersion((v) => v + 1)}
       />
     </div>
   );

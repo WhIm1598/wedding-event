@@ -16,6 +16,8 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
 
     List<Lead> findAllByOrderByCreatedAtDesc();
 
+    List<Lead> findByStageNotOrderByCreatedAtDesc(LeadStage stage);
+
     Optional<Lead> findFirstByPhoneOrderByCreatedAtDesc(String phone);
 
     long countByStageIn(Collection<LeadStage> stages);

@@ -10,13 +10,15 @@ const HEADERS = ['Thông tin Khách', 'Gói Dịch Vụ', 'Thanh Toán', 'Trạn
 interface Props {
   contracts: Contract[];
   emptyText: string;
+  /** Opens the detail (CR-21) */
+  onOpen: (c: Contract) => void;
   onExport: (c: Contract) => void;
   /** "Xác nhận bàn giao" (FN-ADM-CONTR-02); omitted without CONTRACT_DELIVER */
   onDeliver?: (c: Contract) => void;
   deliveringId?: string;
 }
 
-export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliveringId }: Props) {
+export function ContractTable({ contracts, emptyText, onOpen, onExport, onDeliver, deliveringId }: Props) {
   return (
     <Card className="overflow-hidden">
       <div className="overflow-x-auto">
@@ -41,16 +43,19 @@ export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliv
               </tr>
             ) : (
               contracts.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/50 transition-colors">
+                <tr key={c.id} onClick={() => onOpen(c)} className="hover:bg-slate-50/50 transition-colors cursor-pointer">
                   <td className="py-4 px-6">
                     <div className="text-sm font-bold text-slate-900 flex items-center">
-                      {c.customerName}
+                      {/* The row is a mouse shortcut; the button is what the keyboard and screen readers use */}
+                      <button type="button" className="font-bold text-left hover:text-rose-600" aria-label={`Xem chi tiết hợp đồng ${c.contractNumber} của ${c.customerName}`}>
+                        {c.customerName}
+                      </button>
                       {c.hasZalo && <span className="ml-2 bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">Zalo</span>}
                     </div>
                     <div className="text-xs text-slate-500 mt-1 flex items-center">
                       <Phone size={12} className="mr-1" /> {c.phone}
                     </div>
-                    {c.eventDate && (
+                    {c.eventDate && c.status !== 'CANCELLED' && (
                       <div className="text-xs text-slate-500 mt-1 whitespace-nowrap">
                         Cưới {formatDate(c.eventDate)} • <span className="font-medium text-rose-600">{weddingCountdown(c.eventDate)}</span>
                       </div>
@@ -65,7 +70,9 @@ export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliv
                   </td>
                   <td className="py-4 px-6">
                     <div className="text-sm font-bold text-slate-900">{formatVND(c.totalAmount)}</div>
-                    {c.remainingAmount === 0 ? (
+                    {c.status === 'CANCELLED' ? (
+                      <div className="text-xs text-slate-500 mt-1">Studio giữ lại: {formatVND(c.paidAmount)}</div>
+                    ) : c.remainingAmount === 0 ? (
                       <div className="text-xs text-emerald-600 mt-1 font-medium">Đã thanh toán đủ</div>
                     ) : (
                       <div className="text-xs text-rose-600 mt-1 font-medium">Còn nợ: {formatVND(c.remainingAmount)}</div>
@@ -77,7 +84,7 @@ export function ContractTable({ contracts, emptyText, onExport, onDeliver, deliv
                       <div className="text-xs text-amber-700 mt-1 font-medium">Đã giao nhưng còn nợ {formatVND(c.remainingAmount)}</div>
                     )}
                   </td>
-                  <td className="py-4 px-6">
+                  <td className="py-4 px-6" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-2">
                       {onDeliver && (c.status === 'DEPOSITED' || c.status === 'IN_PROGRESS') && !c.deliveredAt && (
                         <button

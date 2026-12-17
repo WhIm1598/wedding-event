@@ -22,16 +22,17 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     long countByContractDateBetween(LocalDate from, LocalDate to);
 
-    boolean existsByLeadId(UUID leadId);
+    boolean existsByLeadIdAndStatusNot(UUID leadId, ContractStatus status);
 
     record LeadEventDate(UUID leadId, LocalDate eventDate) {}
 
-    /** Per customer: their next wedding date from {@code today} on, else the latest past one; none without a dated contract */
+    /** Per customer: their next wedding date from {@code today} on, else the latest past one; cancelled contracts don't count */
     @Query("""
             select new com.weddingevent.common.repository.ContractRepository$LeadEventDate(c.lead.id,
                 coalesce(min(case when c.eventDate >= :today then c.eventDate end), max(c.eventDate)))
             from Contract c
             where c.lead.id in :leadIds and c.eventDate is not null
+              and c.status <> com.weddingevent.common.domain.enums.ContractStatus.CANCELLED
             group by c.lead.id""")
     List<LeadEventDate> findEventDates(@Param("leadIds") Collection<UUID> leadIds, @Param("today") LocalDate today);
 
@@ -41,7 +42,7 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     Optional<Contract> findByPublicTokenHash(String publicTokenHash);
 
-    /** Does the customer still have an effective contract in these states? Drafts aren't effective (GLOSSARY). */
+    /** Does the customer have a contract in one of these states? */
     boolean existsByLeadIdAndStatusIn(UUID leadId, Collection<ContractStatus> statuses);
 
     /** Case-insensitive search on customer, phone or contract number; {@code pattern} lower-case with % */

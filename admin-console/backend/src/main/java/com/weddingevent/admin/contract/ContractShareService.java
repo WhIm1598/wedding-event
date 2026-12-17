@@ -20,6 +20,7 @@ import com.weddingevent.common.exception.ResourceNotFoundException;
 import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.StudioSettingsRepository;
+import com.weddingevent.common.util.VndFormatter;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -72,13 +73,14 @@ public class ContractShareService {
     private final ZaloOaTokens zaloTokens;
     private final ZaloOaClient zalo;
     private final NotificationService notifications;
+    private final ContractHistory history;
     private final AppProperties props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public ContractShareService(ContractRepository contracts, BookingRepository bookings, StudioSettingsRepository settings,
             ContractDocumentRenderer renderer, ZaloOaTokens zaloTokens, ZaloOaClient zalo, NotificationService notifications,
-            AppProperties props, Clock clock) {
+            ContractHistory history, AppProperties props, Clock clock) {
         this.contracts = contracts;
         this.bookings = bookings;
         this.settings = settings;
@@ -86,6 +88,7 @@ public class ContractShareService {
         this.zaloTokens = zaloTokens;
         this.zalo = zalo;
         this.notifications = notifications;
+        this.history = history;
         this.props = props;
         this.clock = clock;
     }
@@ -97,6 +100,9 @@ public class ContractShareService {
     @Transactional(noRollbackFor = AppException.class)
     public ShareResultDto shareZalo(UUID contractId, String phoneNumber) {
         Contract c = contracts.findById(contractId).orElseThrow(() -> new ResourceNotFoundException("hợp đồng", contractId));
+        if (c.getStatus() == ContractStatus.CANCELLED) {
+            throw AppException.conflict("CONTRACT_LOCKED", "Hợp đồng đã hủy, không gửi cho khách được");
+        }
         boolean phoneGiven = phoneNumber != null && !phoneNumber.isBlank();
         if (!phoneGiven && !c.isHasZalo()) {
             throw AppException.badRequest("ZALO_NOT_AVAILABLE", "Khách chưa có Zalo, vui lòng nhập số Zalo khác");
@@ -141,8 +147,7 @@ public class ContractShareService {
     @Transactional
     public void revokeLink(UUID contractId) {
         Contract c = contracts.findById(contractId).orElseThrow(() -> new ResourceNotFoundException("hợp đồng", contractId));
-        c.setPublicTokenHash(null);
-        c.setShareExpiresAt(null);
+        c.revokeLink();
     }
 
     /** Call as {@link com.weddingevent.common.tenant.StudioTenant#ROOT}: the anonymous caller has no studio */
@@ -182,6 +187,8 @@ public class ContractShareService {
             c.setAcceptedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
             c.setAcceptedIp(ip);
             c.setAcceptedUserAgent(userAgent == null ? null : userAgent.substring(0, Math.min(userAgent.length(), 500)));
+            // Kept when a later edit clears the agreement itself
+            history.add(c, "Khách đồng ý hợp đồng qua link, tổng " + VndFormatter.vnd(c.getTotalAmount()));
             notifications.notify("Khách đã đồng ý hợp đồng ✍️",
                     c.getCustomerName() + " đã xác nhận đồng ý hợp đồng " + c.getContractNumber() + " qua link Zalo.");
         }

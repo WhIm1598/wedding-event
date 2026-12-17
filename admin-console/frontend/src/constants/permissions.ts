@@ -10,7 +10,10 @@ const TOGGLES: Record<Permission, [group: string, label: string]> = {
   PACKAGE_TOGGLE: ['Gói dịch vụ', 'Bật/tắt kinh doanh'],
   PACKAGE_DELETE: ['Gói dịch vụ', 'Xóa gói'],
   CONTRACT_CREATE: ['Hợp đồng', 'Tạo hợp đồng'],
+  CONTRACT_UPDATE: ['Hợp đồng', 'Sửa hợp đồng (cả gói và tiền)'],
+  CONTRACT_PAYMENT: ['Hợp đồng', 'Ghi thu cho hợp đồng'],
   CONTRACT_DELIVER: ['Hợp đồng', 'Xác nhận bàn giao, thu hồi link'],
+  CONTRACT_CANCEL: ['Hợp đồng', 'Hủy hợp đồng, hoàn tiền'],
   FINANCE_VIEW: ['Thu chi', 'Xem sổ quỹ, tổng hợp'],
   FINANCE_CREATE: ['Thu chi', 'Ghi phiếu thu, chi'],
   BOOKING_VIEW_ALL: ['Lịch hẹn', 'Xem lịch toàn studio'],
@@ -37,7 +40,8 @@ export const PERMISSION_TEMPLATES: Record<TemplateId, { label: string; permissio
   LEADER: {
     label: 'Leader',
     permissions: [
-      'CONTRACT_CREATE', 'CONTRACT_DELIVER', 'BOOKING_VIEW_ALL', 'BOOKING_CREATE', 'BOOKING_APPROVE',
+      'CONTRACT_CREATE', 'CONTRACT_UPDATE', 'CONTRACT_PAYMENT', 'CONTRACT_DELIVER',
+      'BOOKING_VIEW_ALL', 'BOOKING_CREATE', 'BOOKING_APPROVE',
       'ASSET_CREATE', 'ASSET_RESERVE', 'TASK_MANAGE', 'CUSTOMER_MANAGE',
     ],
   },

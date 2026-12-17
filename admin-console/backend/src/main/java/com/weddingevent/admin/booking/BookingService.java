@@ -13,6 +13,7 @@ import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.BookingStatus;
+import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.ReservationStatus;
 import com.weddingevent.common.exception.AppException;
@@ -34,6 +35,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -88,6 +90,8 @@ public class BookingService {
 
     /** FN-ADM-CAL-05; the reason must fit in a notification next to the customer and type */
     public record RejectBookingRequest(@NotBlank @Size(max = 200) String reason) {}
+
+    private static final EnumSet<BookingStatus> NOT_STARTED = EnumSet.of(BookingStatus.UPCOMING, BookingStatus.CONFIRMED);
 
     private final BookingRepository bookings;
     private final StaffRepository staff;
@@ -162,6 +166,9 @@ public class BookingService {
         Lead lead = req.leadId() == null ? null
                 : leads.findById(req.leadId()).orElseThrow(() -> new ResourceNotFoundException("khách hàng", req.leadId()));
         if (contract != null) {
+            if (contract.getStatus() == ContractStatus.CANCELLED) {
+                throw AppException.conflict("CONTRACT_LOCKED", "Hợp đồng " + contract.getContractNumber() + " đã hủy, không đặt lịch được");
+            }
             if (lead != null && contract.getLead() != null && !contract.getLead().getId().equals(lead.getId())) {
                 throw AppException.invalidField("leadId", "Khách hàng không phải là khách của hợp đồng này");
             }
@@ -246,10 +253,24 @@ public class BookingService {
         if (b.getStatus() != BookingStatus.UPCOMING) {
             throw AppException.conflict("INVALID_STATUS_TRANSITION", "Chỉ từ chối được lịch hẹn đang chờ duyệt");
         }
-        b.moveTo(BookingStatus.CANCELLED);
-        reservations.findByBookingIdAndStatus(id, ReservationStatus.CONFIRMED).forEach(r -> r.setStatus(ReservationStatus.CANCELLED));
+        cancel(b);
         notifyPeople(b, user, "Lịch hẹn bị từ chối ❌", summary(b) + " Lý do: " + reason.trim());
         return BookingDto.of(b);
+    }
+
+    /** CR-21: the contract was cancelled, so its bookings from today on that haven't started are too */
+    @Transactional
+    public void cancelOf(Contract contract, CurrentUser user) {
+        for (Booking b : bookings.findByContractForUpdate(contract.getId(), NOT_STARTED, LocalDate.now(clock))) {
+            cancel(b);
+            notifyPeople(b, user, "Lịch hẹn đã hủy ❌", summary(b) + " Hợp đồng " + contract.getContractNumber() + " đã hủy.");
+        }
+    }
+
+    /** Frees the assets held for the booking too */
+    private void cancel(Booking b) {
+        b.moveTo(BookingStatus.CANCELLED);
+        reservations.findByBookingIdAndStatus(b.getId(), ReservationStatus.CONFIRMED).forEach(r -> r.setStatus(ReservationStatus.CANCELLED));
     }
 
     private Booking lock(UUID id) {

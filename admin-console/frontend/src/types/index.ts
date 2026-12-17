@@ -14,7 +14,10 @@ export type Permission =
   | 'PACKAGE_TOGGLE'
   | 'PACKAGE_DELETE'
   | 'CONTRACT_CREATE'
+  | 'CONTRACT_UPDATE'
+  | 'CONTRACT_PAYMENT'
   | 'CONTRACT_DELIVER'
+  | 'CONTRACT_CANCEL'
   | 'FINANCE_VIEW'
   | 'FINANCE_CREATE'
   | 'BOOKING_VIEW_ALL'
@@ -171,7 +174,7 @@ export type CreateStaffRequest = Pick<StaffMember, 'name' | 'phone' | 'position'
 export type CreateTaskRequest = Pick<StaffTask, 'staffId' | 'title' | 'dueDate' | 'notes'>;
 
 // --- CRM (FN-ADM-CRM-01) ---
-export type LeadStage = 'NEW_LEAD' | 'IN_CONSULTATION' | 'AWAITING_DEPOSIT' | 'IN_PROGRESS' | 'COMPLETED';
+export type LeadStage = 'NEW_LEAD' | 'IN_CONSULTATION' | 'AWAITING_DEPOSIT' | 'IN_PROGRESS' | 'COMPLETED' | 'LOST';
 
 export interface Lead {
   id: string;
@@ -189,7 +192,7 @@ export type CreateLeadRequest = Pick<Lead, 'name' | 'phone' | 'hasZalo' | 'inter
 
 // --- Contracts (FN-ADM-CONTR-01/02) ---
 // COMPLETED = paid in full AND delivered (spec §1.6); paid in full alone is remainingAmount === 0
-export type ContractStatus = 'DRAFT' | 'DEPOSITED' | 'IN_PROGRESS' | 'COMPLETED';
+export type ContractStatus = 'DRAFT' | 'DEPOSITED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 /** One package of a contract; name and benefits as agreed, not as the package is today (CR-14) */
 export interface ContractItem {
@@ -220,14 +223,64 @@ export interface Contract {
   deliveredAt?: string | null;
 }
 
-export interface CreateContractRequest {
+/** What the create and edit forms share; servicePackageId is null only on an old line kept by an edit */
+interface ContractInput {
   customerName: string;
   phone: string;
   customerAddress: string;
   eventDate: string;
-  items: Array<{ servicePackageId: string; unitPrice: number }>;
-  depositAmount: number;
+  items: Array<{ servicePackageId: string | null; unitPrice: number }>;
   notes?: string;
+}
+
+export interface CreateContractRequest extends ContractInput {
+  depositAmount: number;
+}
+
+/** refundAmount: exactly what the customer paid above the new total, else 409 REFUND_NOT_CONFIRMED */
+export interface UpdateContractRequest extends ContractInput {
+  version: number;
+  refundAmount: number;
+}
+
+export interface ContractPaymentRequest {
+  amount: number;
+  transactionDate: string;
+  description: string;
+}
+
+export interface CancelContractRequest {
+  version: number;
+  reason: string;
+  refundAmount: number;
+}
+
+/** An INCOME, or an EXPENSE that gave money back */
+export interface ContractPayment {
+  code: string;
+  transactionDate: string;
+  type: TransactionType;
+  amount: number;
+  description: string;
+  /** null on entries from before CR-21 */
+  recordedBy: string | null;
+}
+
+export interface ContractEvent {
+  at: string;
+  /** null = the customer, on the public page */
+  actorName: string | null;
+  description: string;
+}
+
+export interface ContractDetail {
+  contract: Contract;
+  /** Sent back by edit and cancel; 409 CONCURRENT_MODIFICATION when someone changed the contract since */
+  version: number;
+  acceptedAt: string | null;
+  shareExpiresAt: string | null;
+  payments: ContractPayment[];
+  history: ContractEvent[];
 }
 
 // --- Financials (FN-ADM-FIN-01) ---

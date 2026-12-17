@@ -50,6 +50,7 @@ export const CONTRACT_STATUS: LabelMap<ContractStatus> = {
   DEPOSITED: { label: 'Mới cọc', variant: 'warning' },
   IN_PROGRESS: { label: 'Đang thực hiện', variant: 'brand' },
   COMPLETED: { label: 'Đã hoàn thành', variant: 'success' },
+  CANCELLED: { label: 'Đã hủy', variant: 'danger' },
 };
 
 export const STAFF_STATUS: LabelMap<StaffWorkStatus> = {
@@ -65,9 +66,14 @@ export const LEAD_STAGES: Array<{ id: LeadStage; label: string }> = [
   { id: 'IN_PROGRESS', label: 'Đang thực hiện' },
   { id: 'COMPLETED', label: 'Đã hoàn thành' },
 ];
+/** Shown on the board only when asked for (§1.6) */
+export const LOST_STAGE: (typeof LEAD_STAGES)[number] = { id: 'LOST', label: 'Đã mất' };
 
 export const BOOKING_TYPES = ['Chụp Pre-wedding', 'Chụp Phóng sự cưới', 'Thử Váy / Vest', 'Lễ Ăn Hỏi', 'Tư vấn hợp đồng'];
 export const PACKAGE_TYPES = ['Trọn gói', 'Pre-wedding', 'Ngày Cưới / Lễ', 'Lễ Ăn Hỏi'];
 export const STAFF_POSITIONS = ['Thợ Chụp Chính', 'Thợ Phụ / Ánh Sáng', 'Thợ Quay Phim', 'Chuyên Viên Trang Điểm', 'Tư Vấn Viên'];
-export const INCOME_CATEGORIES = ['Doanh thu HĐ', 'Thu cho thuê trang phục', 'Thu khác'];
+/** The backend books contract money under these two */
+export const CONTRACT_INCOME_CATEGORY = 'Doanh thu HĐ';
+export const REFUND_CATEGORY = 'Hoàn tiền HĐ';
+export const INCOME_CATEGORIES = [CONTRACT_INCOME_CATEGORY, 'Thu cho thuê trang phục', 'Thu khác'];
 export const EXPENSE_CATEGORIES = ['Chi phí in ấn', 'Chi phí vận hành', 'Giặt ủi trang phục', 'Tiền công cộng tác viên', 'Chi khác'];

@@ -1,7 +1,9 @@
 import { env } from '@/config/env';
 import { todayISO } from '@/lib/date';
+import { formatVND } from '@/lib/format';
+import { authApi } from './auth.api';
 import { ApiError, http } from './http';
-import { applyMockPayment, db, delay, nextId } from './mock/db';
+import { addContractEvent, applyMockPayment, db, delay, nextId } from './mock/db';
 import type { CreateTransactionRequest, FinancialSummary, Transaction } from '@/types';
 
 export const financialsApi = {
@@ -20,14 +22,15 @@ export const financialsApi = {
   },
 
   /** POST /admin/financials/transactions (FN-ADM-FIN-01) — INCOME with contractId reduces contract debt and moves the customer */
-  create(req: CreateTransactionRequest): Promise<Transaction> {
+  async create(req: CreateTransactionRequest): Promise<Transaction> {
     if (!env.useMock) return http.post('/admin/financials/transactions', req);
     if (req.transactionDate > todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày giao dịch không được sau ngày hôm nay');
 
     const contract = req.contractId ? db.contracts.find((c) => c.id === req.contractId) : undefined;
     if (contract && req.type === 'INCOME') {
-      if (contract.status === 'COMPLETED') {
-        throw new ApiError(409, 'CONTRACT_NOT_PAYABLE', `Hợp đồng ${contract.contractNumber} đã hoàn tất, không thể ghi thêm khoản thu`);
+      if (contract.status === 'COMPLETED' || contract.status === 'CANCELLED') {
+        const state = contract.status === 'CANCELLED' ? 'đã hủy' : 'đã hoàn tất';
+        throw new ApiError(409, 'CONTRACT_NOT_PAYABLE', `Hợp đồng ${contract.contractNumber} ${state}, không thể ghi thêm khoản thu`);
       }
       if (req.amount > contract.remainingAmount) {
         throw new ApiError(400, 'PAYMENT_EXCEEDS_REMAINING', 'Số tiền thu vượt quá công nợ còn lại của hợp đồng');
@@ -35,9 +38,13 @@ export const financialsApi = {
     }
     const id = nextId('trx');
     const trx: Transaction = { ...req, id, code: id.toUpperCase() };
-    db.transactions.push(trx);
+    const actor = (await authApi.me())?.name ?? null;
+    db.transactions.push({ ...trx, recordedBy: actor });
 
-    if (contract && req.type === 'INCOME') applyMockPayment(contract, req.amount);
+    if (contract && req.type === 'INCOME') {
+      applyMockPayment(contract, req.amount);
+      addContractEvent(contract.id, `Thu ${formatVND(req.amount)}: ${req.description}`, actor);
+    }
     return delay(trx);
   },
 };

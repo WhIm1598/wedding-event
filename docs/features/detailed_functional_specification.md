@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.6  
+**Phiên bản:** 1.2.7  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -27,6 +27,7 @@
 | 1.2.4 | **Duyệt lịch và thông báo theo người nhận** (CR-22 phần 2): lịch do người có quyền duyệt tạo thì được duyệt sẵn (FN-ADM-CAL-02), từ chối lịch kèm lý do (FN-ADM-CAL-05), thông báo riêng cho từng người (FN-ADM-NOTI-01), báo người được giao việc (FN-ADM-STAFF-02). Không đổi cấu trúc DB. |
 | 1.2.5 | **Ngày cưới trên hợp đồng** (CR-01): `eventDate` và `customerAddress` bắt buộc khi tạo hợp đồng (FN-ADM-CONTR-02, migration V23), địa chỉ in vào Bên A (FN-ADM-CONTR-01), ngày cưới trên thẻ khách (FN-ADM-CRM-01) và trang hợp đồng công khai (FN-PUB-CONTR-01). |
 | 1.2.6 | **Một hợp đồng nhiều gói** (CR-14): `items[]` thay `servicePackageId`/`packageName`, tổng tiền tự cộng từ các dòng (FN-ADM-CONTR-02, bảng `contract_items` thay `contract_features`, migration V24); bản in và trang công khai liệt kê từng gói (FN-ADM-CONTR-01, FN-PUB-CONTR-01); lịch hẹn của hợp đồng chọn một trong các gói đó (FN-ADM-CAL-02). |
+| 1.2.7 | CR-21: xem chi tiết hợp đồng kèm phiếu thu và lịch sử (`GET /contracts/{id}`); sửa được cả gói và tiền khi chưa `COMPLETED`/`CANCELLED` (thay quy tắc chỉ sửa khi `DRAFT`), tự ghi phiếu hoàn tiền khi tổng mới thấp hơn số đã trả; ghi thu từ hợp đồng; hủy hợp đồng; khách `LOST` và `?includeLost=true`. Quyền mới `CONTRACT_UPDATE`, `CONTRACT_PAYMENT`, `CONTRACT_CANCEL` (§1.5); mã lỗi `REFUND_NOT_CONFIRMED`, `REFUND_EXCEEDS_PAID` (§1.3). Migration V25: bảng `contract_events`, cột `payment_transactions.recorded_by`. |
 
 ---
 
@@ -88,7 +89,9 @@
 | `ASSET_NOT_AVAILABLE` | 409 | Trang phục vướng lịch thuê/bảo dưỡng. |
 | `LEAD_HAS_CONTRACT` | 409 | Xóa khách hàng đã có hợp đồng. |
 | `DEPOSIT_EXCEEDS_TOTAL` | 400 | Tiền cọc lớn hơn tổng giá trị hợp đồng. |
-| `CONTRACT_LOCKED` | 409 | Sửa hợp đồng không còn ở trạng thái `DRAFT`. |
+| `CONTRACT_LOCKED` | 409 | Sửa hợp đồng đã `COMPLETED`/`CANCELLED`; đặt lịch hoặc gửi link cho hợp đồng `CANCELLED` *(v1.2.7)*. |
+| `REFUND_NOT_CONFIRMED` | 409 | Sửa hợp đồng làm tổng mới thấp hơn số đã trả mà `refundAmount` không đúng phần dư *(v1.2.7)*. |
+| `REFUND_EXCEEDS_PAID` | 400 | Hủy hợp đồng với số tiền hoàn lớn hơn số khách đã trả *(v1.2.7)*. |
 | `CONTRACT_NOT_PAYABLE` | 409 | Ghi thu vào hợp đồng `CANCELLED`/`COMPLETED`. |
 | `PAYMENT_EXCEEDS_REMAINING` | 400 | Số tiền thu vượt công nợ còn lại. |
 | `CONTRACT_NOT_PAID` | 409 | Xác nhận bàn giao khi còn công nợ. |
@@ -136,7 +139,10 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `PACKAGE_TOGGLE` | Bật/tắt kinh doanh gói | ✖ | ✖ |
 | `PACKAGE_DELETE` | Xóa gói | ✖ | ✖ |
 | `CONTRACT_CREATE` | Tạo hợp đồng | ✔ | ✖ |
+| `CONTRACT_UPDATE` | Sửa hợp đồng, kể cả gói và tiền *(v1.2.7)* | ✔ | ✖ |
+| `CONTRACT_PAYMENT` | Ghi thu cho hợp đồng từ màn chi tiết, không cần quyền sổ quỹ *(v1.2.7)* | ✔ | ✖ |
 | `CONTRACT_DELIVER` | Xác nhận bàn giao, thu hồi link | ✔ | ✖ |
+| `CONTRACT_CANCEL` | Hủy hợp đồng và hoàn tiền *(v1.2.7)* | ✖ | ✖ |
 | `FINANCE_VIEW` | Xem sổ quỹ, tổng hợp | ✖ | ✖ |
 | `FINANCE_CREATE` | Ghi phiếu thu, chi (kể cả thu cho hợp đồng) | ✖ | ✖ |
 | `BOOKING_VIEW_ALL` | Xem lịch toàn studio; không có thì chỉ thấy lịch được phân công cho mình hoặc do mình tạo | ✔ | ✖ |
@@ -148,10 +154,10 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `TASK_MANAGE` | Xem, giao, đánh dấu, xóa công việc của nhân sự | ✔ | ✖ |
 | `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn | ✔ | ✔ |
 
-* **Mọi tài khoản studio:** xem gói dịch vụ, kho, danh sách nhân sự, CRM; hợp đồng (xem, xem trước, tải PDF, chia sẻ Zalo); thông báo, tìm kiếm; xem cài đặt studio; đổi mật khẩu của mình.
+* **Mọi tài khoản studio:** xem gói dịch vụ, kho, danh sách nhân sự, CRM; hợp đồng (xem danh sách và chi tiết kèm phiếu thu, xem trước, tải PDF, chia sẻ Zalo); thông báo, tìm kiếm; xem cài đặt studio; đổi mật khẩu của mình.
 * **Chỉ Quản lý, không trao được:** quản lý tài khoản và quyền (FN-ADM-USER-01), sửa cài đặt studio (FN-ADM-SET-01), Zalo OA (FN-ADM-SET-02). Ai trao được quyền thì có thể tự cấp cho mình mọi quyền.
 * **Cách đọc Phần B:** endpoint ghi `ROLE_ADMIN` nghĩa là Quản lý **hoặc** tài khoản có quyền tương ứng trong bảng trên; chỗ ghi `ROLE_STAFF` "chỉ của mình" áp dụng cho tài khoản không có quyền đó.
-* **Chức năng chưa làm** (sửa/hủy lịch, sửa/hủy hợp đồng, hủy phiếu, sửa kho, sửa nhân sự, xóa khách, nhật ký): quyền được thêm vào bảng cùng lúc với chức năng, mặc định **tắt** với tài khoản đã có; trước đó chỉ Quản lý.
+* **Chức năng chưa làm** (sửa/hủy lịch, hủy phiếu, sửa kho, sửa nhân sự, xóa khách, nhật ký): quyền được thêm vào bảng cùng lúc với chức năng, mặc định **tắt** với tài khoản đã có; trước đó chỉ Quản lý.
 * **Bảng `user_permissions`** (V22): `user_id` (FK `users`, `ON DELETE CASCADE`), `permission` (VARCHAR 40), khóa chính (`user_id`, `permission`). Migration cấp mẫu Nhân viên cho mọi tài khoản `ROLE_STAFF` đã có.
 
 *(v1.2.0)* Mọi quyền trên chỉ trong **studio của người gọi** (ADR-0001). Vai trò thứ ba `ROLE_PLATFORM_ADMIN` (chủ nền tảng) chỉ dùng Module 5B `/api/v1/platform/**` (tạo, tạm ngưng/gia hạn studio, thêm quản lý) cùng `auth/me`, đổi mật khẩu, đăng xuất; không đọc được dữ liệu của studio nào.
@@ -181,7 +187,7 @@ stateDiagram-v2
 
 **Khách hàng CRM — `LeadStage`: `NEW_LEAD | IN_CONSULTATION | AWAITING_DEPOSIT | IN_PROGRESS | COMPLETED | LOST`**
 * Kéo thả tự do giữa 3 cột đầu. `IN_PROGRESS`/`COMPLETED` do hệ thống đồng bộ từ hợp đồng (§FN-ADM-CRM-03); kéo tay vào 2 cột này chỉ được phép khi khách đã có hợp đồng.
-* `LOST` *(v1.1)*: khách không chốt / hợp đồng bị hủy — không hiển thị thành cột Kanban, xem qua bộ lọc "Đã mất".
+* `LOST` *(v1.1, làm ở v1.2.7)*: khách không chốt / hợp đồng bị hủy — mặc định không hiện trên Kanban; bật bộ lọc "Hiện khách đã mất" thì có thêm cột "Đã mất", kéo vào để đánh dấu và kéo ra để chăm lại. Khách `LOST` có hợp đồng mới nhận cọc → `IN_PROGRESS`.
 
 **Giữ lịch trang phục — `ReservationStatus`: `CONFIRMED | PICKED_UP | RETURNED | CANCELLED`** *(v1.1 thêm `PICKED_UP`, `RETURNED`)*
 * `CONFIRMED → PICKED_UP` (khách nhận đồ) `→ RETURNED` (khách trả). `CONFIRMED → CANCELLED`.
@@ -764,7 +770,7 @@ flowchart LR
 * **Business Logic** (một transaction DB, khóa lạc quan trên `contracts.version`):
   1. Sinh mã `TRX-xxx`.
   2. Nếu gắn `contractId` và `type == INCOME`:
-     * Hợp đồng `COMPLETED` (*(v1.1)* hoặc `CANCELLED`) → `409 CONTRACT_NOT_PAYABLE`.
+     * Hợp đồng `COMPLETED` hoặc `CANCELLED` → `409 CONTRACT_NOT_PAYABLE`.
      * `amount > remaining_amount` → `400 PAYMENT_EXCEEDS_REMAINING` (kèm số còn nợ).
      * Cộng vào `contracts.paid_amount`, `remaining_amount = total_amount − paid_amount` *(v1.1 — bản 1.0 ghi nhầm là `deposit_amount`)*.
      * Phân bổ vào các đợt thanh toán theo thứ tự (FN-ADM-FIN-02).
@@ -892,9 +898,9 @@ flowchart LR
   4. `IN_PROGRESS`: Hợp đồng đang thực hiện (đang chụp, sửa ảnh).
   5. `COMPLETED`: Đã bàn giao toàn bộ sản phẩm và tất toán.
   * Không trả khách `LOST` (xem §1.6) trừ khi `?includeLost=true`.
-* **Item:** `{ id, name, phone, hasZalo, interest, stage, createdAt, eventDate }`. `eventDate` *(v1.2.5)* = ngày cưới sắp tới gần nhất trong các hợp đồng của khách, không còn thì ngày đã qua gần nhất, `null` nếu không có. *(v1.1)* thêm `contractId|null`.
+* **Item:** `{ id, name, phone, hasZalo, interest, stage, createdAt, eventDate }`. `eventDate` *(v1.2.5)* = ngày cưới sắp tới gần nhất trong các hợp đồng chưa hủy của khách, không còn thì ngày đã qua gần nhất, `null` nếu không có. *(v1.1)* thêm `contractId|null`.
 * **Tạo khách:** `POST /api/v1/admin/crm/customers` — `{ "name", "phone", "hasZalo", "interest" }`; `name` 1–100, `phone` §1.1, `interest` ≤ 200. Mặc định `stage = NEW_LEAD`. *(v1.1)* SĐT đã thuộc một khách chưa `COMPLETED/LOST` → trả `409 CONFLICT` kèm `data.existingId` để UI mở khách cũ thay vì tạo trùng.
-* **Cập nhật giai đoạn:** `PATCH /api/v1/admin/crm/customers/{id}/stage` với body `{ "stage": "AWAITING_DEPOSIT" }` — theo quy tắc §1.6: chuyển sang `IN_PROGRESS`/`COMPLETED` khi khách chưa có hợp đồng nào → `409 INVALID_STATUS_TRANSITION`.
+* **Cập nhật giai đoạn:** `PATCH /api/v1/admin/crm/customers/{id}/stage` với body `{ "stage": "AWAITING_DEPOSIT" }` — theo quy tắc §1.6: chuyển sang `IN_PROGRESS`/`COMPLETED` khi khách chưa có hợp đồng nào (không tính hợp đồng `CANCELLED`) → `409 INVALID_STATUS_TRANSITION`.
 * **Danh sách dạng bảng** *(v1.1)*: `GET /api/v1/admin/crm/customers?page&size&stage&q` — phân trang (§1.2).
 
 #### `FN-ADM-CRM-02: Hồ sơ khách hàng (Slide-over) & Lịch sử liên hệ` 🆕
@@ -916,7 +922,7 @@ flowchart LR
     C3 -->|"Thu đủ + Xác nhận bàn giao"| C4["COMPLETED<br/>Lead → COMPLETED"]
 ```
 * `POST /contracts` nhận `leadId` (ưu tiên); chỉ khi không có `leadId` mới tìm khách theo SĐT (hành vi hiện tại), và nếu không có thì tự tạo khách mới để mọi hợp đồng đều có khách hàng.
-* Hợp đồng nhận cọc (`DEPOSITED`) → khách ở giai đoạn trước `IN_PROGRESS` chuyển sang `IN_PROGRESS` *(v1.1.3 — hợp đồng nháp `DRAFT` chưa có hiệu lực nên không đổi giai đoạn khách; tạo hợp đồng kèm `depositAmount > 0` thì chuyển ngay)*. Hợp đồng `COMPLETED` và khách không còn hợp đồng nào đang hiệu lực (`DEPOSITED`/`IN_PROGRESS`; hợp đồng nháp bị bỏ dở không tính) → khách `COMPLETED`. Hợp đồng `CANCELLED` và khách không còn hợp đồng hoạt động nào → khách `LOST`.
+* Hợp đồng nhận cọc (`DEPOSITED`) → khách ở giai đoạn trước `IN_PROGRESS` chuyển sang `IN_PROGRESS` *(v1.1.3 — hợp đồng nháp `DRAFT` chưa có hiệu lực nên không đổi giai đoạn khách; tạo hợp đồng kèm `depositAmount > 0` thì chuyển ngay)*. Hợp đồng `COMPLETED` và khách không còn hợp đồng nào đang hiệu lực (`DEPOSITED`/`IN_PROGRESS`; hợp đồng nháp bị bỏ dở không tính) → khách `COMPLETED`. Hợp đồng `CANCELLED` *(v1.2.7)*: khách còn hợp đồng `DRAFT`/`DEPOSITED`/`IN_PROGRESS` → giữ nguyên; chỉ còn hợp đồng `COMPLETED` → `COMPLETED`; không còn hợp đồng nào khác → `LOST`.
 * Lịch hẹn tạo từ hợp đồng tự điền `clientName`, `phone`. *(v1.2.6)* `servicePackageId` phải là một gói của hợp đồng (nếu không `400 BAD_REQUEST`, trường `servicePackageId`); bỏ trống thì lấy gói duy nhất của hợp đồng, hợp đồng nhiều gói thì để trống.
 * Trên UI: thẻ Kanban hiển thị huy hiệu tình trạng thanh toán; hồ sơ khách có các nút hành động theo giai đoạn ("Tạo hợp đồng", "Ghi thu", "Đặt lịch", "Gửi Zalo").
 
@@ -943,8 +949,21 @@ flowchart LR
   * *(v1.2.5)* `customerAddress` (bắt buộc, ≤ 255 — in vào Bên A), `eventDate` (bắt buộc, không trước hôm nay, nếu không `400 BAD_REQUEST`): ngày cưới, hoặc ngày sử dụng đồ với hợp đồng chỉ thuê đồ.
   * *(v1.1)* `leadId` (tùy chọn).
   * Logic: sinh `HD-xxx`, `contract_date = hôm nay`, chụp tên và quyền lợi từng gói vào `contract_items` tại thời điểm ký (đổi tên gói sau này không ảnh hưởng hợp đồng cũ), sinh 3 đợt thanh toán (FN-ADM-FIN-02); nếu `depositAmount > 0` tự ghi phiếu thu cọc qua FN-ADM-FIN-01 (→ `DEPOSITED`); đồng bộ khách (FN-ADM-CRM-03); tạo thông báo.
-* **Sửa** *(v1.1)*: `PUT /api/v1/admin/contracts/{id}` — chỉ khi `DRAFT`, nếu không `409 CONTRACT_LOCKED`. Sinh lại các đợt thanh toán.
-* **Hủy** *(v1.1)*: `POST /api/v1/admin/contracts/{id}/cancel` — `{ "reason": "...", "refundAmount": 0 }`. `refundAmount ≤ paid_amount`; nếu > 0 tự ghi phiếu `EXPENSE` danh mục "Hoàn tiền HĐ". Hủy các lịch hẹn chưa diễn ra của hợp đồng (FN-ADM-CAL-03), các đợt chưa trả, thu hồi link công khai. Không áp dụng cho `COMPLETED`.
+* **Chi tiết** ✅ *(v1.2.7)*: `GET /api/v1/admin/contracts/{id}` (mọi tài khoản studio) → `{ contract, version, acceptedAt, shareExpiresAt, payments[], history[] }`.
+  * `contract` như item của danh sách; `version` gửi lại khi sửa/hủy; `acceptedAt` = lúc khách bấm đồng ý, `shareExpiresAt` = hạn link công khai (`null` nếu chưa gửi hoặc đã thu hồi).
+  * `payments[]` = `{ code, transactionDate, type, amount, description, recordedBy }`, mới nhất trước: phiếu `INCOME` và phiếu `EXPENSE` danh mục "Hoàn tiền HĐ" của hợp đồng (không gồm chi phí khác). `recordedBy` là tên người ghi, `null` với phiếu trước v1.2.7.
+  * `history[]` = `{ at, actorName, description }`, mới nhất trước (bảng `contract_events`): tạo, sửa (nội dung cũ → mới), thu tiền, khách đồng ý, bàn giao, hủy. `actorName` là `null` khi do khách.
+  * Giao diện: bấm vào hợp đồng mở bảng trượt gồm các tab Thông tin, Thanh toán, Lịch sử (tab Lịch trình: CR-15).
+* **Sửa** ✅ *(v1.2.7)*: `PUT /api/v1/admin/contracts/{id}` (`CONTRACT_UPDATE`) — `{ version, customerName, phone, customerAddress, eventDate, items, notes, refundAmount }`, kiểm tra như khi tạo, trừ `eventDate` được ở quá khứ (để sửa ngày ghi sai).
+  * Hợp đồng `COMPLETED`/`CANCELLED` → `409 CONTRACT_LOCKED`. `version` khác bản hiện tại (người khác vừa sửa hoặc vừa thu tiền) → `409 CONCURRENT_MODIFICATION`.
+  * Dòng có `servicePackageId` đã có trong hợp đồng giữ nguyên tên và quyền lợi lúc ký; dòng mới chụp theo gói hiện tại. Dòng cũ không gắn gói (`servicePackageId = null`) giữ được bằng cách gửi lại `null`. Tính lại `totalAmount`, `remainingAmount`.
+  * Tổng mới thấp hơn số đã trả: `refundAmount` phải bằng đúng phần dư, nếu không `409 REFUND_NOT_CONFIRMED` (thông điệp kèm số tiền). Đúng thì tự ghi phiếu `EXPENSE` "Hoàn tiền HĐ" và trừ vào `paid_amount`.
+  * Nội dung có thay đổi: ghi một dòng lịch sử, thu hồi link công khai (để trang khách đang mở không đồng ý nhầm bản mới chưa xem) và xóa dấu đồng ý nếu có; giao diện nhắc gửi lại link. Không thay đổi gì thì không ghi. Không đổi gói của các lịch hẹn đã đặt.
+* **Ghi thu** ✅ *(v1.2.7)*: `POST /api/v1/admin/contracts/{id}/payments` (`CONTRACT_PAYMENT`) — `{ amount, transactionDate, description }`; ghi phiếu `INCOME` danh mục "Doanh thu HĐ" với cùng quy tắc và mã lỗi như FN-ADM-FIN-01. Trả hợp đồng đã cập nhật (201).
+* **Hủy** ✅ *(v1.2.7)*: `POST /api/v1/admin/contracts/{id}/cancel` (`CONTRACT_CANCEL`) — `{ "version": 3, "reason": "...", "refundAmount": 0 }`. `reason` bắt buộc, ≤ 200; `version` như khi sửa.
+  * `refundAmount` từ 0 đến `paid_amount`, lớn hơn → `400 REFUND_EXCEEDS_PAID`; nếu > 0 tự ghi phiếu `EXPENSE` danh mục "Hoàn tiền HĐ" và trừ vào `paid_amount`. `remaining_amount` về 0, vì khách không còn nợ.
+  * Hủy các lịch hẹn `UPCOMING`/`CONFIRMED` từ hôm nay trở đi và giữ lịch trang phục `CONFIRMED` của chúng, báo cho người tạo và người được phân công; thu hồi link công khai; cập nhật giai đoạn khách (FN-ADM-CRM-03). Lịch đang diễn ra giữ nguyên.
+  * `COMPLETED`/`CANCELLED` → `409 INVALID_STATUS_TRANSITION`. Hợp đồng đã hủy không ghi thu, không đặt lịch, không gửi link được.
 * **Xác nhận bàn giao** *(v1.1)*: `POST /api/v1/admin/contracts/{id}/deliver` — ghi `delivered_at`. Áp dụng cho hợp đồng `DEPOSITED` hoặc `IN_PROGRESS` chưa bàn giao (hợp đồng chỉ cho thuê, không có lịch hẹn, bàn giao thẳng từ `DEPOSITED`); `DRAFT`/`COMPLETED`/đã bàn giao → `409 INVALID_STATUS_TRANSITION`. Nếu `remaining_amount = 0` → `COMPLETED`; nếu còn nợ: vẫn ghi nhận bàn giao, hợp đồng giữ trạng thái và đợt 3 có hạn = hôm nay (cảnh báo trên UI "Đã giao nhưng còn nợ X đ"). Trả `409 CONTRACT_NOT_PAID` chỉ khi Cài đặt `require_full_payment_before_delivery = true`.
 
 #### `FN-ADM-CONTR-01: Xuất Bản Hợp Đồng A4 (A4 Contract Export & Sharing)` ⚠️

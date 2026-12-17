@@ -1,5 +1,6 @@
 package com.weddingevent.admin.finance;
 
+import com.weddingevent.admin.contract.ContractHistory;
 import com.weddingevent.admin.crm.CustomerStageSync;
 import com.weddingevent.admin.notification.NotificationService;
 import com.weddingevent.admin.security.CurrentStudio;
@@ -53,6 +54,8 @@ public class FinanceService {
             UUID contractId,
             @NotNull LocalDate transactionDate) {}
 
+    public static final String CONTRACT_INCOME_CATEGORY = "Doanh thu HĐ";
+    public static final String REFUND_CATEGORY = "Hoàn tiền HĐ";
     private static final EnumSet<BookingStatus> STARTED = EnumSet.of(BookingStatus.IN_PROGRESS, BookingStatus.COMPLETED);
 
     private final PaymentTransactionRepository transactions;
@@ -61,16 +64,18 @@ public class FinanceService {
     private final CodeGenerator codes;
     private final NotificationService notifications;
     private final CustomerStageSync stages;
+    private final ContractHistory history;
     private final Clock clock;
 
     public FinanceService(PaymentTransactionRepository transactions, ContractRepository contracts, BookingRepository bookings,
-            CodeGenerator codes, NotificationService notifications, CustomerStageSync stages, Clock clock) {
+            CodeGenerator codes, NotificationService notifications, CustomerStageSync stages, ContractHistory history, Clock clock) {
         this.transactions = transactions;
         this.contracts = contracts;
         this.bookings = bookings;
         this.codes = codes;
         this.notifications = notifications;
         this.stages = stages;
+        this.history = history;
         this.clock = clock;
     }
 
@@ -106,16 +111,16 @@ public class FinanceService {
 
     /**
      * Records a transaction. An INCOME linked to a contract is added to its paid amount and reduces the
-     * remaining debt; a completed contract can't take more money (409 CONTRACT_NOT_PAYABLE) and paying more than
+     * remaining debt; a completed or cancelled contract can't take more money (409 CONTRACT_NOT_PAYABLE) and paying more than
      * the remaining amount is rejected (400 PAYMENT_EXCEEDS_REMAINING). The customer's stage follows the contract.
      */
     @Transactional
     public PaymentTransaction record(TransactionType type, BigDecimal amount, String category, String description,
             Contract contract, LocalDate date) {
         if (contract != null && type == TransactionType.INCOME) {
-            if (contract.getStatus() == ContractStatus.COMPLETED) {
-                throw AppException.conflict("CONTRACT_NOT_PAYABLE",
-                        "Hợp đồng " + contract.getContractNumber() + " đã hoàn tất, không thể ghi thêm khoản thu");
+            if (contract.isClosed()) {
+                throw AppException.conflict("CONTRACT_NOT_PAYABLE", "Hợp đồng " + contract.getContractNumber()
+                        + (contract.getStatus() == ContractStatus.CANCELLED ? " đã hủy" : " đã hoàn tất") + ", không thể ghi thêm khoản thu");
             }
             if (amount.compareTo(contract.getRemainingAmount()) > 0) {
                 throw AppException.badRequest("PAYMENT_EXCEEDS_REMAINING",
@@ -127,6 +132,7 @@ public class FinanceService {
                 contract.startWork();
             }
             stages.contractChanged(contract);
+            history.add(contract, "Thu " + VndFormatter.vnd(amount) + ": " + description);
             if (contract.isPaidInFull()) {
                 notifications.notify("Hợp đồng đã thanh toán đủ ✅",
                         "Hợp đồng " + contract.getContractNumber() + " của " + contract.getCustomerName() + " đã thanh toán đủ.");
@@ -140,6 +146,14 @@ public class FinanceService {
         t.setDescription(description);
         t.setContract(contract);
         t.setTransactionDate(date);
+        t.setRecordedBy(history.caller());
         return transactions.save(t);
+    }
+
+    /** CR-21: gives part of the paid amount back to the customer */
+    @Transactional
+    public void refund(Contract contract, BigDecimal amount, String description) {
+        contract.refund(amount);
+        record(TransactionType.EXPENSE, amount, REFUND_CATEGORY, description, contract, LocalDate.now(clock));
     }
 }

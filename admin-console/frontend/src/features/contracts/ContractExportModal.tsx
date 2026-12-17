@@ -19,6 +19,7 @@ export function ContractExportModal({ contract, onClose }: { contract: Contract 
   const { data: studio } = useAsync(() => settingsApi.get());
 
   if (!contract) return null;
+  const cancelled = contract.status === 'CANCELLED';
 
   /** FN-ADM-CONTR-01 endpoint 3: ZNS with the public contract link */
   const sendZalo = async () => {
@@ -78,14 +79,16 @@ export function ContractExportModal({ contract, onClose }: { contract: Contract 
           <Button variant="ghost" onClick={() => window.print()}>
             <Printer size={18} className="mr-2" /> In
           </Button>
-          {can('CONTRACT_DELIVER') && (
+          {can('CONTRACT_DELIVER') && !cancelled && (
             <Button variant="ghost" onClick={revokeLink} title="Thu hồi link hợp đồng đã gửi qua Zalo">
               <Link2Off size={18} className="mr-2" /> Thu hồi link
             </Button>
           )}
-          <Button variant="secondary" loading={sending} onClick={sendZalo} title="Gửi tin Zalo (ZNS) từ Zalo OA của studio kèm link hợp đồng">
-            <Send size={18} className="mr-2" /> Gửi Zalo
-          </Button>
+          {!cancelled && (
+            <Button variant="secondary" loading={sending} onClick={sendZalo} title="Gửi tin Zalo (ZNS) từ Zalo OA của studio kèm link hợp đồng">
+              <Send size={18} className="mr-2" /> Gửi Zalo
+            </Button>
+          )}
           {/* Fallback when the studio has no Zalo OA: staff open the chat and send the downloaded PDF themselves */}
           {contract.hasZalo && (
             <a

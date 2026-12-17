@@ -82,12 +82,12 @@ Khách hỏi → CRM: Mới hỏi → Đang tư vấn → Chờ cọc
 |---|---|---|
 | **Tổng quan** | Doanh thu tháng, hợp đồng đang chạy, khách đang chờ, tỉ lệ cho thuê trang phục, biểu đồ 12 tháng, lịch hôm nay | Nhân viên chỉ thấy lịch hôm nay của mình |
 | **Lịch trình** | Lịch ngày/tuần/tháng, tạo lịch hẹn, phân nhân sự | Một nhân viên không có hai lịch cùng ngày cùng giờ. Người có quyền duyệt tạo thì lịch được duyệt sẵn; người khác tạo thì chờ **Duyệt** hoặc **Từ chối** (kèm lý do). Trạng thái: Chờ xác nhận → Đã xác nhận → Đang thực hiện → Hoàn thành (hoặc Đã hủy) |
-| **Khách hàng (CRM)** | Kanban giai đoạn khách, danh sách hợp đồng | Chưa có hợp đồng thì không kéo khách sang "Đang thực hiện"/"Đã hoàn thành". Giai đoạn tự đổi theo hợp đồng |
-| **Hợp đồng** | Tạo (gợi ý cọc 30%), xem, xuất PDF, gửi Zalo, thu hồi link, bàn giao | Cọc ≤ tổng giá trị. Link Zalo hết hạn sau 30 ngày; gửi lại thì link cũ mất hiệu lực |
+| **Khách hàng (CRM)** | Kanban giai đoạn khách, danh sách hợp đồng | Chưa có hợp đồng thì không kéo khách sang "Đang thực hiện"/"Đã hoàn thành". Giai đoạn tự đổi theo hợp đồng. Hủy hết hợp đồng thì khách "Đã mất", xem lại bằng ô "Hiện khách đã mất" |
+| **Hợp đồng** | Tạo (gợi ý cọc 30%), bấm vào hợp đồng để xem chi tiết, phiếu thu và lịch sử; sửa (kể cả đổi gói), ghi thu, hủy, xuất PDF, gửi Zalo, thu hồi link, bàn giao | Cọc ≤ tổng giá trị. Link Zalo hết hạn sau 30 ngày; gửi lại thì link cũ mất hiệu lực. Đổi sang tổng thấp hơn số đã trả, hoặc hủy có hoàn tiền: tự ghi phiếu chi. Hủy thì hủy luôn lịch chưa diễn ra và nhả đồ. Đã hoàn thành / đã hủy thì chỉ xem |
 | **Kho & Thiết bị** | Váy, vest, máy móc; đặt thuê theo ngày | Mỗi món có số ngày bảo dưỡng sau khi trả; ngày thuê trùng hoặc rơi vào ngày bảo dưỡng bị từ chối |
 | **Gói dịch vụ** | Tạo gói, bật/tắt đang bán | Gói đang bán hiện trên app mobile |
 | **Nhân sự** | Danh sách, số lịch trong tháng, giao việc | Chỉ quản lý |
-| **Kế toán** | Sổ thu chi (TRX-001…), tổng thu/chi/lãi tháng | Khoản thu gắn hợp đồng trừ công nợ; không thu quá số còn nợ; hợp đồng đã hoàn thành không thu thêm |
+| **Kế toán** | Sổ thu chi (TRX-001…), tổng thu/chi/lãi tháng | Khoản thu gắn hợp đồng trừ công nợ; không thu quá số còn nợ; hợp đồng đã hoàn thành hoặc đã hủy không thu thêm |
 | **Thông báo, tìm kiếm** | Chuông (hợp đồng mới, đã thu tiền, khách đồng ý…), Ctrl+K tìm khách/hợp đồng theo tên, số điện thoại, mã | Gửi riêng từng người: lịch chờ duyệt, lịch được duyệt hoặc bị từ chối, việc được giao. Các thông báo còn lại là chung cho studio, một người đọc là cả studio đã đọc |
 
 ### 3.4. Quản lý và quyền của từng người
@@ -100,7 +100,8 @@ Chọn một mẫu để các ô được đánh dấu sẵn, rồi chỉnh thê
 | Tổng quan (số liệu tiền) | ✅ | Chỉ lịch hôm nay | Chỉ lịch hôm nay |
 | Lịch trình | Tất cả | Tất cả, duyệt hoặc từ chối lịch | Tạo lịch; chỉ thấy và cập nhật lịch của mình |
 | Khách hàng (CRM); xem, xuất, gửi Zalo hợp đồng | ✅ | ✅ | ✅ |
-| Tạo hợp đồng, bàn giao, thu hồi link | ✅ | ✅ | — |
+| Tạo, sửa hợp đồng, ghi thu cho hợp đồng, bàn giao, thu hồi link | ✅ | ✅ | — |
+| Hủy hợp đồng | ✅ | — | — |
 | Kho | ✅ | Xem, đặt thuê, thêm đồ | Xem, đặt thuê |
 | Nhân sự | ✅ | Giao việc | — |
 | Gói dịch vụ, Kế toán | ✅ | — (bật được) | — (bật được) |

@@ -16,6 +16,14 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     @EntityGraph(attributePaths = "contract")
     List<PaymentTransaction> findAllByOrderByTransactionDateDescCreatedAtDesc();
 
+    /** What the customer paid and got back, not the studio's own costs for the contract */
+    @EntityGraph(attributePaths = "recordedBy")
+    @Query("""
+            select t from PaymentTransaction t
+            where t.contract.id = :contractId and (t.type = com.weddingevent.common.domain.enums.TransactionType.INCOME or t.category = :refundCategory)
+            order by t.transactionDate desc, t.createdAt desc""")
+    List<PaymentTransaction> findPayments(@Param("contractId") UUID contractId, @Param("refundCategory") String refundCategory);
+
     @Query("""
             select coalesce(sum(t.amount), 0) from PaymentTransaction t
             where t.type = :type and t.transactionDate between :from and :to""")

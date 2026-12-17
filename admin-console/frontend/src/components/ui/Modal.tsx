@@ -11,6 +11,7 @@ interface OverlayProps {
   footer?: ReactNode;
 }
 
+// The overlays below set !m-0: a page with space-y-* would push them down otherwise
 const useEscape = (isOpen: boolean, onClose: () => void) =>
   useEffect(() => {
     if (!isOpen) return;
@@ -24,7 +25,7 @@ export function Modal({ isOpen, onClose, title, children, width = 'max-w-md', fo
   useEscape(isOpen, onClose);
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-[60] overflow-hidden flex items-center justify-center p-4 sm:p-6">
+    <div className="!m-0 fixed inset-0 z-[60] overflow-hidden flex items-center justify-center p-4 sm:p-6">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
       <div className={cn('relative bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200', width)}>
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -45,7 +46,7 @@ export function SlideOver({ isOpen, onClose, title, children, width = 'max-w-md'
   useEscape(isOpen, onClose);
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="!m-0 fixed inset-0 z-50 overflow-hidden">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
       <div className={cn('fixed inset-y-0 right-0 w-full flex', width)}>
         <div className="w-full h-full bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
