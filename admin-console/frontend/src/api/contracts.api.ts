@@ -3,7 +3,7 @@ import { CONTRACT_INCOME_CATEGORY, REFUND_CATEGORY } from '@/constants/labels';
 import { todayISO } from '@/lib/date';
 import { formatDate, formatVND } from '@/lib/format';
 import { authApi } from './auth.api';
-import { cancelMockBookings } from './bookings.api';
+import { cancelMockBookings, visibleMockBookings } from './bookings.api';
 import { financialsApi } from './financials.api';
 import { ApiError, http } from './http';
 import { addContractEvent, db, delay, mockNotify, nextId, syncCustomerStage, toContractItem } from './mock/db';
@@ -26,8 +26,8 @@ export const contractsApi = {
     return delay(db.contracts);
   },
 
-  /** GET /admin/contracts/{id} — with the customer's payments and the history, newest first (CR-21) */
-  get(id: string): Promise<ContractDetail> {
+  /** GET /admin/contracts/{id} — with the customer's payments and the history, newest first (CR-21), and its sessions (CR-15) */
+  async get(id: string): Promise<ContractDetail> {
     if (!env.useMock) return http.get(`/admin/contracts/${id}`);
     return delay({
       contract: mockContract(id),
@@ -40,6 +40,7 @@ export const contractsApi = {
         .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate))
         .map((t) => ({ code: t.code, transactionDate: t.transactionDate, type: t.type, amount: t.amount, description: t.description, recordedBy: t.recordedBy ?? null })),
       history: db.contractEvents.filter((e) => e.contractId === id).reverse(),
+      bookings: (await visibleMockBookings()).filter((b) => b.contractId === id),
     });
   },
 

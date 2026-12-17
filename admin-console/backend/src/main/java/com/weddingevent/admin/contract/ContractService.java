@@ -1,6 +1,7 @@
 package com.weddingevent.admin.contract;
 
 import com.weddingevent.admin.booking.BookingService;
+import com.weddingevent.admin.booking.BookingService.BookingDto;
 import com.weddingevent.admin.crm.CustomerStageSync;
 import com.weddingevent.admin.finance.FinanceService.CreateTransactionRequest;
 import com.weddingevent.admin.finance.FinanceService;
@@ -124,7 +125,7 @@ public class ContractService {
     }
 
     public record ContractDetailDto(ContractDto contract, long version, Instant acceptedAt, Instant shareExpiresAt,
-            List<PaymentDto> payments, List<EventDto> history) {}
+            List<PaymentDto> payments, List<EventDto> history, List<BookingDto> bookings) {}
 
     public record Document(String fileName, byte[] content) {}
 
@@ -170,11 +171,11 @@ public class ContractService {
     }
 
     @Transactional(readOnly = true)
-    public ContractDetailDto detail(UUID id) {
+    public ContractDetailDto detail(UUID id, CurrentUser user) {
         Contract c = require(id);
         return new ContractDetailDto(ContractDto.of(c), c.getVersion(), c.getAcceptedAt(), c.getShareExpiresAt(),
                 transactions.findPayments(id, FinanceService.REFUND_CATEGORY).stream().map(PaymentDto::of).toList(),
-                events.findByContractIdOrderBySeqDesc(id).stream().map(EventDto::of).toList());
+                events.findByContractIdOrderBySeqDesc(id).stream().map(EventDto::of).toList(), bookings.ofContract(id, user));
     }
 
     /**

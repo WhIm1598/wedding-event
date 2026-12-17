@@ -89,6 +89,7 @@ export interface Booking {
   status: BookingStatus;
   assignedStaff: StaffRef[];
   contractId?: string | null;
+  contractNumber?: string | null;
   /** Account that created the booking (CR-26); null for old bookings */
   createdById?: string | null;
 }
@@ -281,6 +282,8 @@ export interface ContractDetail {
   shareExpiresAt: string | null;
   payments: ContractPayment[];
   history: ContractEvent[];
+  /** Its sessions by date and time, cancelled ones too (CR-15); without BOOKING_VIEW_ALL only the caller's own */
+  bookings: Booking[];
 }
 
 // --- Financials (FN-ADM-FIN-01) ---

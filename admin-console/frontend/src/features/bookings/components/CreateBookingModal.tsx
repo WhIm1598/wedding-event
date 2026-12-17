@@ -9,16 +9,18 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
-import { BOOKING_TYPES } from '@/constants/labels';
+import { BOOKING_TYPES, WEDDING_BOOKING } from '@/constants/labels';
+import type { Contract } from '@/types';
 
 interface Props {
-  isOpen: boolean;
   defaultDate: string;
+  /** Opened from this contract (CR-15): its customer and packages are filled in and it can't be changed */
+  contract?: Contract;
   onClose: () => void;
   onCreated: () => void;
 }
 
-export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: Props) {
+export function CreateBookingModal({ defaultDate, contract, onClose, onCreated }: Props) {
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -27,15 +29,21 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   const { user, can } = useAuth();
   const ownStaffId = can('BOOKING_VIEW_ALL') ? null : user?.staffId;
   const { data: packages = [] } = useAsync(() => packagesApi.list());
-  const { data: contracts = [] } = useAsync(() => contractsApi.list());
+  const { data: contracts = [] } = useAsync(() => (contract ? Promise.resolve([contract]) : contractsApi.list()));
   const openContracts = contracts.filter((c) => c.status !== 'COMPLETED' && c.status !== 'CANCELLED');
   // A booking from a contract takes the contract's customer, phone and package (FN-ADM-CRM-03)
-  const [contractId, setContractId] = useState('');
-  const [clientName, setClientName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [contractId, setContractId] = useState(contract?.id ?? '');
+  const [clientName, setClientName] = useState(contract?.customerName ?? '');
+  const [phone, setPhone] = useState(contract?.phone ?? '');
+
+  const picked = contract ?? contracts.find((c) => c.id === contractId);
+  const [type, setType] = useState(BOOKING_TYPES[0]);
+  // The contract's wedding day is suggested for its wedding session, until the user picks a date
+  const [typedDate, setTypedDate] = useState<string>();
+  const eventDate = typedDate ?? ((type === WEDDING_BOOKING && picked?.eventDate) || defaultDate);
 
   // A contract offers its own packages (CR-14)
-  const sold = contracts.find((c) => c.id === contractId)?.items;
+  const sold = picked?.items;
   const packageOptions = sold
     ? [...new Map(sold.map((i) => [i.servicePackageId ?? '', i.packageName]))]
     : packages.map((p): [string, string] => [p.id, p.name]);
@@ -58,9 +66,9 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
       const created = await bookingsApi.create({
         clientName,
         phone,
-        type: String(fd.get('type')),
+        type,
         servicePackageId: String(fd.get('servicePackageId') || '') || undefined,
-        eventDate: String(fd.get('eventDate')),
+        eventDate,
         eventTime: String(fd.get('eventTime')),
         venueAddress: String(fd.get('venueAddress') || ''),
         staffIds: fd.getAll('staffIds').map(String),
@@ -77,11 +85,11 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Thêm Lịch Trình Mới">
+    <Modal isOpen onClose={onClose} title="Thêm Lịch Trình Mới">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field label="Thuộc hợp đồng">
           <Select value={contractId} onChange={(e) => pickContract(e.target.value)}>
-            <option value="">— Không (lịch tư vấn) —</option>
+            {!contract && <option value="">— Không (lịch tư vấn) —</option>}
             {openContracts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.contractNumber} · {c.customerName}
@@ -99,7 +107,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Ngày hẹn" required>
-            <Input name="eventDate" type="date" defaultValue={defaultDate} required />
+            <Input name="eventDate" type="date" value={eventDate} onChange={(e) => setTypedDate(e.target.value)} required />
           </Field>
           <Field label="Giờ hẹn" required>
             <Input name="eventTime" type="time" defaultValue="09:00" required />
@@ -107,7 +115,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Loại lịch hẹn">
-            <Select name="type">
+            <Select name="type" value={type} onChange={(e) => setType(e.target.value)}>
               {BOOKING_TYPES.map((t) => (
                 <option key={t}>{t}</option>
               ))}

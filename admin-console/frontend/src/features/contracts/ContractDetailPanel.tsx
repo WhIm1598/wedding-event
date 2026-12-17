@@ -7,22 +7,25 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { SlideOver } from '@/components/ui/Modal';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
-import { CONTRACT_STATUS } from '@/constants/labels';
+import { BOOKING_STATUS, CONTRACT_STATUS } from '@/constants/labels';
 import { cn } from '@/lib/cn';
+import { todayISO } from '@/lib/date';
 import { formatDate, formatDateTime, formatVND, weddingCountdown } from '@/lib/format';
 import type { Contract, ContractDetail } from '@/types';
+import { CreateBookingModal } from '@/features/bookings/components/CreateBookingModal';
 import { CancelContractModal } from './CancelContractModal';
 import { ContractExportModal } from './ContractExportModal';
 import { ContractFormModal } from './ContractFormModal';
 import { ContractPaymentModal } from './ContractPaymentModal';
 
-const TABS = { info: 'Thông tin', payments: 'Thanh toán', history: 'Lịch sử' };
+const TABS = { info: 'Thông tin', schedule: 'Lịch trình', payments: 'Thanh toán', history: 'Lịch sử' };
 type Tab = keyof typeof TABS;
-type Dialog = 'edit' | 'pay' | 'cancel' | 'export';
+type Dialog = 'edit' | 'book' | 'pay' | 'cancel' | 'export';
 
 interface Props {
   contractId: string;
   onClose: () => void;
+  /** The contract changed, or got a new session */
   onChanged: (contract: Contract) => void;
 }
 
@@ -75,7 +78,7 @@ export function ContractDetailPanel({ contractId, onClose, onChanged }: Props) {
               )}
             </div>
 
-            <div role="tablist" className="bg-slate-100 p-1 rounded-lg grid grid-cols-3 text-sm font-medium">
+            <div role="tablist" className="bg-slate-100 p-1 rounded-lg grid grid-cols-4 text-sm font-medium">
               {(Object.keys(TABS) as Tab[]).map((id) => (
                 <button
                   key={id}
@@ -91,6 +94,7 @@ export function ContractDetailPanel({ contractId, onClose, onChanged }: Props) {
 
             <div role="tabpanel" aria-label={TABS[tab]}>
               {tab === 'info' && <InfoTab detail={detail} />}
+              {tab === 'schedule' && <ScheduleTab detail={detail} onlyOwn={!can('BOOKING_VIEW_ALL')} onAdd={open && can('BOOKING_CREATE') ? () => setDialog('book') : undefined} />}
               {tab === 'payments' && <PaymentsTab detail={detail} onPay={open && c.remainingAmount > 0 && can('CONTRACT_PAYMENT') ? () => setDialog('pay') : undefined} />}
               {tab === 'history' && <HistoryTab detail={detail} />}
             </div>
@@ -99,6 +103,9 @@ export function ContractDetailPanel({ contractId, onClose, onChanged }: Props) {
       </SlideOver>
 
       {detail && dialog === 'edit' && <ContractFormModal isOpen editing={detail} onClose={closeDialog} onSaved={onChanged} />}
+      {detail && dialog === 'book' && (
+        <CreateBookingModal contract={detail.contract} defaultDate={todayISO()} onClose={closeDialog} onCreated={() => onChanged(detail.contract)} />
+      )}
       {detail && dialog === 'pay' && <ContractPaymentModal contract={detail.contract} onClose={closeDialog} onSaved={onChanged} />}
       {detail && dialog === 'cancel' && <CancelContractModal detail={detail} onClose={closeDialog} onSaved={onChanged} />}
       {detail && dialog === 'export' && <ContractExportModal contract={detail.contract} onClose={closeDialog} />}
@@ -148,6 +155,50 @@ function InfoTab({ detail }: { detail: ContractDetail }) {
           <span>{formatVND(c.totalAmount)}</span>
         </li>
       </ul>
+    </div>
+  );
+}
+
+/** CR-15: the wedding day first, then the contract's sessions by date */
+function ScheduleTab({ detail, onlyOwn, onAdd }: { detail: ContractDetail; onlyOwn: boolean; onAdd?: () => void }) {
+  const { contract: c, bookings } = detail;
+  return (
+    <div className="space-y-5 text-sm">
+      <div className="p-4 rounded-xl border border-violet-200 bg-violet-50 flex items-center justify-between gap-3">
+        <div>
+          <p className="font-bold text-slate-900">Ngày cưới</p>
+          <p className="text-violet-700">
+            {c.eventDate ? formatDate(c.eventDate) : 'Chưa có ngày'}
+            {c.eventDate && c.status !== 'CANCELLED' && ` • ${weddingCountdown(c.eventDate)}`}
+          </p>
+        </div>
+        <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-violet-100 text-violet-700 whitespace-nowrap">Ngày chính</span>
+      </div>
+      {onAdd && (
+        <Button className="w-full" onClick={onAdd}>
+          <Plus size={18} className="mr-2" /> Thêm buổi
+        </Button>
+      )}
+      {onlyOwn && <p className="text-xs text-slate-500">Bạn chỉ thấy các buổi được phân công hoặc do bạn tạo.</p>}
+      {bookings.length === 0 ? (
+        <EmptyState message="Chưa có buổi nào được xếp lịch." />
+      ) : (
+        <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {bookings.map((b) => (
+            <li key={b.id} className={cn('p-4', b.status === 'CANCELLED' && 'opacity-60')}>
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-medium text-slate-900">{b.type}</p>
+                <Badge variant={BOOKING_STATUS[b.status].variant}>{BOOKING_STATUS[b.status].label}</Badge>
+              </div>
+              <p className="mt-1 text-slate-700">
+                {b.time} ngày {formatDate(b.date)}
+                {b.venueAddress && ` • ${b.venueAddress}`}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">Phụ trách: {b.assignedStaff.map((s) => s.name).join(', ') || 'chưa phân công'}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

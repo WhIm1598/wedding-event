@@ -28,6 +28,7 @@
 | 1.2.5 | **Ngày cưới trên hợp đồng** (CR-01): `eventDate` và `customerAddress` bắt buộc khi tạo hợp đồng (FN-ADM-CONTR-02, migration V23), địa chỉ in vào Bên A (FN-ADM-CONTR-01), ngày cưới trên thẻ khách (FN-ADM-CRM-01) và trang hợp đồng công khai (FN-PUB-CONTR-01). |
 | 1.2.6 | **Một hợp đồng nhiều gói** (CR-14): `items[]` thay `servicePackageId`/`packageName`, tổng tiền tự cộng từ các dòng (FN-ADM-CONTR-02, bảng `contract_items` thay `contract_features`, migration V24); bản in và trang công khai liệt kê từng gói (FN-ADM-CONTR-01, FN-PUB-CONTR-01); lịch hẹn của hợp đồng chọn một trong các gói đó (FN-ADM-CAL-02). |
 | 1.2.7 | CR-21: xem chi tiết hợp đồng kèm phiếu thu và lịch sử (`GET /contracts/{id}`); sửa được cả gói và tiền khi chưa `COMPLETED`/`CANCELLED` (thay quy tắc chỉ sửa khi `DRAFT`), tự ghi phiếu hoàn tiền khi tổng mới thấp hơn số đã trả; ghi thu từ hợp đồng; hủy hợp đồng; khách `LOST` và `?includeLost=true`. Quyền mới `CONTRACT_UPDATE`, `CONTRACT_PAYMENT`, `CONTRACT_CANCEL` (§1.5); mã lỗi `REFUND_NOT_CONFIRMED`, `REFUND_EXCEEDS_PAID` (§1.3). Migration V25: bảng `contract_events`, cột `payment_transactions.recorded_by`. |
+| 1.2.8 | **Lịch trình của hợp đồng** (CR-15): `bookings[]` trong chi tiết hợp đồng (FN-ADM-CONTR-02), `contractNumber` của lịch hẹn và mốc ngày cưới trên lịch (FN-ADM-CAL-01). Không đổi cấu trúc DB. |
 
 ---
 
@@ -820,7 +821,8 @@ flowchart LR
   * Trả về danh sách lịch hẹn trong khoảng, sắp xếp theo `date, time`. Client tự dựng lưới giờ 06:00–22:00 (view day/week) và chấm đỏ "có lịch" ở lịch tháng sidebar (gom theo `date`).
   * `ROLE_STAFF` chỉ thấy lịch được phân công cho chính mình (theo `staffId` trong JWT) **hoặc do chính mình tạo** (`created_by`), bỏ qua tham số `staffId`. Tài khoản Staff chưa gắn nhân sự chỉ thấy lịch do mình tạo *(v1.2.2)*. Mỗi lịch xuất hiện một lần.
   * Lịch `CANCELLED` mặc định ẩn; `includeCancelled=true` để hiển thị.
-  * *(v1.1)* Mỗi phần tử có thêm `contractId` (khi bảng `bookings` có cột `contract_id`, FN-ADM-CRM-03).
+  * *(v1.1)* Mỗi phần tử có thêm `contractId` (khi bảng `bookings` có cột `contract_id`, FN-ADM-CRM-03). *(v1.2.8)* Thêm `contractNumber` (`null` nếu không thuộc hợp đồng); giao diện hiện mã này, bấm vào thì mở chi tiết hợp đồng.
+  * *(v1.2.8)* **Mốc ngày cưới:** giao diện đánh dấu `eventDate` của mọi hợp đồng chưa hủy (lấy từ `GET /contracts`, mọi tài khoản studio đều xem được) bằng màu riêng, kể cả khi chưa xếp lịch hẹn nào.
 * **Output Schema:**
   ```json
   {
@@ -861,7 +863,7 @@ flowchart LR
     "staffIds": ["nv-01-uuid", "nv-04-uuid"]
   }
   ```
-* **Validation:** `clientName` 1–100 ký tự; `phone` rỗng hoặc đúng §1.1; `type` bắt buộc (gợi ý: *Chụp Pre-wedding*, *Thử váy cưới*, *Chụp phóng sự cưới*, *Lễ ăn hỏi*); `eventTime` dạng `HH:mm` 24h; `eventDate` không trước hôm nay; `servicePackageId`, `contractId`, `leadId` tùy chọn *(v1.1 thêm `contractId`, `leadId` — §FN-ADM-CRM-03)*.
+* **Validation:** `clientName` 1–100 ký tự; `phone` rỗng hoặc đúng §1.1; `type` bắt buộc (gợi ý: *Chụp Pre-wedding*, *Thử váy cưới*, *Chụp phóng sự cưới*, *Lễ ăn hỏi*, *Ngày cưới*); `eventTime` dạng `HH:mm` 24h; `eventDate` không trước hôm nay; `servicePackageId`, `contractId`, `leadId` tùy chọn *(v1.1 thêm `contractId`, `leadId` — §FN-ADM-CRM-03)*.
 * **Kiểm tra trùng lịch:**
   * Mọi `staffIds` phải tồn tại → nếu không `400 STAFF_NOT_FOUND`.
   * Nhân sự trùng khi đã được phân công một lịch khác (không `CANCELLED`) có cùng `eventDate` và `eventTime` → `409 STAFF_SCHEDULE_CONFLICT` kèm tên nhân sự bị trùng.
@@ -949,11 +951,12 @@ flowchart LR
   * *(v1.2.5)* `customerAddress` (bắt buộc, ≤ 255 — in vào Bên A), `eventDate` (bắt buộc, không trước hôm nay, nếu không `400 BAD_REQUEST`): ngày cưới, hoặc ngày sử dụng đồ với hợp đồng chỉ thuê đồ.
   * *(v1.1)* `leadId` (tùy chọn).
   * Logic: sinh `HD-xxx`, `contract_date = hôm nay`, chụp tên và quyền lợi từng gói vào `contract_items` tại thời điểm ký (đổi tên gói sau này không ảnh hưởng hợp đồng cũ), sinh 3 đợt thanh toán (FN-ADM-FIN-02); nếu `depositAmount > 0` tự ghi phiếu thu cọc qua FN-ADM-FIN-01 (→ `DEPOSITED`); đồng bộ khách (FN-ADM-CRM-03); tạo thông báo.
-* **Chi tiết** ✅ *(v1.2.7)*: `GET /api/v1/admin/contracts/{id}` (mọi tài khoản studio) → `{ contract, version, acceptedAt, shareExpiresAt, payments[], history[] }`.
+* **Chi tiết** ✅ *(v1.2.7)*: `GET /api/v1/admin/contracts/{id}` (mọi tài khoản studio) → `{ contract, version, acceptedAt, shareExpiresAt, payments[], history[], bookings[] }`.
   * `contract` như item của danh sách; `version` gửi lại khi sửa/hủy; `acceptedAt` = lúc khách bấm đồng ý, `shareExpiresAt` = hạn link công khai (`null` nếu chưa gửi hoặc đã thu hồi).
   * `payments[]` = `{ code, transactionDate, type, amount, description, recordedBy }`, mới nhất trước: phiếu `INCOME` và phiếu `EXPENSE` danh mục "Hoàn tiền HĐ" của hợp đồng (không gồm chi phí khác). `recordedBy` là tên người ghi, `null` với phiếu trước v1.2.7.
   * `history[]` = `{ at, actorName, description }`, mới nhất trước (bảng `contract_events`): tạo, sửa (nội dung cũ → mới), thu tiền, khách đồng ý, bàn giao, hủy. `actorName` là `null` khi do khách.
-  * Giao diện: bấm vào hợp đồng mở bảng trượt gồm các tab Thông tin, Thanh toán, Lịch sử (tab Lịch trình: CR-15).
+  * `bookings[]` *(v1.2.8)*: các buổi của hợp đồng, kể cả đã hủy, theo `date, time`; phần tử như FN-ADM-CAL-01. Không có `BOOKING_VIEW_ALL` thì chỉ gồm lịch được phân công hoặc do mình tạo, như trên lịch.
+  * Giao diện: bấm vào hợp đồng mở bảng trượt gồm các tab Thông tin, Lịch trình, Thanh toán, Lịch sử. Tab Lịch trình *(v1.2.8)*: dòng đầu là ngày cưới ("Ngày chính", kèm đếm ngược), rồi các buổi; nút "Thêm buổi" (`BOOKING_CREATE`, hợp đồng chưa đóng) mở form FN-ADM-CAL-02 điền sẵn hợp đồng và khách; loại "Ngày Cưới" gợi ý ngày cưới của hợp đồng.
 * **Sửa** ✅ *(v1.2.7)*: `PUT /api/v1/admin/contracts/{id}` (`CONTRACT_UPDATE`) — `{ version, customerName, phone, customerAddress, eventDate, items, notes, refundAmount }`, kiểm tra như khi tạo, trừ `eventDate` được ở quá khứ (để sửa ngày ghi sai).
   * Hợp đồng `COMPLETED`/`CANCELLED` → `409 CONTRACT_LOCKED`. `version` khác bản hiện tại (người khác vừa sửa hoặc vừa thu tiền) → `409 CONCURRENT_MODIFICATION`.
   * Dòng có `servicePackageId` đã có trong hợp đồng giữ nguyên tên và quyền lợi lúc ký; dòng mới chụp theo gói hiện tại. Dòng cũ không gắn gói (`servicePackageId = null`) giữ được bằng cách gửi lại `null`. Tính lại `totalAmount`, `remainingAmount`.

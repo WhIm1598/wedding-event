@@ -4,14 +4,14 @@ import { bookingsApi } from '@/api/bookings.api';
 import { useAsync } from '@/hooks/useAsync';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
-import { EmptyState, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
 import { BOOKING_STATUS } from '@/constants/labels';
 import { todayISO } from '@/lib/date';
 import { splitTime12h } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
 export function TodaySchedule({ wide, showStaff }: { wide: boolean; showStaff: boolean }) {
-  const { data = [], loading } = useAsync(() => bookingsApi.getCalendar('day', todayISO()));
+  const { data = [], loading, error, reload } = useAsync(() => bookingsApi.getCalendar('day', todayISO()));
   const items = data.slice(0, wide ? 6 : 3);
 
   return (
@@ -24,7 +24,8 @@ export function TodaySchedule({ wide, showStaff }: { wide: boolean; showStaff: b
       </div>
 
       {loading && <Spinner />}
-      {!loading && items.length === 0 && <EmptyState message="Hôm nay chưa có lịch trình." />}
+      {!loading && error && <ErrorState error={error} onRetry={reload} />}
+      {!loading && !error && items.length === 0 && <EmptyState message="Hôm nay chưa có lịch trình." />}
 
       <div className={cn(wide ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-4')}>
         {items.map((item) => {

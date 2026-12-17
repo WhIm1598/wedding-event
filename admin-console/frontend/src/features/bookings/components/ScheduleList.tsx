@@ -1,18 +1,23 @@
-import { CalendarDays, Camera, Clock, FileText, MapPin, Package, Users } from 'lucide-react';
+import { CalendarDays, Camera, Clock, FileText, Heart, MapPin, Package, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { EmptyState, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
 import { BOOKING_NEXT_STEPS, BOOKING_STATUS } from '@/constants/labels';
 import { monthRange, weekRange } from '@/lib/date';
 import { formatDate, splitTime12h } from '@/lib/format';
-import type { Booking, BookingProgressStatus, CalendarView } from '@/types';
+import type { Booking, BookingProgressStatus, CalendarView, Contract } from '@/types';
 
 interface Props {
   view: CalendarView;
   selectedDate: string;
   bookings: Booking[];
+  /** Contracts whose wedding day is in the period (CR-15) */
+  weddings: Contract[];
+  onOpenContract: (id: string) => void;
   loading: boolean;
+  error?: Error;
+  onRetry: () => void;
   /** Omitted without BOOKING_CREATE */
   onCreate?: () => void;
   /** FN-ADM-CAL-04; the id of the booking being saved disables its buttons */
@@ -33,21 +38,25 @@ const titleFor = (view: CalendarView, date: string): string => {
   return `Lịch trình ${view === 'week' ? 'tuần' : 'tháng'} ${formatDate(start)} – ${formatDate(end)}`;
 };
 
-export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
+export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenContract, loading, error, onRetry, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
+  // Stable sort: a day starts with its weddings, then its bookings by time
+  const rows = [...weddings.map((w) => ({ date: w.eventDate!, wedding: w })), ...bookings.map((b) => ({ date: b.date, booking: b }))].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <Card className="flex-1 overflow-hidden flex flex-col">
       <div className="border-b border-slate-200 p-6 bg-slate-50 flex items-center gap-3">
         <CalendarDays className="text-rose-600" size={24} />
         <div>
           <h3 className="text-lg font-bold text-slate-900">{titleFor(view, selectedDate)}</h3>
-          <p className="text-sm text-slate-500">{bookings.length} công việc được xếp lịch</p>
+          {!error && <p className="text-sm text-slate-500">{bookings.length} công việc được xếp lịch{weddings.length > 0 && ` • ${weddings.length} ngày cưới`}</p>}
         </div>
       </div>
 
       <div className="p-6 overflow-y-auto flex-1 bg-slate-50/50">
         {loading ? (
           <Spinner />
-        ) : bookings.length === 0 ? (
+        ) : error ? (
+          <ErrorState error={error} onRetry={onRetry} />
+        ) : rows.length === 0 ? (
           <EmptyState
             icon={<Clock size={48} className="text-slate-200" />}
             message="Không có lịch trình nào trong khoảng thời gian này."
@@ -61,19 +70,24 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
           />
         ) : (
           <div className="space-y-4">
-            {bookings.map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                showDate={view !== 'day'}
-                saving={savingId === booking.id}
-                canApprove={canApprove}
-                assignedToMe={booking.assignedStaff.some((s) => s.id === staffId)}
-                createdByMe={!!userId && booking.createdById === userId}
-                onStatusChange={(status) => onStatusChange(booking, status)}
-                onReject={() => onReject(booking)}
-              />
-            ))}
+            {rows.map((row) =>
+              'wedding' in row ? (
+                <WeddingCard key={`w-${row.wedding.id}`} contract={row.wedding} showDate={view !== 'day'} onOpen={() => onOpenContract(row.wedding.id)} />
+              ) : (
+                <BookingCard
+                  key={row.booking.id}
+                  booking={row.booking}
+                  onOpenContract={onOpenContract}
+                  showDate={view !== 'day'}
+                  saving={savingId === row.booking.id}
+                  canApprove={canApprove}
+                  assignedToMe={row.booking.assignedStaff.some((s) => s.id === staffId)}
+                  createdByMe={!!userId && row.booking.createdById === userId}
+                  onStatusChange={(status) => onStatusChange(row.booking, status)}
+                  onReject={() => onReject(row.booking)}
+                />
+              ),
+            )}
           </div>
         )}
       </div>
@@ -81,8 +95,25 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
   );
 }
 
+/** The wedding day itself, shown even before any session is scheduled (CR-15) */
+function WeddingCard({ contract, showDate, onOpen }: { contract: Contract; showDate: boolean; onOpen: () => void }) {
+  return (
+    <button onClick={onOpen} className="w-full flex items-center gap-3 p-4 rounded-xl border border-violet-200 bg-violet-50 text-left hover:shadow-md transition-shadow">
+      <Heart size={20} className="text-violet-600 shrink-0" />
+      <span className="flex-1 min-w-0">
+        <span className="block font-bold text-slate-900">Ngày cưới: {contract.customerName}</span>
+        <span className="block text-sm text-violet-700">
+          {showDate && `${formatDate(contract.eventDate!)} • `}
+          {contract.contractNumber}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 interface CardProps {
   booking: Booking;
+  onOpenContract: (id: string) => void;
   showDate: boolean;
   saving: boolean;
   onStatusChange: (status: BookingProgressStatus) => void;
@@ -92,7 +123,7 @@ interface CardProps {
   createdByMe: boolean;
 }
 
-function BookingCard({ booking, showDate, saving, onStatusChange, onReject, canApprove, assignedToMe, createdByMe }: CardProps) {
+function BookingCard({ booking, onOpenContract, showDate, saving, onStatusChange, onReject, canApprove, assignedToMe, createdByMe }: CardProps) {
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
   const pending = !canApprove && booking.status === 'UPCOMING';
@@ -133,9 +164,9 @@ function BookingCard({ booking, showDate, saving, onStatusChange, onReject, canA
             </span>
           )}
           {booking.contractId && (
-            <span className="flex items-center text-rose-600">
-              <FileText size={14} className="mr-1.5" /> Thuộc hợp đồng
-            </span>
+            <button onClick={() => onOpenContract(booking.contractId!)} className="flex items-center text-rose-600 font-medium hover:underline">
+              <FileText size={14} className="mr-1.5" /> {booking.contractNumber}
+            </button>
           )}
         </div>
         {pending && <p className="mt-3 text-sm text-amber-700">Chờ duyệt</p>}

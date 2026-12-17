@@ -8,10 +8,12 @@ const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 interface Props {
   selectedDate: string;
   bookedDates: Set<string>;
+  /** Wedding days of the contracts (CR-15) */
+  weddingDates: Set<string>;
   onSelect: (iso: string) => void;
 }
 
-export function MonthCalendar({ selectedDate, bookedDates, onSelect }: Props) {
+export function MonthCalendar({ selectedDate, bookedDates, weddingDates, onSelect }: Props) {
   const d = parseISODate(selectedDate);
   const year = d.getFullYear();
   const month = d.getMonth();
@@ -47,10 +49,12 @@ export function MonthCalendar({ selectedDate, bookedDates, onSelect }: Props) {
         {days.map((iso) => {
           const isSelected = iso === selectedDate;
           const hasBooking = bookedDates.has(iso);
+          const isWedding = weddingDates.has(iso);
           return (
             <button
               key={iso}
               onClick={() => onSelect(iso)}
+              title={isWedding ? 'Ngày cưới' : undefined}
               className={cn(
                 'relative p-2 h-10 w-full rounded-lg text-sm font-medium flex items-center justify-center transition-all',
                 isSelected && 'bg-rose-600 text-white shadow-md',
@@ -60,17 +64,21 @@ export function MonthCalendar({ selectedDate, bookedDates, onSelect }: Props) {
             >
               {Number(iso.slice(8))}
               {hasBooking && !isSelected && <span className="absolute bottom-1 w-1 h-1 bg-rose-500 rounded-full" />}
+              {isWedding && <span role="img" aria-label="Ngày cưới" className="absolute top-1 right-1 w-2 h-2 bg-violet-500 ring-1 ring-white rounded-full" />}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-auto pt-6 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-500">
+      <div className="mt-auto pt-6 border-t border-slate-100 flex flex-wrap items-center gap-4 text-xs text-slate-500">
         <div className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-slate-100 border border-slate-300" /> Trống lịch
         </div>
         <div className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-rose-500" /> Có lịch hẹn
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-violet-500" /> Ngày cưới
         </div>
       </div>
     </Card>

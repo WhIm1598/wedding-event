@@ -3821,7 +3821,7 @@ components:
           description: The staff member's position (job title), not a security role.
     BookingDto:
       type: object
-      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId, createdById]
+      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId, contractNumber, createdById]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3854,6 +3854,9 @@ components:
           type: [string, 'null']
           format: uuid
           description: The contract this session belongs to; null for consultations before signing.
+        contractNumber:
+          type: [string, 'null']
+          examples: [HD-102]
         createdById:
           type: [string, 'null']
           format: uuid
@@ -4235,7 +4238,7 @@ components:
           $ref: '#/components/schemas/Money'
     ContractDetailDto:
       type: object
-      required: [contract, version, acceptedAt, shareExpiresAt, payments, history]
+      required: [contract, version, acceptedAt, shareExpiresAt, payments, history, bookings]
       properties:
         contract:
           $ref: '#/components/schemas/ContractDto'
@@ -4285,6 +4288,11 @@ components:
                 description: Null when it was the customer.
               description:
                 type: string
+        bookings:
+          type: array
+          description: The contract's sessions by date and time, cancelled ones too. Without `BOOKING_VIEW_ALL` only those assigned to or created by the caller.
+          items:
+            $ref: '#/components/schemas/BookingDto'
     UpdateContractRequest:
       type: object
       required: [version, customerName, phone, customerAddress, eventDate, items]

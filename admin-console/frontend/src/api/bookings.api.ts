@@ -24,19 +24,25 @@ export async function cancelMockBookings(contract: Contract) {
   }
 }
 
+/** Mock: the bookings the signed-in account may see, by date and time (CR-26) */
+export async function visibleMockBookings(): Promise<Booking[]> {
+  const me = await authApi.me();
+  const seesAll = me?.permissions.includes('BOOKING_VIEW_ALL');
+  return db.bookings
+    .filter((b) => seesAll || b.assignedStaff.some((s) => s.id === me?.staffId) || (!!me && b.createdById === me.id))
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
+
 export const bookingsApi = {
   /** GET /admin/bookings/calendar?view&date&staffId (FN-ADM-CAL-01) — cancelled bookings are hidden; without BOOKING_VIEW_ALL only the caller's own */
   async getCalendar(view: CalendarView, date: string, staffId?: string): Promise<Booking[]> {
     if (!env.useMock) return http.get('/admin/bookings/calendar', { view, date, staffId });
 
     const range: [string, string] = view === 'day' ? [date, date] : view === 'week' ? weekRange(date) : monthRange(date);
-    const me = await authApi.me();
-    const seesAll = me?.permissions.includes('BOOKING_VIEW_ALL');
-    const assignedTo = (b: Booking, id?: string | null) => b.assignedStaff.some((s) => s.id === id);
-    const result = db.bookings
+    const all = (await authApi.me())?.permissions.includes('BOOKING_VIEW_ALL');
+    const result = (await visibleMockBookings())
       .filter((b) => isWithin(b.date, range) && b.status !== 'CANCELLED')
-      .filter((b) => (seesAll ? !staffId || assignedTo(b, staffId) : assignedTo(b, me?.staffId) || (!!me && b.createdById === me.id)))
-      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      .filter((b) => !all || !staffId || b.assignedStaff.some((x) => x.id === staffId));
     return delay(result);
   },
 
@@ -74,6 +80,7 @@ export const bookingsApi = {
       status: approved ? 'CONFIRMED' : 'UPCOMING',
       assignedStaff: db.staff.filter((s) => req.staffIds.includes(s.id)).map((s) => ({ id: s.id, name: s.name, role: s.position })),
       contractId: contract?.id ?? null,
+      contractNumber: contract?.contractNumber ?? null,
       createdById: me?.id ?? null,
     };
     db.bookings.push(booking);

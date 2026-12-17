@@ -57,7 +57,7 @@ public class BookingService {
     public record BookingDto(
             String id, LocalDate date, String time, String clientName, String phone, String type,
             String packageName, String venueAddress, BookingStatus status, List<StaffRefDto> assignedStaff, String contractId,
-            String createdById) {
+            String contractNumber, String createdById) {
 
         static BookingDto of(Booking b) {
             List<StaffRefDto> staff = b.getStaff().stream()
@@ -68,6 +68,7 @@ public class BookingService {
                     b.getId().toString(), b.getEventDate(), b.getEventTime().format(HH_MM), b.getCustomerName(), b.getPhone(),
                     b.getType(), b.getServicePackage() == null ? "—" : b.getServicePackage().getName(), b.getVenueAddress(),
                     b.getStatus(), staff, b.getContract() == null ? null : b.getContract().getId().toString(),
+                    b.getContract() == null ? null : b.getContract().getContractNumber(),
                     b.getCreatedById() == null ? null : b.getCreatedById().toString());
         }
     }
@@ -140,6 +141,20 @@ public class BookingService {
                 .filter(b -> includeCancelled || b.getStatus() != BookingStatus.CANCELLED)
                 .map(BookingDto::of)
                 .toList();
+    }
+
+    /** CR-15: every session of the contract, limited like {@link #calendar} without BOOKING_VIEW_ALL */
+    @Transactional(readOnly = true)
+    public List<BookingDto> ofContract(UUID contractId, CurrentUser user) {
+        boolean seesAll = CurrentUser.can(Permission.BOOKING_VIEW_ALL);
+        return bookings.findByContractIdOrderByEventDateAscEventTimeAsc(contractId).stream()
+                .filter(b -> seesAll || user.id().equals(b.getCreatedById()) || isAssigned(b, user))
+                .map(BookingDto::of)
+                .toList();
+    }
+
+    private static boolean isAssigned(Booking b, CurrentUser user) {
+        return b.getStaff().stream().anyMatch(s -> s.getId().equals(user.staffMemberId()));
     }
 
     /** Rejects with 409 STAFF_SCHEDULE_CONFLICT when an assigned staff member is already booked at that slot. */
@@ -233,7 +248,7 @@ public class BookingService {
             throw AppException.forbidden("FORBIDDEN", "Lịch hẹn đang chờ duyệt");
         }
         boolean approving = b.getStatus() == BookingStatus.UPCOMING;
-        if (!approver && b.getStaff().stream().noneMatch(s -> s.getId().equals(user.staffMemberId()))) {
+        if (!approver && !isAssigned(b, user)) {
             throw AppException.forbidden("FORBIDDEN", "Bạn chỉ cập nhật được lịch hẹn được phân công cho mình");
         }
         b.moveTo(next);
