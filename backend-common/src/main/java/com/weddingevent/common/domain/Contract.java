@@ -2,18 +2,23 @@ package com.weddingevent.common.domain;
 
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.exception.AppException;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -48,6 +53,13 @@ public class Contract extends StudioOwnedEntity {
     /** Snapshot so later package renames don't change signed contracts */
     @Column(name = "package_name", nullable = false)
     private String packageName;
+
+    /** Snapshot of the package's benefits (clause 3), so later package edits don't change the contract */
+    @ElementCollection
+    @CollectionTable(name = "contract_features", joinColumns = @JoinColumn(name = "contract_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "feature", nullable = false)
+    private List<String> features = new ArrayList<>();
 
     @Column(name = "total_amount", nullable = false, precision = 15, scale = 0)
     private BigDecimal totalAmount;
@@ -94,6 +106,14 @@ public class Contract extends StudioOwnedEntity {
 
     @Version
     private long version;
+
+    /** Links the package and copies what the customer agrees to */
+    public void usePackage(ServicePackage pkg) {
+        servicePackage = pkg;
+        packageName = pkg.getName();
+        features.clear();
+        features.addAll(pkg.getFeatures());
+    }
 
     /**
      * Applies an incoming payment (FN-ADM-FIN-01). The first payment makes a draft effective (DEPOSITED); paying in

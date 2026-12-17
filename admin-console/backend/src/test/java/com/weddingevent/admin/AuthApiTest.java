@@ -69,7 +69,10 @@ class AuthApiTest extends IntegrationTest {
         mvc.perform(authed(get("/api/v1/admin/auth/me"), staffToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value(STAFF_EMAIL))
-                .andExpect(jsonPath("$.data.role").value("ROLE_STAFF"));
+                .andExpect(jsonPath("$.data.role").value("ROLE_STAFF"))
+                .andExpect(jsonPath("$.data.staffId").isNotEmpty());
+        mvc.perform(authed(get("/api/v1/admin/auth/me"), adminToken()))
+                .andExpect(jsonPath("$.data.staffId").doesNotExist());
     }
 
     @Test

@@ -8,7 +8,11 @@ const MOCK_ACTOR_ID = 'u-admin';
 
 const mockTemporaryPassword = () => `Tam${Math.random().toString(36).slice(2, 7)}${Math.floor(Math.random() * 90 + 10)}`;
 
-const staffName = (staffId: string | null) => db.staff.find((s) => s.id === staffId)?.name ?? null;
+/** The linked profile's display fields, as the backend item carries them */
+const staffFields = (staffId: string | null) => {
+  const s = db.staff.find((x) => x.id === staffId);
+  return { staffName: s?.name ?? null, staffCode: s?.code ?? null, staffPosition: s?.position ?? null };
+};
 
 function checkStaffLink(staffId: string | null, accountId: string | null) {
   if (staffId && db.users.some((u) => u.staffId === staffId && u.id !== accountId)) {
@@ -31,7 +35,15 @@ export const usersApi = {
       throw new ApiError(409, 'EMAIL_EXISTS', 'Email đã được dùng cho một tài khoản khác');
     }
     checkStaffLink(req.staffId, null);
-    const user: UserAccount = { ...req, id: nextId('u'), staffName: staffName(req.staffId), isActive: true, lastLoginAt: null };
+    let staffId = req.staffId;
+    // A staff account always has a staff profile (CR-24)
+    if (req.role === 'ROLE_STAFF' && !staffId) {
+      if (!req.phone) throw new ApiError(400, 'BAD_REQUEST', 'Nhân viên cần số điện thoại để tạo hồ sơ nhân sự');
+      const id = nextId('nv');
+      db.staff.push({ id, code: id.toUpperCase(), name: req.name, position: 'Nhân viên', phone: req.phone, workStatus: 'WORKING', completedThisMonth: 0, accountEmail: null });
+      staffId = id;
+    }
+    const user: UserAccount = { email: req.email, name: req.name, role: req.role, staffId, ...staffFields(staffId), id: nextId('u'), isActive: true, lastLoginAt: null };
     db.users.push(user);
     return delay({ user, temporaryPassword: mockTemporaryPassword() });
   },
@@ -48,8 +60,12 @@ export const usersApi = {
     if (user.isActive && user.role === 'ROLE_ADMIN' && !staysActiveAdmin && otherAdmins.length === 0) {
       throw new ApiError(409, 'LAST_ADMIN', 'Phải còn ít nhất một quản lý đang hoạt động');
     }
+    // An old account without a profile can still be locked
+    if (req.role === 'ROLE_STAFF' && !req.staffId && (req.isActive || user.staffId)) {
+      throw new ApiError(400, 'BAD_REQUEST', 'Tài khoản nhân viên phải gắn hồ sơ nhân sự');
+    }
     checkStaffLink(req.staffId, id);
-    Object.assign(user, req, { staffName: staffName(req.staffId) });
+    Object.assign(user, req, staffFields(req.staffId));
     return delay(user);
   },
 

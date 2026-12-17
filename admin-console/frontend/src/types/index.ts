@@ -13,6 +13,8 @@ export interface AuthUser {
   role: Role;
   /** Temporary password: only change-password works until it is changed (FN-ADM-AUTH-01 step 6) */
   mustChangePassword: boolean;
+  /** Staff profile linked to the account (v1.2.2); null = none */
+  staffId: string | null;
 }
 
 export interface LoginResponse {
@@ -62,6 +64,8 @@ export interface Booking {
   status: BookingStatus;
   assignedStaff: StaffRef[];
   contractId?: string | null;
+  /** Account that created the booking (CR-26); null for old bookings */
+  createdById?: string | null;
 }
 
 export interface CreateBookingRequest {
@@ -128,6 +132,8 @@ export interface StaffMember {
   phone: string;
   workStatus: StaffWorkStatus;
   completedThisMonth: number;
+  /** Email of the login account linked to this profile (v1.2.2); null = none */
+  accountEmail: string | null;
 }
 
 export interface StaffTask {
@@ -262,6 +268,9 @@ export interface UserAccount {
   role: StudioRole;
   staffId: string | null;
   staffName: string | null;
+  /** Code and position of the linked staff profile (v1.2.2) */
+  staffCode: string | null;
+  staffPosition: string | null;
   isActive: boolean;
   lastLoginAt: string | null;
 }
@@ -277,6 +286,8 @@ export interface CreateUserRequest {
   name: string;
   role: StudioRole;
   staffId: string | null;
+  /** A staff account without staffId gets a new profile with this phone (CR-24) */
+  phone?: string | null;
 }
 
 export type UpdateUserRequest = Pick<UserAccount, 'name' | 'role' | 'isActive' | 'staffId'>;

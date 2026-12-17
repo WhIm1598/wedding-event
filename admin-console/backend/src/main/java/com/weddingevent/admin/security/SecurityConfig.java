@@ -65,6 +65,8 @@ public class SecurityConfig {
                                 "/api/v1/admin/contracts/*/revoke-link").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/settings/zalo-oa").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/packages/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/packages/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/packages/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/settings/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                         // Studios are managed by the platform admin only (ADR-0001)

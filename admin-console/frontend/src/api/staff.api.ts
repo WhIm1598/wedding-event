@@ -7,14 +7,14 @@ export const staffApi = {
   /** GET /admin/staff */
   list(): Promise<StaffMember[]> {
     if (!env.useMock) return http.get('/admin/staff');
-    return delay(db.staff);
+    return delay(db.staff.map((s) => ({ ...s, accountEmail: db.users.find((u) => u.staffId === s.id)?.email ?? null })));
   },
 
   /** POST /admin/staff */
   create(req: CreateStaffRequest): Promise<StaffMember> {
     if (!env.useMock) return http.post('/admin/staff', req);
     const id = nextId('nv');
-    const member: StaffMember = { ...req, id, code: id.toUpperCase(), workStatus: 'WORKING', completedThisMonth: 0 };
+    const member: StaffMember = { ...req, id, code: id.toUpperCase(), workStatus: 'WORKING', completedThisMonth: 0, accountEmail: null };
     db.staff.push(member);
     return delay(member);
   },

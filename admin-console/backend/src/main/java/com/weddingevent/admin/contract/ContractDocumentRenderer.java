@@ -47,11 +47,11 @@ public class ContractDocumentRenderer {
             schedule.append("<tr><td>").append(esc(i.label())).append(" (").append(i.percent()).append("%)</td><td class=\"r\">")
                     .append(VndFormatter.vnd(i.amount())).append("</td></tr>");
         }
-        // Clause 3: scope of work & deliverables = the package's benefit list
+        // Clause 3: scope of work & deliverables = the package's benefits, copied when the contract was created
         StringBuilder deliverables = new StringBuilder();
-        if (c.getServicePackage() != null && !c.getServicePackage().getFeatures().isEmpty()) {
+        if (!c.getFeatures().isEmpty()) {
             deliverables.append("<ul class=\"muted\">");
-            c.getServicePackage().getFeatures().forEach(f -> deliverables.append("<li>").append(esc(f)).append("</li>"));
+            c.getFeatures().forEach(f -> deliverables.append("<li>").append(esc(f)).append("</li>"));
             deliverables.append("</ul>");
         }
         String notes = deliverables + (c.getNotes() == null ? "" : "<div class=\"muted\">Ghi chú: " + esc(c.getNotes()) + "</div>");

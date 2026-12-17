@@ -114,8 +114,7 @@ public class ContractService {
         c.setCustomerName(req.customerName().trim());
         c.setPhone(req.phone());
         c.setHasZalo(req.hasZalo() != null ? req.hasZalo() : lead == null || lead.isHasZalo());
-        c.setServicePackage(pkg);
-        c.setPackageName(pkg.getName());
+        c.usePackage(pkg);
         c.setTotalAmount(req.totalAmount());
         c.setRemainingAmount(req.totalAmount());
         c.setContractDate(today);

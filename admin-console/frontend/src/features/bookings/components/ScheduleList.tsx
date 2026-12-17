@@ -17,6 +17,11 @@ interface Props {
   /** FN-ADM-CAL-04; the id of the booking being saved disables its buttons */
   onStatusChange: (booking: Booking, status: BookingProgressStatus) => void;
   savingId?: string;
+  /** Managers approve pending bookings; staff only see that it waits (CR-26) */
+  canApprove: boolean;
+  /** The signed-in account, to mark bookings a staff member created without being assigned */
+  userId?: string;
+  staffId?: string | null;
 }
 
 const titleFor = (view: CalendarView, date: string): string => {
@@ -25,7 +30,7 @@ const titleFor = (view: CalendarView, date: string): string => {
   return `Lịch trình ${view === 'week' ? 'tuần' : 'tháng'} ${formatDate(start)} – ${formatDate(end)}`;
 };
 
-export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, onStatusChange, savingId }: Props) {
+export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, onStatusChange, savingId, canApprove, userId, staffId }: Props) {
   return (
     <Card className="flex-1 overflow-hidden flex flex-col">
       <div className="border-b border-slate-200 p-6 bg-slate-50 flex items-center gap-3">
@@ -57,6 +62,8 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
                 booking={booking}
                 showDate={view !== 'day'}
                 saving={savingId === booking.id}
+                canApprove={canApprove}
+                createdByMeOnly={!canApprove && !!userId && booking.createdById === userId && !booking.assignedStaff.some((s) => s.id === staffId)}
                 onStatusChange={(status) => onStatusChange(booking, status)}
               />
             ))}
@@ -72,14 +79,18 @@ interface CardProps {
   showDate: boolean;
   saving: boolean;
   onStatusChange: (status: BookingProgressStatus) => void;
+  canApprove: boolean;
+  createdByMeOnly: boolean;
 }
 
-function BookingCard({ booking, showDate, saving, onStatusChange }: CardProps) {
+function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, createdByMeOnly }: CardProps) {
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
-  const nextSteps = BOOKING_NEXT_STEPS[booking.status];
+  const pending = !canApprove && booking.status === 'UPCOMING';
+  // Staff move only bookings assigned to them; the backend answers 403 otherwise (FN-ADM-CAL-04)
+  const nextSteps = pending || createdByMeOnly ? [] : BOOKING_NEXT_STEPS[booking.status];
   return (
-    <div className="flex flex-col md:flex-row gap-4 md:gap-6 p-4 rounded-xl border border-slate-200 hover:shadow-md transition-shadow bg-white relative overflow-hidden">
+    <div className={`flex flex-col md:flex-row gap-4 md:gap-6 p-4 rounded-xl border hover:shadow-md transition-shadow bg-white relative overflow-hidden ${createdByMeOnly ? 'border-dashed border-slate-400' : 'border-slate-200'}`}>
       <div className="absolute left-0 top-0 bottom-0 w-1 bg-rose-500" />
       <div className="md:w-32 shrink-0 flex flex-col justify-center items-center p-3 bg-slate-50 rounded-lg border border-slate-100">
         {showDate && <span className="text-[11px] text-rose-600 font-bold">{formatDate(booking.date)}</span>}
@@ -94,7 +105,10 @@ function BookingCard({ booking, showDate, saving, onStatusChange }: CardProps) {
               <Camera size={14} className="mr-1" /> {booking.type}
             </p>
           </div>
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <div className="flex flex-col items-end gap-1">
+            <Badge variant={status.variant}>{status.label}</Badge>
+            {createdByMeOnly && <span className="text-[11px] text-slate-500">Do bạn tạo</span>}
+          </div>
         </div>
         <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-4 text-sm text-slate-500">
           <span className="flex items-center">
@@ -114,6 +128,7 @@ function BookingCard({ booking, showDate, saving, onStatusChange }: CardProps) {
             </span>
           )}
         </div>
+        {pending && <p className="mt-3 text-sm text-amber-700">Chờ quản lý duyệt</p>}
         {nextSteps.length > 0 && (
           // Large touch targets: staff update the status on their phone during the shoot (FN-ADM-CAL-04)
           <div className="mt-3 flex flex-wrap gap-2">

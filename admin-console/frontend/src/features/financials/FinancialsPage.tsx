@@ -52,7 +52,31 @@ export function FinancialsPage() {
         {transactions.loading && <Spinner />}
         {transactions.error && <ErrorState error={transactions.error} onRetry={transactions.reload} />}
         {transactions.data && (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phones: one card per transaction, so the amount is never cut off (CR-28) */}
+          <ul className="sm:hidden divide-y divide-slate-100">
+            {transactions.data.map((trx) => {
+              const isIncome = trx.type === 'INCOME';
+              return (
+                <li key={trx.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 text-sm font-bold text-slate-900 line-clamp-2 break-words">{trx.description}</p>
+                    <span className={`shrink-0 font-bold text-sm whitespace-nowrap ${isIncome ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {isIncome ? '+' : '-'}
+                      {formatVND(trx.amount)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                    <span>
+                      {formatDate(trx.transactionDate)} · {trx.code}
+                    </span>
+                    <Badge variant={isIncome ? 'success' : 'danger'}>{trx.category}</Badge>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase tracking-wider">
@@ -85,6 +109,7 @@ export function FinancialsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

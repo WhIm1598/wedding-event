@@ -29,10 +29,10 @@ let seq = 1000;
 export const nextId = (prefix: string): string => `${prefix}-${++seq}`;
 
 const staff: StaffMember[] = [
-  { id: 'nv-01', code: 'NV-001', name: 'Tuấn Photo', position: 'Thợ Chụp Chính', phone: '0901234567', workStatus: 'WORKING', completedThisMonth: 12 },
-  { id: 'nv-02', code: 'NV-002', name: 'Hương Sale', position: 'Tư Vấn Viên', phone: '0987654321', workStatus: 'WORKING', completedThisMonth: 45 },
-  { id: 'nv-03', code: 'NV-003', name: 'Minh Video', position: 'Thợ Quay Phim', phone: '0912345678', workStatus: 'ON_LEAVE', completedThisMonth: 8 },
-  { id: 'nv-04', code: 'NV-004', name: 'Trang Makeup', position: 'Chuyên Viên Trang Điểm', phone: '0977777777', workStatus: 'WORKING', completedThisMonth: 15 },
+  { id: 'nv-01', code: 'NV-001', name: 'Tuấn Photo', position: 'Thợ Chụp Chính', phone: '0901234567', workStatus: 'WORKING', completedThisMonth: 12, accountEmail: null },
+  { id: 'nv-02', code: 'NV-002', name: 'Hương Sale', position: 'Tư Vấn Viên', phone: '0987654321', workStatus: 'WORKING', completedThisMonth: 45, accountEmail: null },
+  { id: 'nv-03', code: 'NV-003', name: 'Minh Video', position: 'Thợ Quay Phim', phone: '0912345678', workStatus: 'ON_LEAVE', completedThisMonth: 8, accountEmail: null },
+  { id: 'nv-04', code: 'NV-004', name: 'Trang Makeup', position: 'Chuyên Viên Trang Điểm', phone: '0977777777', workStatus: 'WORKING', completedThisMonth: 15, accountEmail: null },
 ];
 
 const ref = (id: string) => {
@@ -51,8 +51,8 @@ export const db = {
 
   // Login accounts (FN-ADM-USER-01); ids match the demo users in auth.api.ts
   users: [
-    { id: 'u-admin', email: 'admin@lumiere.vn', name: 'Quản Lý Studio', role: 'ROLE_ADMIN', staffId: null, staffName: null, isActive: true, lastLoginAt: minutesAgo(5) },
-    { id: 'u-staff', email: 'staff@lumiere.vn', name: 'Nhân Viên', role: 'ROLE_STAFF', staffId: 'nv-02', staffName: 'Hương Sale', isActive: true, lastLoginAt: minutesAgo(180) },
+    { id: 'u-admin', email: 'admin@lumiere.vn', name: 'Quản Lý Studio', role: 'ROLE_ADMIN', staffId: null, staffName: null, staffCode: null, staffPosition: null, isActive: true, lastLoginAt: minutesAgo(5) },
+    { id: 'u-staff', email: 'staff@lumiere.vn', name: 'Nhân Viên', role: 'ROLE_STAFF', staffId: 'nv-02', staffName: 'Hương Sale', staffCode: 'NV-002', staffPosition: 'Tư Vấn Viên', isActive: true, lastLoginAt: minutesAgo(180) },
   ] as UserAccount[],
 
   packages: [
@@ -126,6 +126,8 @@ export const db = {
   // /c/demo opens in demo mode without sharing first (the in-memory db resets on reload)
   shareLinks: { demo: { contractId: 'hd-102', expiresAt: '2099-12-31T00:00:00Z' } } as Record<string, { contractId: string; expiresAt: string }>,
   acceptedAt: {} as Record<string, string>,
+  /** Benefits a contract keeps after its package was edited (clause 3) */
+  contractFeatures: {} as Record<string, string[]>,
 
   revenueByMonth: [40, 70, 45, 90, 65, 85, 100, 50, 75, 60, 80, 95].map((m, i) => ({ month: i + 1, amount: m * 1_000_000 })),
 };

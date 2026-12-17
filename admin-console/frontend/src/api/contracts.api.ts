@@ -111,7 +111,7 @@ function toPublic(c: Contract): PublicContract {
     customerName: c.customerName,
     phone: maskPhone(c.phone),
     packageName: c.packageName,
-    features: db.packages.find((p) => p.name === c.packageName)?.features ?? [],
+    features: db.contractFeatures[c.id] ?? db.packages.find((p) => p.name === c.packageName)?.features ?? [],
     totalAmount: c.totalAmount,
     paidAmount: c.paidAmount,
     remainingAmount: c.remainingAmount,

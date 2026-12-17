@@ -17,6 +17,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.weddingevent.common.domain.StaffMember;
+import com.weddingevent.common.support.CodeGenerator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -25,8 +27,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 class UserAccountServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);
-    private final UserAccountService service = new UserAccountService(users, mock(StaffRepository.class),
-            mock(RefreshTokenRepository.class), mock(PasswordEncoder.class), Clock.systemUTC());
+    private final StaffRepository staff = mock(StaffRepository.class);
+    private final UserAccountService service = new UserAccountService(users, staff,
+            mock(RefreshTokenRepository.class), mock(PasswordEncoder.class), mock(CodeGenerator.class), Clock.systemUTC());
 
     private final UUID studio = UUID.randomUUID();
 
@@ -59,9 +62,14 @@ class UserAccountServiceTest {
         User target = admin();
         User other = admin();
         when(users.findActiveAdminsForUpdate(studio)).thenReturn(List.of(target, other));
+        // A staff account always keeps a staff profile (CR-24)
+        UUID profile = UUID.randomUUID();
+        StaffMember member = new StaffMember();
+        ReflectionTestUtils.setField(member, "id", profile);
+        when(staff.findAllByIdForUpdate(List.of(profile))).thenReturn(List.of(member));
 
         assertThat(StudioTenant.callAs(studio, () -> service.update(other.getId(), target.getId(),
-                new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, null))).role())
+                new UpdateUserRequest("Quản Lý", Role.ROLE_STAFF, true, profile))).role())
                 .isEqualTo(Role.ROLE_STAFF);
     }
 }

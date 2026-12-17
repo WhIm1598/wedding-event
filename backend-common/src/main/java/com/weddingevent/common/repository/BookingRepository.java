@@ -20,10 +20,11 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     @EntityGraph(attributePaths = {"staff", "servicePackage"})
     @Query("""
-            select distinct b from Booking b join b.staff s
-            where s.id = :staffId and b.eventDate between :from and :to
+            select distinct b from Booking b left join b.staff s
+            where (s.id = :staffId or b.createdById = :userId) and b.eventDate between :from and :to
             order by b.eventDate, b.eventTime""")
-    List<Booking> findForStaffBetween(@Param("staffId") UUID staffId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<Booking> findVisibleToStaffBetween(@Param("staffId") UUID staffId, @Param("userId") UUID userId,
+            @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Names of staff already booked at the same date & time (FN-ADM-CAL-02 conflict check) */
     @Query("""
@@ -37,6 +38,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     /** Has work on this contract already started? (a shoot can happen before the deposit arrives) */
     boolean existsByContractIdAndStatusIn(UUID contractId, Collection<BookingStatus> statuses);
+
+    /** A package used by a booking can only be switched off (FN-ADM-PKG-01) */
+    boolean existsByServicePackageId(UUID servicePackageId);
 
     /** The contract's first appointment, shown as the event date on the public contract page (FN-PUB-CONTR-01) */
     Optional<Booking> findFirstByContractIdAndStatusNotOrderByEventDateAsc(UUID contractId, BookingStatus status);

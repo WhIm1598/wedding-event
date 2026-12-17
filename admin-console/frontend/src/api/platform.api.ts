@@ -13,7 +13,7 @@ function mockAdmin(email: string, name: string): CreatedAccount {
   if (db.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
     throw new ApiError(409, 'EMAIL_EXISTS', 'Email đã được dùng cho một tài khoản khác');
   }
-  const user = { id: nextId('u'), email: email.trim(), name: name.trim(), role: 'ROLE_ADMIN' as const, staffId: null, staffName: null, isActive: true, lastLoginAt: null };
+  const user = { id: nextId('u'), email: email.trim(), name: name.trim(), role: 'ROLE_ADMIN' as const, staffId: null, staffName: null, staffCode: null, staffPosition: null, isActive: true, lastLoginAt: null };
   return { user, temporaryPassword: mockTemporaryPassword() };
 }
 

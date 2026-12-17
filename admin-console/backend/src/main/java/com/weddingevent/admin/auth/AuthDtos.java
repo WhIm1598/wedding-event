@@ -25,9 +25,10 @@ public final class AuthDtos {
 
     public static final String PASSWORD_POLICY = "^(?=.*\\p{L})(?=.*\\d).*$";
 
-    public record AuthUserDto(String id, String name, String email, String role, boolean mustChangePassword) {
+    public record AuthUserDto(String id, String name, String email, String role, boolean mustChangePassword, String staffId) {
         public static AuthUserDto of(User u) {
-            return new AuthUserDto(u.getId().toString(), u.getFullName(), u.getEmail(), u.getRole().name(), u.isMustChangePassword());
+            return new AuthUserDto(u.getId().toString(), u.getFullName(), u.getEmail(), u.getRole().name(), u.isMustChangePassword(),
+                    u.getStaffMember() == null ? null : u.getStaffMember().getId().toString());
         }
     }
 

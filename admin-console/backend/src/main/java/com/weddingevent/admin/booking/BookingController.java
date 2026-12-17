@@ -60,8 +60,8 @@ public class BookingController {
     /** Staff and admins can schedule appointments */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<BookingDto> create(@Valid @RequestBody CreateBookingRequest req) {
-        return ApiResponse.ok(service.create(req), "Đã thêm lịch trình");
+    public ApiResponse<BookingDto> create(@Valid @RequestBody CreateBookingRequest req, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok(service.create(req, CurrentUser.from(jwt)), "Đã thêm lịch trình");
     }
 
     /** Admins any booking, staff only their own (FN-ADM-CAL-04) */

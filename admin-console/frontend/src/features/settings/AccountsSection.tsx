@@ -22,6 +22,8 @@ export function AccountsSection() {
   const { data, loading, error, reload } = useAsync(() => usersApi.list({ size: 100 }));
   const [editing, setEditing] = useState<UserAccount | 'new' | null>(null);
   const [issued, setIssued] = useState<CreatedAccount | null>(null);
+  // Accounts from before CR-24 may still lack a profile; locked ones don't need one
+  const unlinked = (data?.items ?? []).filter((u) => u.isActive && u.role === 'ROLE_STAFF' && !u.staffId);
 
   const resetPassword = async (u: UserAccount) => {
     if (!window.confirm(`Đặt lại mật khẩu cho ${u.name}? Mọi phiên đăng nhập của tài khoản sẽ kết thúc.`)) return;
@@ -41,6 +43,12 @@ export function AccountsSection() {
         </Button>
       </div>
 
+      {unlinked.length > 0 && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Các tài khoản nhân viên sau chưa gắn hồ sơ nhân sự nên không thấy lịch được phân công: <b>{unlinked.map((u) => u.name).join(', ')}</b>. Bấm sửa để gắn.
+        </div>
+      )}
+
       {loading && <Spinner />}
       {error && <ErrorState error={error} onRetry={reload} />}
 
@@ -55,7 +63,8 @@ export function AccountsSection() {
               </div>
               <p className="text-sm text-slate-500 truncate">
                 {u.email}
-                {u.staffName && ` · ${u.staffName}`}
+                {u.staffCode && ` · ${u.staffCode} ${u.staffName}`}
+                {u.staffPosition && ` (${u.staffPosition})`}
               </p>
               <p className="text-xs text-slate-400">Đăng nhập gần nhất: {formatLogin(u.lastLoginAt)}</p>
             </div>
@@ -86,10 +95,29 @@ export function AccountsSection() {
   );
 }
 
-function AccountFormModal({ account, onClose, onSaved }: { account: UserAccount | null; onClose: () => void; onSaved: (created?: CreatedAccount) => void }) {
+/** Also opened from a staff card ("Cấp tài khoản") with the profile preset (CR-24) */
+export function AccountFormModal({
+  account,
+  preset,
+  onClose,
+  onSaved,
+}: {
+  account: UserAccount | null;
+  preset?: { name: string; staffId: string };
+  onClose: () => void;
+  onSaved: (created?: CreatedAccount) => void;
+}) {
   const showToast = useToast();
   const [saving, setSaving] = useState(false);
   const { data: staff = [] } = useAsync(() => staffApi.list());
+  const [role, setRole] = useState<StudioRole>(account?.role ?? 'ROLE_STAFF');
+  const [isActive, setIsActive] = useState(account?.isActive ?? true);
+  const [staffId, setStaffId] = useState(account?.staffId ?? preset?.staffId ?? '');
+  // A new staff account without a profile gets one, which needs a phone
+  const needsPhone = !account && role === 'ROLE_STAFF' && !staffId;
+
+  // An old account without a profile can still be locked, e.g. when someone leaves
+  const needsProfile = !!account && role === 'ROLE_STAFF' && (isActive || !!account.staffId);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -97,15 +125,15 @@ function AccountFormModal({ account, onClose, onSaved }: { account: UserAccount 
     const common = {
       name: String(fd.get('name')).trim(),
       role: fd.get('role') as StudioRole,
-      staffId: String(fd.get('staffId') || '') || null,
+      staffId: staffId || null,
     };
     setSaving(true);
     try {
       if (account) {
-        await usersApi.update(account.id, { ...common, isActive: fd.get('isActive') === 'on' });
+        await usersApi.update(account.id, { ...common, isActive });
         onSaved();
       } else {
-        onSaved(await usersApi.create({ ...common, email: String(fd.get('email')).trim() }));
+        onSaved(await usersApi.create({ ...common, email: String(fd.get('email')).trim(), phone: needsPhone ? String(fd.get('phone')) : null }));
       }
     } catch (err) {
       showToast(errorMessage(err), 'error');
@@ -121,10 +149,10 @@ function AccountFormModal({ account, onClose, onSaved }: { account: UserAccount 
           <Input name="email" type="email" defaultValue={account?.email} disabled={!!account} required={!account} maxLength={255} />
         </Field>
         <Field label="Họ tên" required>
-          <Input name="name" defaultValue={account?.name} required maxLength={100} />
+          <Input name="name" defaultValue={account?.name ?? preset?.name} required maxLength={100} />
         </Field>
         <Field label="Vai trò" required>
-          <Select name="role" defaultValue={account?.role ?? 'ROLE_STAFF'}>
+          <Select name="role" value={role} onChange={(e) => setRole(e.target.value as StudioRole)}>
             {(Object.keys(ROLES) as StudioRole[]).map((r) => (
               <option key={r} value={r}>
                 {ROLES[r].label}
@@ -132,9 +160,9 @@ function AccountFormModal({ account, onClose, onSaved }: { account: UserAccount 
             ))}
           </Select>
         </Field>
-        <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)">
-          <Select name="staffId" defaultValue={account?.staffId ?? ''}>
-            <option value="">— Không gắn —</option>
+        <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={needsProfile}>
+          <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={needsProfile}>
+            <option value="">{role === 'ROLE_STAFF' ? (account ? '— Chọn hồ sơ —' : '— Tạo hồ sơ mới —') : '— Không gắn —'}</option>
             {staff.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.code} · {s.name}
@@ -142,9 +170,14 @@ function AccountFormModal({ account, onClose, onSaved }: { account: UserAccount 
             ))}
           </Select>
         </Field>
+        {needsPhone && (
+          <Field label="Số điện thoại (cho hồ sơ nhân sự mới)" required>
+            <Input name="phone" type="tel" pattern="0[35789][0-9]{8}" placeholder="09xxxxxxxx" required />
+          </Field>
+        )}
         {account && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="isActive" defaultChecked={account.isActive} className="rounded" />
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="rounded" />
             Đang hoạt động (bỏ chọn để khóa tài khoản và đăng xuất mọi thiết bị)
           </label>
         )}

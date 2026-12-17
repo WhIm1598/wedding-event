@@ -1,6 +1,7 @@
 import { env } from '@/config/env';
 import { isWithin, monthRange, todayISO, weekRange } from '@/lib/date';
 import { BOOKING_NEXT_STEPS } from '@/constants/labels';
+import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { db, delay, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, CreateBookingRequest } from '@/types';
@@ -46,6 +47,7 @@ export const bookingsApi = {
       status: 'UPCOMING',
       assignedStaff: db.staff.filter((s) => req.staffIds.includes(s.id)).map((s) => ({ id: s.id, name: s.name, role: s.position })),
       contractId: contract?.id ?? null,
+      createdById: (await authApi.me())?.id ?? null,
     };
     db.bookings.push(booking);
     return delay(booking);
@@ -53,7 +55,7 @@ export const bookingsApi = {
 
   /**
    * PATCH /admin/bookings/{id}/status (FN-ADM-CAL-04) — 409 INVALID_STATUS_TRANSITION outside §1.6; the first booking
-   * of an effective contract going IN_PROGRESS starts the contract. Staff scoping (403) is enforced by the backend.
+   * of an effective contract going IN_PROGRESS starts the contract. Staff scoping (403: not assigned, or the booking still waits for a manager's approval — CR-26) is enforced by the backend.
    */
   updateStatus(id: string, status: BookingProgressStatus): Promise<Booking> {
     if (!env.useMock) return http.patch(`/admin/bookings/${id}/status`, { status });

@@ -5,6 +5,7 @@ import { bookingsApi } from '@/api/bookings.api';
 import { errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BOOKING_STATUS } from '@/constants/labels';
@@ -23,6 +24,7 @@ const VIEWS: Array<{ id: CalendarView; label: string }> = [
 
 export function BookingsPage() {
   const showToast = useToast();
+  const { user, isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [view, setView] = useState<CalendarView>('day');
@@ -78,6 +80,12 @@ export function BookingsPage() {
         }
       />
 
+      {!isAdmin && !user?.staffId && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý gắn giúp rồi tải lại trang để thấy lịch được phân công.
+        </div>
+      )}
+
       <div className="flex flex-col lg:flex-row gap-6 flex-1">
         <MonthCalendar selectedDate={selectedDate} bookedDates={bookedDates} onSelect={setSelectedDate} />
         <ScheduleList
@@ -88,6 +96,9 @@ export function BookingsPage() {
           onCreate={() => setCreateOpen(true)}
           onStatusChange={changeStatus}
           savingId={savingId}
+          canApprove={isAdmin}
+          userId={user?.id}
+          staffId={user?.staffId}
         />
       </div>
 

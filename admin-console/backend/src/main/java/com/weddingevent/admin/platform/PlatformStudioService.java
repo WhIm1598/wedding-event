@@ -119,7 +119,7 @@ public class PlatformStudioService {
         // A taken email throws 409 and rolls the whole studio back
         UUID studioId = studio.getId();
         List<CreatedAccountDto> admins = req.admins().stream()
-                .map(a -> accounts.createIn(studioId, new CreateUserRequest(a.email(), a.name(), Role.ROLE_ADMIN, null)))
+                .map(a -> accounts.createIn(studioId, new CreateUserRequest(a.email(), a.name(), Role.ROLE_ADMIN, null, null)))
                 .toList();
         return new CreatedStudioDto(toDto(studio, profile), admins);
     }
@@ -150,7 +150,7 @@ public class PlatformStudioService {
     @Transactional
     public CreatedAccountDto createAdmin(UUID id, CreateStudioAdminRequest req) {
         require(id);
-        return accounts.createIn(id, new CreateUserRequest(req.email(), req.name(), Role.ROLE_ADMIN, null));
+        return accounts.createIn(id, new CreateUserRequest(req.email(), req.name(), Role.ROLE_ADMIN, null, null));
     }
 
     private static String orToFill(String value) {
