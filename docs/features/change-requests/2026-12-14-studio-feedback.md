@@ -87,7 +87,7 @@ Lý do:
   - Dashboard doanh thu không đổi, vì vẫn tính theo `totalAmount`.
   - App mobile không đọc hợp đồng studio, nên không ảnh hưởng.
 - **Độ lớn:** M.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: làm xong 17/12/2026 (đặc tả v1.2.6). Mỗi dòng chỉ có một cột "Thành tiền", vì không có số lượng nên đơn giá và thành tiền luôn bằng nhau.
 
 ### CR-15. Lịch trình của hợp đồng (ngày lễ + các ngày phụ)
 

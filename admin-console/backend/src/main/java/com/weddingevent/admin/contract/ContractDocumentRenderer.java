@@ -3,6 +3,7 @@ package com.weddingevent.admin.contract;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.weddingevent.admin.settings.StudioLogo;
 import com.weddingevent.common.domain.Contract;
+import com.weddingevent.common.domain.ContractItem;
 import com.weddingevent.common.domain.StudioSettings;
 import com.weddingevent.common.util.VndFormatter;
 import java.io.ByteArrayOutputStream;
@@ -47,14 +48,20 @@ public class ContractDocumentRenderer {
             schedule.append("<tr><td>").append(esc(i.label())).append(" (").append(i.percent()).append("%)</td><td class=\"r\">")
                     .append(VndFormatter.vnd(i.amount())).append("</td></tr>");
         }
-        // Clause 3: scope of work & deliverables = the package's benefits, copied when the contract was created
-        StringBuilder deliverables = new StringBuilder();
-        if (!c.getFeatures().isEmpty()) {
-            deliverables.append("<ul class=\"muted\">");
-            c.getFeatures().forEach(f -> deliverables.append("<li>").append(esc(f)).append("</li>"));
-            deliverables.append("</ul>");
+        // Clause 3: scope of work & deliverables = each package's benefits, copied when the contract was created
+        StringBuilder services = new StringBuilder();
+        for (ContractItem item : c.getItems()) {
+            services.append("<tr><td>").append(esc(item.getPackageName()));
+            if (!item.getFeatures().isEmpty()) {
+                services.append("<ul class=\"muted\">");
+                item.getFeatures().forEach(f -> services.append("<li>").append(esc(f)).append("</li>"));
+                services.append("</ul>");
+            }
+            services.append("</td><td class=\"r\">").append(VndFormatter.vnd(item.getUnitPrice())).append("</td></tr>");
         }
-        String notes = deliverables + (c.getNotes() == null ? "" : "<div class=\"muted\">Ghi chú: " + esc(c.getNotes()) + "</div>");
+        if (c.getNotes() != null) {
+            services.append("<tr><td colspan=\"2\" class=\"muted\">Ghi chú: ").append(esc(c.getNotes())).append("</td></tr>");
+        }
 
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -92,8 +99,7 @@ public class ContractDocumentRenderer {
                   <tr><td>Đại diện: %s</td><td>Địa chỉ: %s</td></tr>
                 </table>
                 <h3>CHI TIẾT DỊCH VỤ</h3>
-                <table class="box"><tr><th>Nội dung</th><th class="r">Thành tiền</th></tr>
-                  <tr><td>%s%s</td><td class="r">%s</td></tr></table>
+                <table class="box"><tr><th>Nội dung</th><th class="r">Thành tiền</th></tr>%s</table>
                 <h3>ĐIỀU KHOẢN THANH TOÁN</h3>
                 <table class="grid">%s
                   <tr><td>Tổng giá trị hợp đồng</td><td class="r">%s</td></tr>
@@ -113,7 +119,7 @@ public class ContractDocumentRenderer {
                 esc(c.getCustomerName()), esc(c.getPhone()),
                 c.getCustomerAddress() == null ? "" : "<tr><td colspan=\"2\">Địa chỉ: " + esc(c.getCustomerAddress()) + "</td></tr>",
                 esc(studio.getName()), esc(studio.getTaxCode()), esc(studio.getLegalRepresentative()), esc(studio.getAddress()),
-                esc(c.getPackageName()), notes, VndFormatter.vnd(c.getTotalAmount()),
+                services,
                 schedule,
                 VndFormatter.vnd(c.getTotalAmount()), VndFormatter.vnd(c.getPaidAmount()), VndFormatter.vnd(c.getRemainingAmount()),
                 esc(studio.getBankInfo()));

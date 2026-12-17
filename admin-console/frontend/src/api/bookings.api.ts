@@ -46,7 +46,10 @@ export const bookingsApi = {
     const contract = req.contractId ? db.contracts.find((c) => c.id === req.contractId) : undefined;
     if (req.contractId && !contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
 
-    const pkg = db.packages.find((p) => p.id === req.servicePackageId);
+    // One of the contract's packages (CR-14); left empty, the only one, or none when there are several
+    const line = contract?.items.find((i) => (req.servicePackageId ? i.servicePackageId === req.servicePackageId : contract.items.length === 1));
+    if (contract && req.servicePackageId && !line) throw new ApiError(400, 'BAD_REQUEST', 'Gói dịch vụ không thuộc hợp đồng này');
+    const pkg = contract ? undefined : db.packages.find((p) => p.id === req.servicePackageId);
     const me = await authApi.me();
     const approved = !!me?.permissions.includes('BOOKING_APPROVE');
     const booking: Booking = {
@@ -57,7 +60,7 @@ export const bookingsApi = {
       phone: req.phone || contract?.phone,
       type: req.type,
       venueAddress: req.venueAddress,
-      packageName: pkg?.name ?? contract?.packageName ?? '—',
+      packageName: pkg?.name ?? line?.packageName ?? '—',
       status: approved ? 'CONFIRMED' : 'UPCOMING',
       assignedStaff: db.staff.filter((s) => req.staffIds.includes(s.id)).map((s) => ({ id: s.id, name: s.name, role: s.position })),
       contractId: contract?.id ?? null,

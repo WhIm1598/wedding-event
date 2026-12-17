@@ -1,7 +1,7 @@
 import { env } from '@/config/env';
 import { todayISO } from '@/lib/date';
 import { ApiError, http } from './http';
-import { applyMockPayment, db, delay, nextId, syncCustomerStage } from './mock/db';
+import { applyMockPayment, db, delay, nextId, syncCustomerStage, toContractItem } from './mock/db';
 import type { Contract, CreateContractRequest, PublicContract, ShareResult } from '@/types';
 
 export const contractsApi = {
@@ -15,7 +15,14 @@ export const contractsApi = {
   create(req: CreateContractRequest): Promise<Contract> {
     if (!env.useMock) return http.post('/admin/contracts', req);
     if (req.eventDate < todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày cưới không được trước ngày hôm nay');
-    const pkg = db.packages.find((p) => p.id === req.servicePackageId);
+    const items = req.items.map((line) => {
+      const pkg = db.packages.find((p) => p.id === line.servicePackageId);
+      if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
+      return toContractItem(pkg, line.unitPrice);
+    });
+    const totalAmount = items.reduce((sum, i) => sum + i.unitPrice, 0);
+    if (totalAmount === 0) throw new ApiError(400, 'BAD_REQUEST', 'Tổng giá trị hợp đồng phải lớn hơn 0');
+    if (req.depositAmount > totalAmount) throw new ApiError(400, 'DEPOSIT_EXCEEDS_TOTAL', 'Tiền cọc không được lớn hơn tổng giá trị hợp đồng');
     const id = nextId('hd');
     const contract: Contract = {
       id,
@@ -23,10 +30,10 @@ export const contractsApi = {
       customerName: req.customerName,
       phone: req.phone,
       hasZalo: true,
-      packageName: pkg?.name ?? '—',
-      totalAmount: req.totalAmount,
+      items,
+      totalAmount,
       paidAmount: 0,
-      remainingAmount: req.totalAmount,
+      remainingAmount: totalAmount,
       contractDate: todayISO(),
       eventDate: req.eventDate,
       customerAddress: req.customerAddress.trim(),
@@ -113,8 +120,7 @@ function toPublic(c: Contract): PublicContract {
     studio: { name: db.settings.name, address: db.settings.address, bankInfo: db.settings.bankInfo, logo: db.settings.logo },
     customerName: c.customerName,
     phone: maskPhone(c.phone),
-    packageName: c.packageName,
-    features: db.contractFeatures[c.id] ?? db.packages.find((p) => p.name === c.packageName)?.features ?? [],
+    items: c.items.map(({ packageName, features, unitPrice }) => ({ packageName, features, unitPrice })),
     totalAmount: c.totalAmount,
     paidAmount: c.paidAmount,
     remainingAmount: c.remainingAmount,

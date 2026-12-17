@@ -141,7 +141,7 @@ class ContractShareApiTest extends IntegrationTest {
     void aCustomerWithoutZaloNeedsAnotherNumber() throws Exception {
         String pkgId = read(body(get("/api/v1/admin/packages"), adminToken()), "$.data[0].id");
         String created = body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Không Zalo','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','servicePackageId':'%s','totalAmount':1000000,'depositAmount':0,'hasZalo':false}
+                {'customerName':'Khách Không Zalo','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','items':[{'servicePackageId':'%s','unitPrice':1000000}],'depositAmount':0,'hasZalo':false}
                 """.formatted(uniquePhone(), pkgId))), adminToken());
         String id = read(created, "$.data.id");
 
@@ -305,7 +305,7 @@ class ContractShareApiTest extends IntegrationTest {
         String pkg = read(body(post("/api/v1/admin/packages").content(json(
                 "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 20x30']}")), admin), "$.data.id");
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Xem Link','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','hasZalo':true,'servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                {'customerName':'Khách Xem Link','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','hasZalo':true,'items':[{'servicePackageId':'%s','unitPrice':10000000}],'depositAmount':0}
                 """.formatted(uniquePhone(), pkg))), admin), "$.data.id");
         String token = tokenOf(sharedUrl(contract));
 
@@ -313,8 +313,8 @@ class ContractShareApiTest extends IntegrationTest {
                 "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 30x30']}"))).andExpect(status().isOk());
 
         publicGet(token).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.features.length()").value(1))
-                .andExpect(jsonPath("$.data.features[0]").value("Album 20x30"));
+                .andExpect(jsonPath("$.data.items[0].features.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].features[0]").value("Album 20x30"));
     }
 
     /** CR-01: a dress fitting comes before the wedding and must not be shown as the wedding date */

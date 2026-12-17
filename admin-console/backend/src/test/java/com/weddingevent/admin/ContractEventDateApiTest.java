@@ -28,7 +28,7 @@ class ContractEventDateApiTest extends IntegrationTest {
     private ResultActions create(String phone, String extraFields) throws Exception {
         String pkg = read(body(get("/api/v1/admin/packages"), adminToken()), "$.data[0].id");
         return mvc.perform(authed(post("/api/v1/admin/contracts"), adminToken()).content(json("""
-                {'customerName':'Khách Có Ngày','phone':'%s','servicePackageId':'%s','totalAmount':5000000,'depositAmount':0%s}
+                {'customerName':'Khách Có Ngày','phone':'%s','items':[{'servicePackageId':'%s','unitPrice':5000000}],'depositAmount':0%s}
                 """.formatted(phone, pkg, extraFields))));
     }
 

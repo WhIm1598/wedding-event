@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { DollarSign, HeartHandshake, Package } from 'lucide-react';
+import { DollarSign, HeartHandshake, Package, Plus, X } from 'lucide-react';
 import { contractsApi } from '@/api/contracts.api';
 import { errorMessage } from '@/api/http';
 import { packagesApi } from '@/api/packages.api';
@@ -10,6 +10,7 @@ import { Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { todayISO } from '@/lib/date';
 import { formatVND, parseMoney } from '@/lib/format';
+import type { ServicePackage } from '@/types';
 
 interface Props {
   isOpen: boolean;
@@ -27,8 +28,8 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const { data: packages = [], loading: loadingPackages } = useAsync(() => packagesApi.list(), [isOpen]);
-  const [packageId, setPackageId] = useState('');
-  const [total, setTotal] = useState(0);
+  const [lines, setLines] = useState<Array<{ servicePackageId: string; unitPrice: number }>>([]);
+  const total = lines.reduce((sum, l) => sum + l.unitPrice, 0);
   // null = not typed yet, so it follows 30% of the total; a typed deposit is never overwritten
   const [typedDeposit, setTypedDeposit] = useState<number | null>(null);
   const deposit = typedDeposit ?? Math.round(total * 0.3);
@@ -36,17 +37,22 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
   const activePackages = packages.filter((p) => p.isActive);
 
   useEffect(() => {
-    if (!isOpen) setTypedDeposit(null);
+    if (isOpen) return;
+    setTypedDeposit(null);
+    setLines([]);
   }, [isOpen]);
 
-  // Default to the first package; total follows the selected package price
+  const lineOf = (pkg: ServicePackage) => ({ servicePackageId: pkg.id, unitPrice: pkg.price });
+  // Start with the first package
   useEffect(() => {
-    if (!packageId && activePackages[0]) setPackageId(activePackages[0].id);
-  }, [activePackages, packageId]);
-  useEffect(() => {
-    const pkg = packages.find((p) => p.id === packageId);
-    if (pkg) setTotal(pkg.price);
-  }, [packageId, packages]);
+    if (isOpen && !lines.length && activePackages[0]) setLines([lineOf(activePackages[0])]);
+  }, [isOpen, activePackages, lines]);
+
+  const setLine = (index: number, line: (typeof lines)[number]) => setLines(lines.map((l, i) => (i === index ? line : l)));
+  const addLine = () => {
+    const unused = activePackages.find((p) => !lines.some((l) => l.servicePackageId === p.id));
+    setLines([...lines, lineOf(unused ?? activePackages[0])]);
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -62,8 +68,7 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
         phone: String(fd.get('phone')),
         customerAddress: String(fd.get('customerAddress')),
         eventDate: String(fd.get('eventDate')),
-        servicePackageId: packageId,
-        totalAmount: total,
+        items: lines,
         depositAmount: deposit,
         notes: String(fd.get('notes') || ''),
       });
@@ -112,14 +117,48 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
             <Package className="mr-2 text-rose-600" size={16} /> Chi tiết dịch vụ
           </h3>
           <div>
-            <Label required>Chọn gói dịch vụ</Label>
-            <Select value={packageId} onChange={(e) => setPackageId(e.target.value)} className="text-sm">
-              {activePackages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} - {formatVND(p.price)}
-                </option>
+            <Label required>Gói dịch vụ và đơn giá</Label>
+            <div className="space-y-2">
+              {lines.map((line, index) => (
+                <div key={index} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <Select
+                    value={line.servicePackageId}
+                    onChange={(e) => setLine(index, lineOf(activePackages.find((p) => p.id === e.target.value)!))}
+                    className="text-sm w-full sm:flex-1 min-w-0"
+                    aria-label={`Gói dịch vụ ${index + 1}`}
+                  >
+                    {activePackages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    value={line.unitPrice.toLocaleString('vi-VN')}
+                    onChange={(e) => setLine(index, { ...line, unitPrice: parseMoney(e.target.value) })}
+                    inputMode="numeric"
+                    className="text-sm text-right flex-1 sm:flex-none sm:w-36"
+                    aria-label={`Đơn giá gói ${index + 1}`}
+                    required
+                  />
+                  {lines.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setLines(lines.filter((_, i) => i !== index))}
+                      className="p-2 text-slate-400 hover:text-rose-600 rounded-lg"
+                      aria-label={`Bỏ gói ${index + 1}`}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
               ))}
-            </Select>
+            </div>
+            {lines.length > 0 && lines.length < 20 && (
+              <button type="button" onClick={addLine} className="mt-2 text-sm font-medium text-rose-600 hover:text-rose-700 flex items-center">
+                <Plus size={16} className="mr-1" /> Thêm gói
+              </button>
+            )}
             {!loadingPackages && !activePackages.length && (
               <p className="mt-1 text-xs text-rose-600">Chưa có gói dịch vụ đang bán. Hãy tạo gói ở mục Gói dịch vụ trước.</p>
             )}
@@ -136,14 +175,10 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
           </h3>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label required>Tổng giá trị hợp đồng</Label>
-              <Input
-                value={total ? total.toLocaleString('vi-VN') : ''}
-                onChange={(e) => setTotal(parseMoney(e.target.value))}
-                inputMode="numeric"
-                className="text-sm font-bold"
-                required
-              />
+              <p className="block text-xs font-medium text-slate-700 mb-1">Tổng giá trị hợp đồng</p>
+              <p className="py-2 text-lg font-bold text-slate-900" aria-live="polite">
+                {formatVND(total)}
+              </p>
             </div>
             <div>
               <Label required>Tiền cọc đợt 1 (gợi ý 30%)</Label>

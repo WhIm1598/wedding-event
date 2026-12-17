@@ -559,8 +559,9 @@ paths:
         (duplicates ignored, `400 STAFF_NOT_FOUND`); no assigned staff member already has another non-cancelled
         booking at exactly the same `eventDate` + `eventTime` (`409 STAFF_SCHEDULE_CONFLICT`, message lists the
         names); `contractId` / `leadId` / `servicePackageId`, when given, exist (`404 NOT_FOUND`). With a
-        `contractId` the booking belongs to that contract and its customer: a blank `phone` and a missing
-        `servicePackageId` are taken from the contract, and a `leadId` that isn't the contract's customer is
+        `contractId` the booking belongs to that contract and its customer: a blank `phone` is
+        taken from the contract, `servicePackageId` must be one of its packages (`400 BAD_REQUEST`; missing → its only
+        package, or none when it has several), and a `leadId` that isn't the contract's customer is
         `400 BAD_REQUEST` (field `leadId`). Blank `phone`/`venueAddress` are otherwise stored as null. Inactive
         packages are not rejected.
       x-spec-function: FN-ADM-CAL-02
@@ -2193,11 +2194,14 @@ paths:
                     customerName: Nguyễn Thị Lan
                     phone: '0900000024'
                     hasZalo: true
-                    packageName: Gói Kim Cương (Ngày Cưới)
+                    items:
+                      - { servicePackageId: 4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b, packageName: "Gói Kim Cương (Ngày Cưới)", features: [], unitPrice: 25000000 }
                     totalAmount: 25000000
                     paidAmount: 10000000
                     remainingAmount: 15000000
                     contractDate: '2026-09-13'
+                    eventDate: '2027-03-02'
+                    customerAddress: 8 Nguyễn Trãi, Q5, TP.HCM
                     status: IN_PROGRESS
                     notes: null
         '401':
@@ -2207,8 +2211,8 @@ paths:
       operationId: createContract
       summary: Create a contract
       description: |
-        `depositAmount > totalAmount` → `400 DEPOSIT_EXCEEDS_TOTAL`; unknown `servicePackageId` → `404 NOT_FOUND`
-        (inactive packages are accepted). Generates `HD-xxx`, `contractDate = today`, snapshots the package name,
+        `totalAmount` is the sum of `items[].unitPrice`; zero → `400 BAD_REQUEST`. `depositAmount > totalAmount` → `400 DEPOSIT_EXCEEDS_TOTAL`; unknown `servicePackageId` → `404 NOT_FOUND`
+        (inactive packages are accepted). Generates `HD-xxx`, `contractDate = today`, copies each package's name and benefits,
         links the newest lead with the same phone. `hasZalo` defaults to that lead's `hasZalo` (true when no lead
         matches). When `depositAmount > 0` an `INCOME` transaction "Doanh thu HĐ" is recorded (status becomes
         `DEPOSITED`, otherwise the contract stays `DRAFT`). Only with a deposit does a matching lead in
@@ -2226,8 +2230,10 @@ paths:
             example:
               customerName: Lê Hoàng C
               phone: '0900000026'
-              servicePackageId: 4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b
-              totalAmount: 12500000
+              customerAddress: 8 Nguyễn Trãi, Q5, TP.HCM
+              eventDate: '2027-03-02'
+              items:
+                - { servicePackageId: 4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b, unitPrice: 12500000 }
               depositAmount: 2500000
               hasZalo: false
               notes: Tặng thêm 1 album mini
@@ -2252,11 +2258,14 @@ paths:
                   customerName: Lê Hoàng C
                   phone: '0900000026'
                   hasZalo: false
-                  packageName: Gói Tiêu Chuẩn (Pre-wedding)
+                  items:
+                    - { servicePackageId: 4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b, packageName: "Gói Tiêu Chuẩn (Pre-wedding)", features: [], unitPrice: 12500000 }
                   totalAmount: 12500000
                   paidAmount: 2500000
                   remainingAmount: 10000000
                   contractDate: '2026-10-03'
+                  eventDate: '2027-03-02'
+                  customerAddress: 8 Nguyễn Trãi, Q5, TP.HCM
                   status: DEPOSITED
                   notes: Tặng thêm 1 album mini
                   deliveredAt: null
@@ -3367,7 +3376,7 @@ components:
           maxLength: 50
     PublicContractDto:
       type: object
-      required: [contractNumber, studio, customerName, phone, packageName, features, totalAmount, paidAmount, remainingAmount, installments, status]
+      required: [contractNumber, studio, customerName, phone, items, totalAmount, paidAmount, remainingAmount, installments, status]
       properties:
         contractNumber:
           type: string
@@ -3389,12 +3398,20 @@ components:
           type: string
           description: Masked.
           examples: ['0901***222']
-        packageName:
-          type: string
-        features:
+        items:
           type: array
           items:
-            type: string
+            type: object
+            required: [packageName, features, unitPrice]
+            properties:
+              packageName:
+                type: string
+              features:
+                type: array
+                items:
+                  type: string
+              unitPrice:
+                type: integer
         totalAmount:
           type: integer
         paidAmount:
@@ -3978,7 +3995,7 @@ components:
     # ------------------------------------------------------------ contracts
     ContractDto:
       type: object
-      required: [id, contractNumber, customerName, phone, hasZalo, packageName, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt]
+      required: [id, contractNumber, customerName, phone, hasZalo, items, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3991,9 +4008,10 @@ components:
           type: string
         hasZalo:
           type: boolean
-        packageName:
-          type: string
-          description: Package name captured when the contract was created.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractItemDto'
         totalAmount:
           $ref: '#/components/schemas/Money'
         paidAmount:
@@ -4017,9 +4035,25 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the hand-over was confirmed; set with `remainingAmount > 0` = delivered but still owing.
+    ContractItemDto:
+      type: object
+      required: [servicePackageId, packageName, features, unitPrice]
+      properties:
+        servicePackageId:
+          type: [string, 'null']
+          format: uuid
+        packageName:
+          type: string
+          description: As it was when the contract was created, like `features`.
+        features:
+          type: array
+          items:
+            type: string
+        unitPrice:
+          $ref: '#/components/schemas/Money'
     CreateContractRequest:
       type: object
-      required: [customerName, phone, customerAddress, eventDate, servicePackageId, totalAmount, depositAmount]
+      required: [customerName, phone, customerAddress, eventDate, items, depositAmount]
       properties:
         customerName:
           type: string
@@ -4035,14 +4069,22 @@ components:
           type: string
           format: date
           description: Wedding day, or the day rented items are used; not before today (`400 BAD_REQUEST`).
-        servicePackageId:
-          type: string
-          format: uuid
-        totalAmount:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-          description: VND.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [servicePackageId, unitPrice]
+            properties:
+              servicePackageId:
+                type: string
+                format: uuid
+              unitPrice:
+                type: integer
+                format: int64
+                minimum: 0
+                description: VND. The contract's total is the sum of the lines and must be above 0.
         depositAmount:
           type: integer
           format: int64

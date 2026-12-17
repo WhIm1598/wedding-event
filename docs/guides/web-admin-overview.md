@@ -65,7 +65,7 @@ Ngoài web admin:
 
 ```
 Khách hỏi → CRM: Mới hỏi → Đang tư vấn → Chờ cọc
-          → Tạo hợp đồng (HD-001, có ngày cưới) ── có tiền cọc? ── có: "Mới cọc", khách sang "Đang thực hiện"
+          → Tạo hợp đồng (HD-001, có ngày cưới, một hay nhiều gói) ── có tiền cọc? ── có: "Mới cọc", khách sang "Đang thực hiện"
           │                                      └─ không: "Nháp"
           → Gửi hợp đồng: Gửi Zalo (link) / Xuất PDF / Nhắn Zalo thủ công
           → Khách mở link: xem, tải PDF, bấm "Tôi đã đọc và đồng ý" → studio nhận thông báo

@@ -7,6 +7,7 @@ import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.admin.support.DateRange;
 import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.Contract;
+import com.weddingevent.common.domain.ContractItem;
 import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StaffMember;
@@ -35,6 +36,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
@@ -167,7 +169,8 @@ public class BookingService {
                 lead = contract.getLead();
             }
         }
-        ServicePackage pkg = req.servicePackageId() == null ? (contract == null ? null : contract.getServicePackage())
+        ServicePackage pkg = contract != null ? contractPackage(contract, req.servicePackageId())
+                : req.servicePackageId() == null ? null
                 : packages.findByIdAndStudioId(req.servicePackageId(), CurrentStudio.require()).orElseThrow(() -> new ResourceNotFoundException("gói dịch vụ", req.servicePackageId()));
         String phone = req.phone() == null || req.phone().isBlank() ? (contract == null ? null : contract.getPhone()) : req.phone();
 
@@ -195,6 +198,16 @@ public class BookingService {
                     "Lịch hẹn chờ duyệt ⏳", summary(b));
         }
         return BookingDto.of(b);
+    }
+
+    /** The chosen package must be one of the contract's (CR-14); left empty, the only one, or none when there are several */
+    private static ServicePackage contractPackage(Contract contract, UUID chosen) {
+        List<ServicePackage> sold = contract.getItems().stream().map(ContractItem::getServicePackage).filter(Objects::nonNull).distinct().toList();
+        if (chosen == null) {
+            return sold.size() == 1 ? sold.getFirst() : null;
+        }
+        return sold.stream().filter(p -> p.getId().equals(chosen)).findFirst()
+                .orElseThrow(() -> AppException.invalidField("servicePackageId", "Gói dịch vụ không thuộc hợp đồng này"));
     }
 
     /**

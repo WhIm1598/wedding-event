@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.5  
+**Phiên bản:** 1.2.6  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -26,6 +26,7 @@
 | 1.2.3 | **Phân quyền theo từng tài khoản** (CR-22 phần 1): tài khoản `ROLE_STAFF` có danh sách quyền riêng (`permissions`, bảng `user_permissions`, migration V22), Quản lý bật/tắt từng quyền; mẫu Leader và Nhân viên; §1.5 viết lại, `permissions` trong FN-ADM-USER-01 và FN-ADM-AUTH-01/03. Vẫn hai vai trò trong studio. |
 | 1.2.4 | **Duyệt lịch và thông báo theo người nhận** (CR-22 phần 2): lịch do người có quyền duyệt tạo thì được duyệt sẵn (FN-ADM-CAL-02), từ chối lịch kèm lý do (FN-ADM-CAL-05), thông báo riêng cho từng người (FN-ADM-NOTI-01), báo người được giao việc (FN-ADM-STAFF-02). Không đổi cấu trúc DB. |
 | 1.2.5 | **Ngày cưới trên hợp đồng** (CR-01): `eventDate` và `customerAddress` bắt buộc khi tạo hợp đồng (FN-ADM-CONTR-02, migration V23), địa chỉ in vào Bên A (FN-ADM-CONTR-01), ngày cưới trên thẻ khách (FN-ADM-CRM-01) và trang hợp đồng công khai (FN-PUB-CONTR-01). |
+| 1.2.6 | **Một hợp đồng nhiều gói** (CR-14): `items[]` thay `servicePackageId`/`packageName`, tổng tiền tự cộng từ các dòng (FN-ADM-CONTR-02, bảng `contract_items` thay `contract_features`, migration V24); bản in và trang công khai liệt kê từng gói (FN-ADM-CONTR-01, FN-PUB-CONTR-01); lịch hẹn của hợp đồng chọn một trong các gói đó (FN-ADM-CAL-02). |
 
 ---
 
@@ -916,11 +917,11 @@ flowchart LR
 ```
 * `POST /contracts` nhận `leadId` (ưu tiên); chỉ khi không có `leadId` mới tìm khách theo SĐT (hành vi hiện tại), và nếu không có thì tự tạo khách mới để mọi hợp đồng đều có khách hàng.
 * Hợp đồng nhận cọc (`DEPOSITED`) → khách ở giai đoạn trước `IN_PROGRESS` chuyển sang `IN_PROGRESS` *(v1.1.3 — hợp đồng nháp `DRAFT` chưa có hiệu lực nên không đổi giai đoạn khách; tạo hợp đồng kèm `depositAmount > 0` thì chuyển ngay)*. Hợp đồng `COMPLETED` và khách không còn hợp đồng nào đang hiệu lực (`DEPOSITED`/`IN_PROGRESS`; hợp đồng nháp bị bỏ dở không tính) → khách `COMPLETED`. Hợp đồng `CANCELLED` và khách không còn hợp đồng hoạt động nào → khách `LOST`.
-* Lịch hẹn tạo từ hợp đồng tự điền `clientName`, `phone`, `servicePackageId`.
+* Lịch hẹn tạo từ hợp đồng tự điền `clientName`, `phone`. *(v1.2.6)* `servicePackageId` phải là một gói của hợp đồng (nếu không `400 BAD_REQUEST`, trường `servicePackageId`); bỏ trống thì lấy gói duy nhất của hợp đồng, hợp đồng nhiều gói thì để trống.
 * Trên UI: thẻ Kanban hiển thị huy hiệu tình trạng thanh toán; hồ sơ khách có các nút hành động theo giai đoạn ("Tạo hợp đồng", "Ghi thu", "Đặt lịch", "Gửi Zalo").
 
 #### `FN-ADM-CONTR-02: Tạo, Sửa, Hủy & Bàn giao Hợp đồng` ⚠️
-* **Danh sách:** `GET /api/v1/admin/contracts` — mới nhất trước. Item: `{ id, contractNumber, customerName, phone, hasZalo, packageName, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt }` (`eventDate`, `customerAddress` là `null` với hợp đồng có trước v1.2.5). Giao diện hiện "Còn 23 ngày" / "Hôm nay" / "Đã cưới" và lọc "Cưới trong 30 ngày tới". *(v1.1)* phân trang + lọc `?page&size&status&paymentStatus&q`; item thêm `paymentStatus`.
+* **Danh sách:** `GET /api/v1/admin/contracts` — mới nhất trước. Item: `{ id, contractNumber, customerName, phone, hasZalo, items, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt }` (`eventDate`, `customerAddress` là `null` với hợp đồng có trước v1.2.5). `items[]` *(v1.2.6)* = `{ servicePackageId, packageName, features[], unitPrice }`, tên và quyền lợi như lúc ký; danh sách hiện gói đầu tiên kèm "+2 gói". Giao diện hiện "Còn 23 ngày" / "Hôm nay" / "Đã cưới" và lọc "Cưới trong 30 ngày tới". *(v1.1)* phân trang + lọc `?page&size&status&paymentStatus&q`; item thêm `paymentStatus`.
 * **Tạo** (`ROLE_ADMIN`): `POST /api/v1/admin/contracts`
   ```json
   {
@@ -929,17 +930,19 @@ flowchart LR
     "phone": "0901112222",
     "customerAddress": "45 Lê Lợi, Q1, TP.HCM",
     "hasZalo": true,
-    "servicePackageId": "uuid",
-    "totalAmount": 45000000,
+    "items": [
+      { "servicePackageId": "uuid", "unitPrice": 25000000 },
+      { "servicePackageId": "uuid", "unitPrice": 20000000 }
+    ],
     "depositAmount": 13500000,
     "eventDate": "2026-11-15",
     "notes": "Tặng thêm 1 album mini"
   }
   ```
-  * `customerName` 1–100; `phone` §1.1; `servicePackageId` bắt buộc; `notes` ≤ 1000; `totalAmount > 0`; `depositAmount ≥ 0` và `≤ totalAmount` (nếu không `400 DEPOSIT_EXCEEDS_TOTAL`); `hasZalo` mặc định lấy từ khách hàng CRM.
+  * `customerName` 1–100; `phone` §1.1; `items` *(v1.2.6)* 1–20 dòng, mỗi dòng `servicePackageId` bắt buộc và `unitPrice ≥ 0` là số nguyên VND (giao diện điền sẵn giá gói, sửa được để giảm giá); `totalAmount` = tổng `unitPrice`, backend tự tính và phải > 0 (nếu không `400 BAD_REQUEST`); `notes` ≤ 1000; `depositAmount ≥ 0` và `≤ totalAmount` (nếu không `400 DEPOSIT_EXCEEDS_TOTAL`); `hasZalo` mặc định lấy từ khách hàng CRM.
   * *(v1.2.5)* `customerAddress` (bắt buộc, ≤ 255 — in vào Bên A), `eventDate` (bắt buộc, không trước hôm nay, nếu không `400 BAD_REQUEST`): ngày cưới, hoặc ngày sử dụng đồ với hợp đồng chỉ thuê đồ.
   * *(v1.1)* `leadId` (tùy chọn).
-  * Logic: sinh `HD-xxx`, `contract_date = hôm nay`, chụp `package_name` tại thời điểm ký (đổi tên gói sau này không ảnh hưởng hợp đồng cũ), sinh 3 đợt thanh toán (FN-ADM-FIN-02); nếu `depositAmount > 0` tự ghi phiếu thu cọc qua FN-ADM-FIN-01 (→ `DEPOSITED`); đồng bộ khách (FN-ADM-CRM-03); tạo thông báo.
+  * Logic: sinh `HD-xxx`, `contract_date = hôm nay`, chụp tên và quyền lợi từng gói vào `contract_items` tại thời điểm ký (đổi tên gói sau này không ảnh hưởng hợp đồng cũ), sinh 3 đợt thanh toán (FN-ADM-FIN-02); nếu `depositAmount > 0` tự ghi phiếu thu cọc qua FN-ADM-FIN-01 (→ `DEPOSITED`); đồng bộ khách (FN-ADM-CRM-03); tạo thông báo.
 * **Sửa** *(v1.1)*: `PUT /api/v1/admin/contracts/{id}` — chỉ khi `DRAFT`, nếu không `409 CONTRACT_LOCKED`. Sinh lại các đợt thanh toán.
 * **Hủy** *(v1.1)*: `POST /api/v1/admin/contracts/{id}/cancel` — `{ "reason": "...", "refundAmount": 0 }`. `refundAmount ≤ paid_amount`; nếu > 0 tự ghi phiếu `EXPENSE` danh mục "Hoàn tiền HĐ". Hủy các lịch hẹn chưa diễn ra của hợp đồng (FN-ADM-CAL-03), các đợt chưa trả, thu hồi link công khai. Không áp dụng cho `COMPLETED`.
 * **Xác nhận bàn giao** *(v1.1)*: `POST /api/v1/admin/contracts/{id}/deliver` — ghi `delivered_at`. Áp dụng cho hợp đồng `DEPOSITED` hoặc `IN_PROGRESS` chưa bàn giao (hợp đồng chỉ cho thuê, không có lịch hẹn, bàn giao thẳng từ `DEPOSITED`); `DRAFT`/`COMPLETED`/đã bàn giao → `409 INVALID_STATUS_TRANSITION`. Nếu `remaining_amount = 0` → `COMPLETED`; nếu còn nợ: vẫn ghi nhận bàn giao, hợp đồng giữ trạng thái và đợt 3 có hạn = hôm nay (cảnh báo trên UI "Đã giao nhưng còn nợ X đ"). Trả `409 CONTRACT_NOT_PAID` chỉ khi Cài đặt `require_full_payment_before_delivery = true`.
@@ -958,7 +961,7 @@ flowchart LR
 * **Các điều khoản bắt buộc trong Hợp đồng:**
   1. Đại diện Bên A (Họ tên, SĐT; *(v1.2.5)* Địa chỉ khách hàng từ `contracts.customer_address`, bỏ qua nếu trống).
   2. Đại diện Bên B (Tên studio, Địa chỉ, Mã số thuế, Đại diện pháp luật, Thông tin ngân hàng — lấy từ Cài đặt studio, FN-ADM-SET-01).
-  3. Nội dung công việc và quy cách bàn giao (Số file chụp, thông số album photobook, makeup) — in danh sách quyền lợi (`features`) của gói dưới tên gói. *(v1.2.2)* Danh sách này được chụp lại vào hợp đồng khi tạo (bảng `contract_features`), nên sửa gói sau này không làm đổi hợp đồng cũ, bản in, PDF hay trang công khai.
+  3. Nội dung công việc và quy cách bàn giao (Số file chụp, thông số album photobook, makeup) — *(v1.2.6)* bảng liệt kê từng gói: tên, danh sách quyền lợi (`features`) và thành tiền. *(v1.2.2)* Danh sách này được chụp lại vào hợp đồng khi tạo (`contract_items.features`), nên sửa gói sau này không làm đổi hợp đồng cũ, bản in, PDF hay trang công khai.
   4. Điều khoản thanh toán 3 đợt — hiện tính số tiền theo tỉ lệ cố định trên tổng giá trị; *(v1.1)* **in đúng số tiền và hạn của từng đợt** từ `contract_installments`:
      * Đợt 1: Cọc 30% khi ký hợp đồng.
      * Đợt 2: Thanh toán 50% vào ngày chụp ảnh/ngày cưới.
@@ -969,7 +972,7 @@ flowchart LR
 * **Mục tiêu:** Link trong tin Zalo mở được trên điện thoại khách mà không cần tài khoản, không lộ dữ liệu khách khác.
 * **Token:** Mỗi lần chia sẻ sinh `public_token` ngẫu nhiên 32 byte (base64url, lưu **hash SHA-256** ở `contracts.public_token_hash`) và `share_expires_at = now + 30 ngày`; chia sẻ lại thay token (link cũ hết hiệu lực, vì không khôi phục được token từ hash). Link: `${PUBLIC_BASE_URL}/c/{token}` (route SPA công khai; production đặt `PUBLIC_BASE_URL=https://${DOMAIN}`).
 * **Endpoints (Public, rate-limit 30 request/phút/IP):**
-  * `GET /api/v1/public/contracts/{token}` → `{ contractNumber, studio: { name, address, bankInfo, logo }, customerName, phone, packageName, features[], totalAmount, paidAmount, remainingAmount, installments[], eventDate, status, acceptedAt }`. **Không** trả SĐT đầy đủ (`phone` đã che `0901***222`), không trả id hay ghi chú nội bộ. `installments[]` = `{ label, percent, amount }`, hiện chia cố định 30/50/20 trên tổng như bản PDF, tới khi có `contract_installments` (FN-ADM-FIN-02). `eventDate` = ngày cưới của hợp đồng *(v1.2.5)*; hợp đồng cũ chưa có thì lấy ngày lịch hẹn sớm nhất chưa hủy (null nếu chưa có).
+  * `GET /api/v1/public/contracts/{token}` → `{ contractNumber, studio: { name, address, bankInfo, logo }, customerName, phone, items: [{ packageName, features[], unitPrice }], totalAmount, paidAmount, remainingAmount, installments[], eventDate, status, acceptedAt }`. **Không** trả SĐT đầy đủ (`phone` đã che `0901***222`), không trả id hay ghi chú nội bộ. `installments[]` = `{ label, percent, amount }`, hiện chia cố định 30/50/20 trên tổng như bản PDF, tới khi có `contract_installments` (FN-ADM-FIN-02). `eventDate` = ngày cưới của hợp đồng *(v1.2.5)*; hợp đồng cũ chưa có thì lấy ngày lịch hẹn sớm nhất chưa hủy (null nếu chưa có).
   * `GET /api/v1/public/contracts/{token}/pdf` → PDF như Endpoint 2.
   * `POST /api/v1/public/contracts/{token}/accept` → khách bấm "Tôi đã đọc và đồng ý": lưu `accepted_at`, IP (gateway ghi đè `X-Forwarded-For` bằng IP thật), user-agent; thông báo cho studio. Chỉ ghi lần đầu; bấm lại trả 200 với `acceptedAt` cũ.
 * Token hết hạn, sai hoặc hợp đồng đã hủy → `410 SHARE_LINK_EXPIRED` (trang hiển thị "Link đã hết hạn, vui lòng liên hệ studio").

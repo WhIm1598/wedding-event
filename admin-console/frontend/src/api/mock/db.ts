@@ -9,6 +9,7 @@ import type {
   Asset,
   Booking,
   Contract,
+  ContractItem,
   Lead,
   ServicePackage,
   StaffMember,
@@ -44,6 +45,23 @@ const ref = (id: string) => {
   return { id: s.id, name: s.name, role: s.position };
 };
 
+const packages: ServicePackage[] = [
+  { id: 'pkg-1', name: 'Gói Kim Cương (Ngày Cưới)', price: 25_000_000, type: 'Trọn gói', isActive: true,
+    features: ['2 Thợ Phóng sự', '1 Quay Phim', '1 Album Photobook 30x30', 'Makeup & Làm tóc trọn ngày', 'Tặng 2 Ảnh Cổng'] },
+  { id: 'pkg-2', name: 'Gói Tiêu Chuẩn (Pre-wedding)', price: 12_500_000, type: 'Pre-wedding', isActive: true,
+    features: ['1 Thợ Chụp', '2 Địa điểm nội thành', '2 Váy + 2 Vest', 'Makeup & Làm tóc đi kèm'] },
+  { id: 'pkg-3', name: 'Gói Lễ Ăn Hỏi', price: 6_000_000, type: 'Lễ Ăn Hỏi', isActive: true,
+    features: ['1 Thợ Chụp truyền thống', 'Giao toàn bộ file gốc', 'Chỉnh sửa 50 file'] },
+];
+
+/** A contract line: copies the package's name and benefits like the backend's ContractItem */
+export const toContractItem = (pkg: ServicePackage, unitPrice: number): ContractItem => ({
+  servicePackageId: pkg.id,
+  packageName: pkg.name,
+  features: pkg.features,
+  unitPrice,
+});
+
 export const db = {
   staff,
 
@@ -59,14 +77,7 @@ export const db = {
     { id: 'u-staff', email: 'staff@lumiere.vn', name: 'Nhân Viên', role: 'ROLE_STAFF', staffId: 'nv-02', staffName: 'Hương Sale', staffCode: 'NV-002', staffPosition: 'Tư Vấn Viên', isActive: true, lastLoginAt: minutesAgo(180), permissions: PERMISSION_TEMPLATES.STAFF.permissions },
   ] as UserAccount[],
 
-  packages: [
-    { id: 'pkg-1', name: 'Gói Kim Cương (Ngày Cưới)', price: 25_000_000, type: 'Trọn gói', isActive: true,
-      features: ['2 Thợ Phóng sự', '1 Quay Phim', '1 Album Photobook 30x30', 'Makeup & Làm tóc trọn ngày', 'Tặng 2 Ảnh Cổng'] },
-    { id: 'pkg-2', name: 'Gói Tiêu Chuẩn (Pre-wedding)', price: 12_500_000, type: 'Pre-wedding', isActive: true,
-      features: ['1 Thợ Chụp', '2 Địa điểm nội thành', '2 Váy + 2 Vest', 'Makeup & Làm tóc đi kèm'] },
-    { id: 'pkg-3', name: 'Gói Lễ Ăn Hỏi', price: 6_000_000, type: 'Lễ Ăn Hỏi', isActive: true,
-      features: ['1 Thợ Chụp truyền thống', 'Giao toàn bộ file gốc', 'Chỉnh sửa 50 file'] },
-  ] as ServicePackage[],
+  packages,
 
   bookings: [
     { id: 'bk-101', date: today, time: '09:00', clientName: 'Lan & Hoàng', phone: '0901112222', type: 'Chụp Pre-wedding', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'IN_PROGRESS', assignedStaff: [ref('nv-01')], contractId: 'hd-102' },
@@ -90,9 +101,9 @@ export const db = {
   ] as StaffTask[],
 
   contracts: [
-    { id: 'hd-102', contractNumber: 'HD-102', customerName: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, packageName: 'Gói Kim Cương (Ngày Cưới)', totalAmount: 25_000_000, paidAmount: 10_000_000, remainingAmount: 15_000_000, contractDate: addDays(today, -20), eventDate: addDays(today, 23), customerAddress: '45 Lê Lợi, Q1, TP.HCM', status: 'IN_PROGRESS' },
-    { id: 'hd-103', contractNumber: 'HD-103', customerName: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, packageName: 'Gói Lễ Ăn Hỏi', totalAmount: 6_000_000, paidAmount: 6_000_000, remainingAmount: 0, contractDate: addDays(today, -45), eventDate: addDays(today, -43), customerAddress: '12 Trần Phú, Q5, TP.HCM', status: 'COMPLETED', deliveredAt: `${addDays(today, -41)}T03:00:00Z` },
-    { id: 'hd-104', contractNumber: 'HD-104', customerName: 'Lê Hoàng C', phone: '0911223344', hasZalo: false, packageName: 'Gói Tiêu Chuẩn (Pre-wedding)', totalAmount: 12_500_000, paidAmount: 2_500_000, remainingAmount: 10_000_000, contractDate: addDays(today, -3), eventDate: addDays(today, 75), customerAddress: '8 Nguyễn Trãi, Q5, TP.HCM', status: 'DEPOSITED' },
+    { id: 'hd-102', contractNumber: 'HD-102', customerName: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, items: [toContractItem(packages[0], 25_000_000)], totalAmount: 25_000_000, paidAmount: 10_000_000, remainingAmount: 15_000_000, contractDate: addDays(today, -20), eventDate: addDays(today, 23), customerAddress: '45 Lê Lợi, Q1, TP.HCM', status: 'IN_PROGRESS' },
+    { id: 'hd-103', contractNumber: 'HD-103', customerName: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, items: [toContractItem(packages[2], 6_000_000)], totalAmount: 6_000_000, paidAmount: 6_000_000, remainingAmount: 0, contractDate: addDays(today, -45), eventDate: addDays(today, -43), customerAddress: '12 Trần Phú, Q5, TP.HCM', status: 'COMPLETED', deliveredAt: `${addDays(today, -41)}T03:00:00Z` },
+    { id: 'hd-104', contractNumber: 'HD-104', customerName: 'Lê Hoàng C', phone: '0911223344', hasZalo: false, items: [toContractItem(packages[1], 12_500_000)], totalAmount: 12_500_000, paidAmount: 2_500_000, remainingAmount: 10_000_000, contractDate: addDays(today, -3), eventDate: addDays(today, 75), customerAddress: '8 Nguyễn Trãi, Q5, TP.HCM', status: 'DEPOSITED' },
   ] as Contract[],
 
   leads: [
@@ -130,8 +141,6 @@ export const db = {
   // /c/demo opens in demo mode without sharing first (the in-memory db resets on reload)
   shareLinks: { demo: { contractId: 'hd-102', expiresAt: '2099-12-31T00:00:00Z' } } as Record<string, { contractId: string; expiresAt: string }>,
   acceptedAt: {} as Record<string, string>,
-  /** Benefits a contract keeps after its package was edited (clause 3) */
-  contractFeatures: {} as Record<string, string[]>,
 
   revenueByMonth: [40, 70, 45, 90, 65, 85, 100, 50, 75, 60, 80, 95].map((m, i) => ({ month: i + 1, amount: m * 1_000_000 })),
 };

@@ -34,6 +34,12 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   const [clientName, setClientName] = useState('');
   const [phone, setPhone] = useState('');
 
+  // A contract offers its own packages (CR-14)
+  const sold = contracts.find((c) => c.id === contractId)?.items;
+  const packageOptions = sold
+    ? [...new Map(sold.map((i) => [i.servicePackageId ?? '', i.packageName]))]
+    : packages.map((p): [string, string] => [p.id, p.name]);
+
   const pickContract = (id: string) => {
     setContractId(id);
     const c = contracts.find((x) => x.id === id);
@@ -53,7 +59,6 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
         clientName,
         phone,
         type: String(fd.get('type')),
-        // with a contract, an untouched package select means "the contract's package"
         servicePackageId: String(fd.get('servicePackageId') || '') || undefined,
         eventDate: String(fd.get('eventDate')),
         eventTime: String(fd.get('eventTime')),
@@ -109,11 +114,11 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
             </Select>
           </Field>
           <Field label="Gói dịch vụ">
-            <Select name="servicePackageId" key={contractId}>
-              {contractId && <option value="">Theo hợp đồng</option>}
-              {packages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+            <Select name="servicePackageId" key={contractId} required={!!sold && packageOptions.length > 1}>
+              {sold && packageOptions.length > 1 && <option value="">— Chọn gói —</option>}
+              {packageOptions.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </Select>

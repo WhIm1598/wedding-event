@@ -6,6 +6,7 @@ import com.weddingevent.admin.notification.NotificationService;
 import com.weddingevent.admin.security.CurrentStudio;
 import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.common.domain.Contract;
+import com.weddingevent.common.domain.ContractItem;
 import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StudioSettings;
@@ -20,10 +21,12 @@ import com.weddingevent.common.repository.StudioSettingsRepository;
 import com.weddingevent.common.support.CodeGenerator.Code;
 import com.weddingevent.common.support.CodeGenerator;
 import com.weddingevent.common.util.VndFormatter;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -38,25 +41,36 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ContractService {
 
+    /** {@code packageName} and {@code features} as agreed, not as the package is today */
+    public record ContractItemDto(String servicePackageId, String packageName, List<String> features, BigDecimal unitPrice) {
+        static ContractItemDto of(ContractItem i) {
+            return new ContractItemDto(i.getServicePackage() == null ? null : i.getServicePackage().getId().toString(),
+                    i.getPackageName(), i.getFeatures(), i.getUnitPrice());
+        }
+    }
+
     /** {@code deliveredAt} with {@code remainingAmount > 0}: delivered but still owing ("Đã giao nhưng còn nợ") */
     public record ContractDto(
-            String id, String contractNumber, String customerName, String phone, boolean hasZalo, String packageName,
+            String id, String contractNumber, String customerName, String phone, boolean hasZalo, List<ContractItemDto> items,
             BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount, LocalDate contractDate,
             LocalDate eventDate, String customerAddress, ContractStatus status, String notes, Instant deliveredAt) {
         static ContractDto of(Contract c) {
             return new ContractDto(c.getId().toString(), c.getContractNumber(), c.getCustomerName(), c.getPhone(), c.isHasZalo(),
-                    c.getPackageName(), c.getTotalAmount(), c.getPaidAmount(), c.getRemainingAmount(), c.getContractDate(),
+                    c.getItems().stream().map(ContractItemDto::of).toList(), c.getTotalAmount(), c.getPaidAmount(), c.getRemainingAmount(), c.getContractDate(),
                     c.getEventDate(), c.getCustomerAddress(), c.getStatus(), c.getNotes(), c.getDeliveredAt());
         }
     }
+
+    public record ContractItemRequest(
+            @NotNull UUID servicePackageId,
+            @NotNull @PositiveOrZero @Digits(integer = 13, fraction = 0) BigDecimal unitPrice) {}
 
     public record CreateContractRequest(
             @NotBlank @Size(max = 100) String customerName,
             @NotBlank @Pattern(regexp = StaffService.VN_PHONE, message = "Số điện thoại không hợp lệ") String phone,
             @NotBlank @Size(max = 255) String customerAddress,
             @NotNull LocalDate eventDate,
-            @NotNull UUID servicePackageId,
-            @NotNull @Positive BigDecimal totalAmount,
+            @NotEmpty @Size(max = 20) List<@NotNull @Valid ContractItemRequest> items,
             @NotNull @PositiveOrZero BigDecimal depositAmount,
             Boolean hasZalo,
             @Size(max = 1000) String notes) {}
@@ -102,26 +116,25 @@ public class ContractService {
      */
     @Transactional
     public ContractDto create(CreateContractRequest req) {
-        if (req.depositAmount().compareTo(req.totalAmount()) > 0) {
-            throw AppException.badRequest("DEPOSIT_EXCEEDS_TOTAL", "Tiền cọc không được lớn hơn tổng giá trị hợp đồng");
-        }
         LocalDate today = LocalDate.now(clock);
         if (req.eventDate().isBefore(today)) {
             throw AppException.badRequest("BAD_REQUEST", "Ngày cưới không được trước ngày hôm nay");
         }
-        ServicePackage pkg = packages.findByIdAndStudioId(req.servicePackageId(), CurrentStudio.require())
-                .orElseThrow(() -> new ResourceNotFoundException("gói dịch vụ", req.servicePackageId()));
         Lead lead = leads.findFirstByPhoneOrderByCreatedAtDesc(req.phone()).orElse(null);
 
         Contract c = new Contract();
+        c.useItems(req.items().stream().map(this::toItem).toList());
+        if (c.getTotalAmount().signum() == 0) {
+            throw AppException.invalidField("items", "Tổng giá trị hợp đồng phải lớn hơn 0");
+        }
+        if (req.depositAmount().compareTo(c.getTotalAmount()) > 0) {
+            throw AppException.badRequest("DEPOSIT_EXCEEDS_TOTAL", "Tiền cọc không được lớn hơn tổng giá trị hợp đồng");
+        }
         c.setContractNumber(codes.next(Code.CONTRACT, CurrentStudio.require()));
         c.setLead(lead);
         c.setCustomerName(req.customerName().trim());
         c.setPhone(req.phone());
         c.setHasZalo(req.hasZalo() != null ? req.hasZalo() : lead == null || lead.isHasZalo());
-        c.usePackage(pkg);
-        c.setTotalAmount(req.totalAmount());
-        c.setRemainingAmount(req.totalAmount());
         c.setContractDate(today);
         c.setEventDate(req.eventDate());
         c.setCustomerAddress(req.customerAddress().trim());
@@ -158,6 +171,12 @@ public class ContractService {
     public Document exportPdf(UUID id) {
         Contract c = require(id);
         return new Document(c.getContractNumber() + ".pdf", renderer.pdf(c, studio()));
+    }
+
+    private ContractItem toItem(ContractItemRequest line) {
+        ServicePackage pkg = packages.findByIdAndStudioId(line.servicePackageId(), CurrentStudio.require())
+                .orElseThrow(() -> new ResourceNotFoundException("gói dịch vụ", line.servicePackageId()));
+        return new ContractItem(pkg, line.unitPrice());
     }
 
     private Contract require(UUID id) {
