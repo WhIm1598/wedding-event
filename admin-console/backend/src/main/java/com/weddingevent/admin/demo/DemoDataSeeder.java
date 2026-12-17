@@ -290,8 +290,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         c.setCustomerName(lead.getName());
         c.setPhone(lead.getPhone());
         c.setHasZalo(lead.isHasZalo());
-        c.setServicePackage(pkg);
-        c.setPackageName(pkg.getName());
+        c.usePackage(pkg);
         c.setTotalAmount(pkg.getPrice());
         c.setRemainingAmount(pkg.getPrice());
         c.setContractDate(date);

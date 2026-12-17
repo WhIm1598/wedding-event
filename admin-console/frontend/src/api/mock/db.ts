@@ -126,6 +126,8 @@ export const db = {
   // /c/demo opens in demo mode without sharing first (the in-memory db resets on reload)
   shareLinks: { demo: { contractId: 'hd-102', expiresAt: '2099-12-31T00:00:00Z' } } as Record<string, { contractId: string; expiresAt: string }>,
   acceptedAt: {} as Record<string, string>,
+  /** Benefits a contract keeps after its package was edited (clause 3) */
+  contractFeatures: {} as Record<string, string[]>,
 
   revenueByMonth: [40, 70, 45, 90, 65, 85, 100, 50, 75, 60, 80, 95].map((m, i) => ({ month: i + 1, amount: m * 1_000_000 })),
 };

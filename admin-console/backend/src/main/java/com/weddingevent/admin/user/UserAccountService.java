@@ -130,7 +130,9 @@ public class UserAccountService {
                 && users.findActiveAdminsForUpdate(u.getStudioId()).stream().noneMatch(a -> !a.getId().equals(u.getId()))) {
             throw AppException.conflict("LAST_ADMIN", "Phải còn ít nhất một quản lý đang hoạt động");
         }
-        if (req.role() == Role.ROLE_STAFF && req.staffId() == null) {
+        // An old account without a profile can still be locked, e.g. when someone leaves
+        boolean lockingUnlinked = !req.isActive() && u.getStaffMember() == null;
+        if (req.role() == Role.ROLE_STAFF && req.staffId() == null && !lockingUnlinked) {
             throw AppException.invalidField("staffId", "Tài khoản nhân viên phải gắn hồ sơ nhân sự");
         }
         if (u.isActive() && !req.isActive()) {

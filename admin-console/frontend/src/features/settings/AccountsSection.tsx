@@ -111,9 +111,13 @@ export function AccountFormModal({
   const [saving, setSaving] = useState(false);
   const { data: staff = [] } = useAsync(() => staffApi.list());
   const [role, setRole] = useState<StudioRole>(account?.role ?? 'ROLE_STAFF');
+  const [isActive, setIsActive] = useState(account?.isActive ?? true);
   const [staffId, setStaffId] = useState(account?.staffId ?? preset?.staffId ?? '');
   // A new staff account without a profile gets one, which needs a phone
   const needsPhone = !account && role === 'ROLE_STAFF' && !staffId;
+
+  // An old account without a profile can still be locked, e.g. when someone leaves
+  const needsProfile = !!account && role === 'ROLE_STAFF' && (isActive || !!account.staffId);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -126,7 +130,7 @@ export function AccountFormModal({
     setSaving(true);
     try {
       if (account) {
-        await usersApi.update(account.id, { ...common, isActive: fd.get('isActive') === 'on' });
+        await usersApi.update(account.id, { ...common, isActive });
         onSaved();
       } else {
         onSaved(await usersApi.create({ ...common, email: String(fd.get('email')).trim(), phone: needsPhone ? String(fd.get('phone')) : null }));
@@ -156,8 +160,8 @@ export function AccountFormModal({
             ))}
           </Select>
         </Field>
-        <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={role === 'ROLE_STAFF' && !!account}>
-          <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={role === 'ROLE_STAFF' && !!account}>
+        <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={needsProfile}>
+          <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={needsProfile}>
             <option value="">{role === 'ROLE_STAFF' ? (account ? '— Chọn hồ sơ —' : '— Tạo hồ sơ mới —') : '— Không gắn —'}</option>
             {staff.map((s) => (
               <option key={s.id} value={s.id}>
@@ -173,7 +177,7 @@ export function AccountFormModal({
         )}
         {account && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="isActive" defaultChecked={account.isActive} className="rounded" />
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="rounded" />
             Đang hoạt động (bỏ chọn để khóa tài khoản và đăng xuất mọi thiết bị)
           </label>
         )}

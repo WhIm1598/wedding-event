@@ -228,6 +228,20 @@ class UserAccountApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.errors[*].field", org.hamcrest.Matchers.hasItem("staffId")));
     }
 
+    /** Accounts from before CR-24 may have no profile; locking someone who left must not need one */
+    @Test
+    void unlinkedStaffAccountCanStillBeLocked() throws Exception {
+        String id = read(createdBody(uniqueEmail(), "ROLE_STAFF", null), "$.data.user.id");
+        var account = users.findById(UUID.fromString(id)).orElseThrow();
+        account.setStaffMember(null);
+        users.save(account);
+
+        update(adminToken(), id, "Nhân Viên", "ROLE_STAFF", true, null).andExpect(status().isBadRequest());
+        update(adminToken(), id, "Nhân Viên", "ROLE_STAFF", false, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isActive").value(false));
+    }
+
     @Test
     void adminAccountNeedsNoProfile() throws Exception {
         mvc.perform(authed(post("/api/v1/admin/users"), adminToken()).content(json(

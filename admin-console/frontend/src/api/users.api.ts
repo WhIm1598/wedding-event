@@ -60,7 +60,8 @@ export const usersApi = {
     if (user.isActive && user.role === 'ROLE_ADMIN' && !staysActiveAdmin && otherAdmins.length === 0) {
       throw new ApiError(409, 'LAST_ADMIN', 'Phải còn ít nhất một quản lý đang hoạt động');
     }
-    if (req.role === 'ROLE_STAFF' && !req.staffId) {
+    // An old account without a profile can still be locked
+    if (req.role === 'ROLE_STAFF' && !req.staffId && (req.isActive || user.staffId)) {
       throw new ApiError(400, 'BAD_REQUEST', 'Tài khoản nhân viên phải gắn hồ sơ nhân sự');
     }
     checkStaffLink(req.staffId, id);

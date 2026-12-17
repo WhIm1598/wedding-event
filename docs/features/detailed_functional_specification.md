@@ -22,7 +22,7 @@
 | 1.1.7 | Gửi hợp đồng qua Zalo thật: FN-ADM-CONTR-01 endpoint 3 ✅ qua Zalo OA riêng của từng studio (FN-ADM-SET-02 mới), FN-PUB-CONTR-01 trang hợp đồng công khai (xem, PDF, đồng ý; VietQR chưa làm), migration V17, mã lỗi `ZALO_OA_NOT_CONFIGURED`, `ZALO_OA_AUTH_FAILED`, `ZALO_SEND_FAILED`. Chia sẻ lại thay link. Gateway giới hạn `/api/v1/public/` 30 request/phút/IP. |
 | 1.2.0 | **Nhiều studio** (ADR-0001): một DB chung, `studio_id` trên dữ liệu studio, Hibernate `@TenantId` lọc tự động; vai trò `ROLE_PLATFORM_ADMIN` và Module 5B (FN-PLT-01..03: tạo, tạm ngưng/gia hạn studio, thêm quản lý); mã lỗi `STUDIO_SUSPENDED`; JWT claim `studioId`; mã `NV-/HD-/TRX-` đánh số riêng từng studio (`studio_counters`, `HD-%03d`); `studio_settings` theo studio; tài khoản đầu tiên của DB mới là platform admin; danh mục mobile gồm gói của mọi studio đang hoạt động. Migration V18 gán toàn bộ dữ liệu cũ cho studio đầu tiên. |
 | 1.2.1 | Tạo studio đầy đủ: FN-PLT-01 nhận `admins` (1–10 quản lý), thông tin hợp đồng tuỳ chọn và `logo`, trả `admins[]`; FN-PLT-02 sửa thêm `name`, `logo`; logo studio (PNG/JPEG ≤ 200 KB, migration V19) ở FN-ADM-SET-01, menu trái, PDF hợp đồng và FN-PUB-CONTR-01. Vẫn hai quyền trong studio. |
-| 1.2.2 | Góp ý studio đợt 1 (`docs/features/change-requests/2026-12-14-studio-feedback.md`: CR-26, CR-24, CR-20; CR-28 chỉ giao diện): lịch hẹn lưu người tạo (migration V20, `createdById`), nhân viên thấy lịch mình tạo và không tự duyệt lịch đang chờ (FN-ADM-CAL-01/02/04); `user.staffId` (FN-ADM-AUTH-01); tài khoản nhân viên luôn gắn hồ sơ nhân sự, `phone`, `staffCode`, `staffPosition` (FN-ADM-USER-01), `accountEmail` (FN-ADM-STAFF-01); sửa và xóa gói, mã lỗi `PACKAGE_IN_USE` (FN-ADM-PKG-01). |
+| 1.2.2 | Góp ý studio đợt 1 (`docs/features/change-requests/2026-12-14-studio-feedback.md`: CR-26, CR-24, CR-20; CR-28 chỉ giao diện): lịch hẹn lưu người tạo (migration V20, `createdById`), nhân viên thấy lịch mình tạo và không tự duyệt lịch đang chờ (FN-ADM-CAL-01/02/04); `user.staffId` (FN-ADM-AUTH-01); tài khoản nhân viên luôn gắn hồ sơ nhân sự, `phone`, `staffCode`, `staffPosition` (FN-ADM-USER-01), `accountEmail` (FN-ADM-STAFF-01); sửa và xóa gói, mã lỗi `PACKAGE_IN_USE` (FN-ADM-PKG-01); hợp đồng giữ bản chụp danh sách quyền lợi (migration V21, FN-ADM-CONTR-01). |
 
 ---
 
@@ -678,7 +678,7 @@ flowchart LR
 * **Endpoints:**
   * `GET /api/v1/admin/users?page&size&role&active` — phân trang (`size` mặc định 20, tối đa 100), chỉ tài khoản `ROLE_ADMIN`/`ROLE_STAFF` (không có tài khoản mobile). Item: `{ id, email, name, role, staffId, staffName, staffCode, staffPosition, isActive, lastLoginAt }` (`staffCode`, `staffPosition` *v1.2.2*).
   * `POST /api/v1/admin/users` — `{ "email", "name", "role": "ROLE_STAFF|ROLE_ADMIN", "staffId": "uuid|null" }`. Sinh mật khẩu tạm 12 ký tự ngẫu nhiên (có chữ và số, bỏ ký tự dễ nhầm `0/O/1/l/I`), trả về **một lần**: `201 { user: <item>, temporaryPassword }`, `must_change_password = true`. Email trùng (không phân biệt hoa thường, kể cả tài khoản mobile) → `409 EMAIL_EXISTS`. `role` khác hai giá trị trên → `400`. *(v1.2.2)* Body nhận thêm `phone` (§1.1, tùy chọn). `ROLE_STAFF` luôn gắn hồ sơ nhân sự: không gửi `staffId` thì bắt buộc `phone` (thiếu → `400`, lỗi trường `phone`), hệ thống tự tạo hồ sơ `NV-xxx` với `name`, `phone`, `position = "Nhân viên"` rồi gắn vào tài khoản. `staffId` không tồn tại → `404`; mỗi nhân sự gắn tối đa 1 tài khoản → `409 STAFF_ALREADY_LINKED`.
-  * `PATCH /api/v1/admin/users/{id}` — `{ "name", "role", "isActive", "staffId" }`, **gửi đủ cả bốn trường** (`staffId: null` = bỏ gắn nhân sự; *(v1.2.2)* `ROLE_STAFF` không bỏ gắn được → `400`, lỗi trường `staffId`). Email không đổi được. Khóa tài khoản → thu hồi mọi refresh token. Trả item.
+  * `PATCH /api/v1/admin/users/{id}` — `{ "name", "role", "isActive", "staffId" }`, **gửi đủ cả bốn trường** (`staffId: null` = bỏ gắn nhân sự; *(v1.2.2)* `ROLE_STAFF` không bỏ gắn được → `400`, lỗi trường `staffId`; riêng tài khoản cũ chưa từng gắn vẫn khóa được với `isActive: false`). Email không đổi được. Khóa tài khoản → thu hồi mọi refresh token. Trả item.
   * `POST /api/v1/admin/users/{id}/reset-password` — sinh mật khẩu tạm mới như trên (`{ user, temporaryPassword }`), bật lại `must_change_password`, mở khóa đăng nhập sai và thu hồi mọi refresh token.
 * *(v1.2.0)* Chỉ thấy và sửa tài khoản **của studio mình**; tài khoản mới thuộc studio của người tạo. Email vẫn duy nhất trên toàn hệ thống (trùng với tài khoản của studio khác hay tài khoản mobile → `409 EMAIL_EXISTS`).
 * **Quy tắc:** Không tự khóa/hạ quyền chính mình → `409 CANNOT_MODIFY_SELF`. Mỗi studio luôn còn ≥ 1 `ROLE_ADMIN` đang active → `409 LAST_ADMIN`. Không xóa cứng tài khoản (giữ lịch sử nhật ký). *(v1.2, chưa làm — cùng §3.2)* Mọi thao tác ghi nhật ký.
@@ -941,7 +941,7 @@ flowchart LR
 * **Các điều khoản bắt buộc trong Hợp đồng:**
   1. Đại diện Bên A (Họ tên, SĐT; *(v1.1)* Địa chỉ khách hàng từ `contracts.customer_address`).
   2. Đại diện Bên B (Tên studio, Địa chỉ, Mã số thuế, Đại diện pháp luật, Thông tin ngân hàng — lấy từ Cài đặt studio, FN-ADM-SET-01).
-  3. Nội dung công việc và quy cách bàn giao (Số file chụp, thông số album photobook, makeup) — in danh sách quyền lợi (`features`) của gói dưới tên gói. *(v1.1)* chụp lại danh sách này vào hợp đồng lúc ký, để sửa gói sau này không làm đổi hợp đồng cũ.
+  3. Nội dung công việc và quy cách bàn giao (Số file chụp, thông số album photobook, makeup) — in danh sách quyền lợi (`features`) của gói dưới tên gói. *(v1.2.2)* Danh sách này được chụp lại vào hợp đồng khi tạo (bảng `contract_features`), nên sửa gói sau này không làm đổi hợp đồng cũ, bản in, PDF hay trang công khai.
   4. Điều khoản thanh toán 3 đợt — hiện tính số tiền theo tỉ lệ cố định trên tổng giá trị; *(v1.1)* **in đúng số tiền và hạn của từng đợt** từ `contract_installments`:
      * Đợt 1: Cọc 30% khi ký hợp đồng.
      * Đợt 2: Thanh toán 50% vào ngày chụp ảnh/ngày cưới.
@@ -1025,7 +1025,7 @@ flowchart LR
 * `GET /api/v1/admin/packages` — gói của studio (`vendor_id IS NULL`), sắp xếp giá giảm dần: `[ { id, name, type, price, features: [string], isActive } ]`.
 * `POST /api/v1/admin/packages` (`ROLE_ADMIN`) — `{ name (≤200), type (≤100), price (>0), features: [≤20 mục, mỗi mục ≤255] }`.
 * `PATCH /api/v1/admin/packages/{id}/active` (`ROLE_ADMIN`) — `{ "isActive": false }`. Gói tắt không xuất hiện khi tạo lịch/hợp đồng mới nhưng hợp đồng cũ không bị ảnh hưởng.
-* *(v1.2.2)* `PUT /api/v1/admin/packages/{id}` (`ROLE_ADMIN`) — body và kiểm tra như `POST`, thay toàn bộ `features`, trả item. Hợp đồng đã tạo giữ tên gói và giá đã chụp lúc ký. Đổi giá ghi nhật ký khi có §3.2.
+* *(v1.2.2)* `PUT /api/v1/admin/packages/{id}` (`ROLE_ADMIN`) — body và kiểm tra như `POST`, thay toàn bộ `features`, trả item. Hợp đồng đã tạo giữ tên gói, giá và danh sách quyền lợi đã chụp khi tạo. Đổi giá ghi nhật ký khi có §3.2.
 * *(v1.2.2)* `DELETE /api/v1/admin/packages/{id}` (`ROLE_ADMIN`) — còn hợp đồng hoặc lịch hẹn tham chiếu gói → `409 PACKAGE_IN_USE` (chỉ tắt được). Gói của studio khác → `404`.
 
 #### `FN-ADM-STAFF-01: Nhân sự` ⚠️

@@ -296,4 +296,23 @@ class ContractShareApiTest extends IntegrationTest {
         publicGet(fresh).andExpect(status().isGone());
         mvc.perform(post("/api/v1/public/contracts/" + fresh + "/accept")).andExpect(status().isGone());
     }
+
+    /** CR-20: the customer keeps seeing the deliverables they agreed to */
+    @Test
+    void editingThePackageDoesNotChangeASharedContract() throws Exception {
+        String admin = adminToken();
+        String pkg = read(body(post("/api/v1/admin/packages").content(json(
+                "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 20x30']}")), admin), "$.data.id");
+        String contract = read(body(post("/api/v1/admin/contracts").content(json("""
+                {'customerName':'Khách Xem Link','phone':'%s','hasZalo':true,'servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                """.formatted(uniquePhone(), pkg))), admin), "$.data.id");
+        String token = tokenOf(sharedUrl(contract));
+
+        mvc.perform(authed(put("/api/v1/admin/packages/" + pkg), admin).content(json(
+                "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 30x30']}"))).andExpect(status().isOk());
+
+        publicGet(token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.features.length()").value(1))
+                .andExpect(jsonPath("$.data.features[0]").value("Album 20x30"));
+    }
 }

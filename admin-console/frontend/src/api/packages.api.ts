@@ -23,6 +23,8 @@ export const packagesApi = {
     if (!env.useMock) return http.put(`/admin/packages/${id}`, req);
     const pkg = db.packages.find((p) => p.id === id);
     if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
+    // Contracts keep the benefits copied when they were created
+    for (const c of db.contracts) if (c.packageName === pkg.name) db.contractFeatures[c.id] ??= pkg.features;
     Object.assign(pkg, req);
     return delay(pkg);
   },

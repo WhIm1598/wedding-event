@@ -53,6 +53,9 @@ class PackageApiTest extends IntegrationTest {
 
         assertThat(contractField(admin, contract, "packageName")).isEqualTo(oldName);
         assertThat(String.valueOf(contractField(admin, contract, "totalAmount"))).isEqualTo("10000000");
+        // The deliverables agreed in clause 3 stay too
+        assertThat(body(get("/api/v1/admin/contracts/" + contract + "/preview-html"), admin))
+                .contains("Album 20x30").doesNotContain("Album 30x30");
     }
 
     @Test
