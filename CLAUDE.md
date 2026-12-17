@@ -39,6 +39,9 @@ on mobile). JSON field names are identical at every layer; the spec's names win.
 - Keep demo/mock modes working: web `npm run dev` and mobile `USE_MOCK=true` run without any backend.
 - When you add a new folder or pattern, update the module's `CLAUDE.md` in the same change.
 - Backend work is **test-driven with JUnit 5**: tests from the spec/design first, then code. Coverage gate: 85% lines.
+- After finishing **each task that changes code**, once its checks pass, run the `ponytail:ponytail-review` skill on that task's
+  changes, then fix every **Must fix** and **Should fix** finding and re-run the checks. The final report lists what was found and
+  fixed, plus the **Nice to have** findings, which wait for the owner's choice. Skip this only where the skill is not installed, e.g. CI.
 
 ## Commands (repo root unless noted)
 | Check | Command |
