@@ -105,7 +105,7 @@ export const contractsApi = {
     compare('Gói', describe(c.items), describe(items));
     compare('Tổng', formatVND(c.totalAmount), formatVND(totalAmount));
 
-    Object.assign(c, next, { items, totalAmount, remainingAmount: totalAmount - c.paidAmount, notes: req.notes?.trim() });
+    Object.assign(c, next, { items, totalAmount, remainingAmount: totalAmount - c.paidAmount, notes: req.notes?.trim() || undefined });
     if (refund > 0) {
       await mockRefund(c, refund, `Hoàn tiền do đổi gói hợp đồng ${c.contractNumber} - ${c.customerName}`);
       changes.push(`hoàn khách ${formatVND(refund)}`);

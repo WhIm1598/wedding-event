@@ -85,12 +85,13 @@ export function ContractFormModal({ isOpen, onClose, editing, onSaved }: Props) 
         items: lines,
         notes: String(fd.get('notes') || ''),
       };
-      onSaved(
-        editing
-          ? await contractsApi.update(editing.contract.id, { ...input, version: editing.version, refundAmount: refund })
-          : await contractsApi.create({ ...input, depositAmount: deposit }),
-      );
-      showToast(!editing ? 'Đã tạo hợp đồng thành công!' : editing.acceptedAt || editing.shareExpiresAt ? 'Đã cập nhật. Nhớ gửi lại link để khách xem và đồng ý bản mới.' : 'Đã cập nhật hợp đồng');
+      const saved = editing
+        ? await contractsApi.update(editing.contract.id, { ...input, version: editing.version, refundAmount: refund })
+        : await contractsApi.create({ ...input, depositAmount: deposit });
+      onSaved(saved);
+      // The link only stops working when something really changed
+      const linkDropped = editing?.shareExpiresAt && JSON.stringify(saved) !== JSON.stringify(editing.contract);
+      showToast(!editing ? 'Đã tạo hợp đồng thành công!' : linkDropped ? 'Đã cập nhật, link cũ ngừng hoạt động. Nhớ gửi lại link để khách xem và đồng ý bản mới.' : 'Đã cập nhật hợp đồng');
       onClose();
     } catch (err) {
       showToast(errorMessage(err), 'error');
