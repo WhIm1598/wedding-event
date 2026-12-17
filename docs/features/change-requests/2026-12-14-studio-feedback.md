@@ -233,7 +233,7 @@ Lý do:
     Mỗi lần sửa ghi người sửa và thời điểm. Nếu hợp đồng đã gửi link cho khách, hiện nhắc "Gửi lại link cho khách".
   - **Quyền:** mọi tài khoản xem được hợp đồng như hiện nay. Sửa, hủy và "Ghi thu" cần quyền tương ứng ở CR-22; mẫu Leader có sẵn quyền sửa (gồm cả tiền và gói khi còn Nháp) và ghi thu.
 - **Độ lớn:** M.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 17/12/2026: **không khóa gói sau khi cọc**, khách đổi lên hoặc xuống gói đều được khi hợp đồng chưa Hoàn thành / Đã hủy (thay cho dòng "Gói và tiền bị khóa" ở bảng trên).
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 17/12/2026: **không khóa gói sau khi cọc**, khách đổi lên hoặc xuống gói đều được khi hợp đồng chưa Hoàn thành / Đã hủy (thay cho dòng "Gói và tiền bị khóa" ở bảng trên). Làm xong 17/12/2026 (đặc tả v1.2.7), gồm cả hủy hợp đồng và hoàn tiền. Tab Lịch trình làm ở CR-15. Link công khai hiện "đã gửi" và "đã đồng ý"; chưa ghi nhận "đã xem". Quyền hủy tắt trong mẫu Leader, chờ PO.
 
 ### CR-22. Phân quyền linh động theo từng tài khoản
 

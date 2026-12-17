@@ -9,6 +9,7 @@ import type {
   Asset,
   Booking,
   Contract,
+  ContractEvent,
   ContractItem,
   Lead,
   ServicePackage,
@@ -29,6 +30,9 @@ export const delay = <T>(value: T, ms = 300): Promise<T> =>
 
 let seq = 1000;
 export const nextId = (prefix: string): string => `${prefix}-${++seq}`;
+
+/** recordedBy is served by GET /contracts/{id} only */
+type MockTransaction = Transaction & { recordedBy?: string | null };
 
 /** Without recipientId the whole studio sees it (FN-ADM-NOTI-01) */
 type MockNotification = AppNotification & { recipientId?: string };
@@ -115,10 +119,15 @@ export const db = {
   ] as Lead[],
 
   transactions: [
-    { id: 'trx-1', code: 'TRX-001', transactionDate: today, description: 'Thanh toán cọc hợp đồng Lê Hoàng C', type: 'INCOME', amount: 2_500_000, category: 'Doanh thu HĐ', contractId: 'hd-104' },
+    { id: 'trx-1', code: 'TRX-001', transactionDate: today, description: 'Thanh toán cọc hợp đồng Lê Hoàng C', type: 'INCOME', amount: 2_500_000, category: 'Doanh thu HĐ', contractId: 'hd-104', recordedBy: 'Quản Lý Studio' },
     { id: 'trx-2', code: 'TRX-002', transactionDate: addDays(today, -1), description: 'In album photobook khách Mai Huy', type: 'EXPENSE', amount: 1_200_000, category: 'Chi phí in ấn' },
     { id: 'trx-3', code: 'TRX-003', transactionDate: addDays(today, -2), description: 'Thuê xe di chuyển chụp Pre-wedding', type: 'EXPENSE', amount: 800_000, category: 'Chi phí vận hành' },
-  ] as Transaction[],
+    { id: 'trx-4', code: 'TRX-004', transactionDate: addDays(today, -20), description: 'Thanh toán cọc hợp đồng HD-102', type: 'INCOME', amount: 10_000_000, category: 'Doanh thu HĐ', contractId: 'hd-102', recordedBy: 'Quản Lý Studio' },
+    { id: 'trx-5', code: 'TRX-005', transactionDate: addDays(today, -40), description: 'Tất toán hợp đồng HD-103', type: 'INCOME', amount: 6_000_000, category: 'Doanh thu HĐ', contractId: 'hd-103', recordedBy: 'Quản Lý Studio' },
+  ] as MockTransaction[],
+
+  /** Newest last; the API returns them newest first */
+  contractEvents: [] as Array<ContractEvent & { contractId: string }>,
 
   notifications: [
     { id: 'n-1', title: 'Khách hàng tới hạn thanh toán 💰', description: 'Khách "Lê Hoàng C" tới hạn thanh toán đợt 2 (10.000.000đ). Hãy nhắn Zalo nhắc nhở.', createdAt: minutesAgo(10), read: false },
@@ -147,12 +156,17 @@ export const db = {
 
 /**
  * Mock of the backend's CustomerStageSync (FN-ADM-CRM-03): the customer (same phone) is "in progress" once a
- * contract is effective and "completed" once all of their contracts are completed.
+ * contract is effective, "completed" once all of their contracts are completed and "lost" once all are cancelled.
  */
 export function syncCustomerStage(contract: Contract): void {
   const lead = db.leads.find((l) => l.phone === contract.phone);
   if (!lead || contract.status === 'DRAFT') return;
-  if (lead.stage === 'NEW_LEAD' || lead.stage === 'IN_CONSULTATION' || lead.stage === 'AWAITING_DEPOSIT') lead.stage = 'IN_PROGRESS';
+  if (contract.status === 'CANCELLED') {
+    const others = db.contracts.filter((c) => c.phone === lead.phone && c.status !== 'CANCELLED');
+    if (others.every((c) => c.status === 'COMPLETED')) lead.stage = others.length ? 'COMPLETED' : 'LOST';
+    return;
+  }
+  if (lead.stage === 'LOST' || lead.stage === 'NEW_LEAD' || lead.stage === 'IN_CONSULTATION' || lead.stage === 'AWAITING_DEPOSIT') lead.stage = 'IN_PROGRESS';
   // an abandoned draft isn't effective, so it doesn't keep the customer "in progress"
   const open = db.contracts.some((c) => c.phone === lead.phone && (c.status === 'DEPOSITED' || c.status === 'IN_PROGRESS'));
   if (contract.status === 'COMPLETED' && lead.stage === 'IN_PROGRESS' && !open) lead.stage = 'COMPLETED';
@@ -168,6 +182,11 @@ export function applyMockPayment(contract: Contract, amount: number): void {
   if (contract.status === 'DEPOSITED' && started) contract.status = 'IN_PROGRESS';
   if (contract.remainingAmount === 0 && contract.deliveredAt) contract.status = 'COMPLETED';
   syncCustomerStage(contract);
+}
+
+/** Mock of the backend's ContractHistory; actorName null = the customer */
+export function addContractEvent(contractId: string, description: string, actorName: string | null): void {
+  db.contractEvents.push({ contractId, at: new Date().toISOString(), actorName, description });
 }
 
 const LOGO = /^data:(image\/png|image\/jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;

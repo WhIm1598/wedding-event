@@ -15,6 +15,9 @@ export const formatDate = (iso: string | null | undefined): string => {
   return `${d}/${m}/${y}`;
 };
 
+/** ISO timestamp -> "14:30 28/6/26" in the browser's time zone */
+export const formatDateTime = (iso: string): string => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+
 /** Wedding date -> "Còn 23 ngày" / "Hôm nay" / "Đã cưới" (CR-01) */
 export const weddingCountdown = (iso: string): string => {
   const days = daysUntil(iso);

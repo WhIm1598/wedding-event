@@ -2,13 +2,13 @@ import { useState, type DragEvent } from 'react';
 import { Phone } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
-import { LEAD_STAGES } from '@/constants/labels';
+import { LEAD_STAGES, LOST_STAGE } from '@/constants/labels';
 import { formatDate, weddingCountdown } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { Lead, LeadStage } from '@/types';
 
-/** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01); read-only without onMove */
-export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove?: (leadId: string, stage: LeadStage) => void }) {
+/** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01); read-only without onMove; showLost adds the "Đã mất" column */
+export function LeadKanban({ leads, showLost, onMove }: { leads: Lead[]; showLost: boolean; onMove?: (leadId: string, stage: LeadStage) => void }) {
   const [dragOver, setDragOver] = useState<LeadStage | null>(null);
 
   const handleDrop = (e: DragEvent, stage: LeadStage) => {
@@ -23,7 +23,7 @@ export function LeadKanban({ leads, onMove }: { leads: Lead[]; onMove?: (leadId:
   return (
     <div className="flex-1 overflow-x-auto pb-4">
       <div className="flex gap-6 h-full min-w-max">
-        {LEAD_STAGES.map((stage) => {
+        {(showLost ? [...LEAD_STAGES, LOST_STAGE] : LEAD_STAGES).map((stage) => {
           const items = leads.filter((l) => l.stage === stage.id);
           return (
             <div

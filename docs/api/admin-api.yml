@@ -2008,9 +2008,15 @@ paths:
       tags: [crm]
       operationId: getCrmPipeline
       summary: All leads for the Kanban board
-      description: All leads, newest first (no paging); the client groups them by `stage` into 5 columns.
+      description: Leads, newest first (no paging); the client groups them by `stage`. `LOST` ones only with `includeLost=true`.
       x-spec-function: FN-ADM-CRM-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - name: includeLost
+          in: query
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Leads.
@@ -2295,6 +2301,181 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/admin/contracts/{id}:
+    get:
+      tags: [contracts]
+      operationId: getContract
+      summary: Contract detail
+      description: |
+        Open to every studio account. `payments` holds the contract's `INCOME` entries and its refunds (`EXPENSE` "Hoàn tiền HĐ"),
+        not the studio's other costs. Both lists are newest first.
+      x-spec-function: FN-ADM-CONTR-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: The contract with its payments and history.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ContractDetailDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [contracts]
+      operationId: updateContract
+      summary: Edit a contract
+      description: |
+        Everything can change, packages included, until the contract is `COMPLETED`/`CANCELLED`. A line whose `servicePackageId` the
+        contract already has keeps the agreed name and benefits; other lines copy the package as it is now. `eventDate` may be in the past.
+        When the new total is below the paid amount, `refundAmount` must be exactly the difference; an `EXPENSE` is then booked and
+        the paid amount lowered. A real change adds a history entry, revokes the public link and clears `acceptedAt`.
+      x-spec-function: FN-ADM-CONTR-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_UPDATE
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContractRequest'
+      responses:
+        '200':
+          description: The updated contract.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ContractDto'
+        '400':
+          description: '`BAD_REQUEST` (field validation, total 0).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`CONTRACT_LOCKED`, `REFUND_NOT_CONFIRMED` (the message carries the amount) or `CONCURRENT_MODIFICATION` (`version` is outdated).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/admin/contracts/{id}/payments:
+    post:
+      tags: [contracts]
+      operationId: payContract
+      summary: Record a customer payment
+      description: |
+        Books an `INCOME` "Doanh thu HĐ" with the rules of `POST /financials/transactions`, without needing `FINANCE_CREATE`.
+      x-spec-function: FN-ADM-CONTR-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_PAYMENT
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractPaymentRequest'
+      responses:
+        '201':
+          description: The updated contract.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ContractDto'
+        '400':
+          description: '`BAD_REQUEST` (validation, date after today) or `PAYMENT_EXCEEDS_REMAINING`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`CONTRACT_NOT_PAYABLE` or `CONCURRENT_MODIFICATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/admin/contracts/{id}/cancel:
+    post:
+      tags: [contracts]
+      operationId: cancelContract
+      summary: Cancel a contract
+      description: |
+        Books the refund (`EXPENSE`), sets `remainingAmount = 0`, cancels the contract's `UPCOMING`/`CONFIRMED` bookings from today on and
+        their `CONFIRMED` asset reservations (their creator and staff are told), and revokes the public link. The customer becomes
+        `LOST` without any other contract, `COMPLETED` when only completed ones are left.
+      x-spec-function: FN-ADM-CONTR-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CONTRACT_CANCEL
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelContractRequest'
+      responses:
+        '200':
+          description: The updated contract.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ContractDto'
+        '400':
+          description: '`BAD_REQUEST` (validation) or `REFUND_EXCEEDS_PAID`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_STATUS_TRANSITION` (completed or already cancelled) or `CONCURRENT_MODIFICATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
   /api/v1/admin/contracts/{id}/deliver:
     post:
       tags: [contracts]
@@ -2531,7 +2712,7 @@ paths:
       summary: Record an income or expense
       description: |
         `transactionDate` after today → `400 BAD_REQUEST`; unknown `contractId` → `404 NOT_FOUND`. Generates
-        `TRX-xxx`. For an `INCOME` linked to a contract: contract `COMPLETED` → `409 CONTRACT_NOT_PAYABLE`;
+        `TRX-xxx`. For an `INCOME` linked to a contract: contract `COMPLETED`/`CANCELLED` → `409 CONTRACT_NOT_PAYABLE`;
         `amount > remainingAmount` → `400 PAYMENT_EXCEEDS_REMAINING`; otherwise adds to `paidAmount`, recomputes
         `remainingAmount` and moves `DRAFT → DEPOSITED` (the contract's customer, if still before `IN_PROGRESS`,
         moves to `IN_PROGRESS`). A `DEPOSITED` contract that already has a booking `IN_PROGRESS`/`COMPLETED` (shot
@@ -2610,7 +2791,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: '`CONTRACT_NOT_PAYABLE` (contract already `COMPLETED`, i.e. paid and delivered) or `CONCURRENT_MODIFICATION`.'
+          description: '`CONTRACT_NOT_PAYABLE` (contract already `COMPLETED` or `CANCELLED`) or `CONCURRENT_MODIFICATION`.'
           content:
             application/json:
               schema:
@@ -3106,11 +3287,11 @@ components:
       enum: [WORKING, ON_LEAVE]
     LeadStage:
       type: string
-      enum: [NEW_LEAD, IN_CONSULTATION, AWAITING_DEPOSIT, IN_PROGRESS, COMPLETED]
+      enum: [NEW_LEAD, IN_CONSULTATION, AWAITING_DEPOSIT, IN_PROGRESS, COMPLETED, LOST]
     ContractStatus:
       type: string
       description: '`COMPLETED` = paid in full AND delivered; paid in full alone is `remainingAmount = 0`.'
-      enum: [DRAFT, DEPOSITED, IN_PROGRESS, COMPLETED]
+      enum: [DRAFT, DEPOSITED, IN_PROGRESS, COMPLETED, CANCELLED]
     TransactionType:
       type: string
       enum: [INCOME, EXPENSE]
@@ -3152,7 +3333,8 @@ components:
       description: >-
         v1.2.3 (spec §1.5, CR-22): what a `ROLE_STAFF` account may do, granted one by one by a manager. `ROLE_ADMIN`
         always has all of them. `BOOKING_VIEW_ALL` and `BOOKING_APPROVE` widen what the calendar and status calls reach.
-      enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_DELIVER,
+      enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_UPDATE,
+        CONTRACT_PAYMENT, CONTRACT_DELIVER, CONTRACT_CANCEL,
         FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE,
         STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE]
     AuthUserDto:
@@ -4051,6 +4233,130 @@ components:
             type: string
         unitPrice:
           $ref: '#/components/schemas/Money'
+    ContractDetailDto:
+      type: object
+      required: [contract, version, acceptedAt, shareExpiresAt, payments, history]
+      properties:
+        contract:
+          $ref: '#/components/schemas/ContractDto'
+        version:
+          type: integer
+          format: int64
+          description: Send it back when editing or cancelling.
+        acceptedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the customer agreed on the public page; cleared by an edit.
+        shareExpiresAt:
+          type: [string, 'null']
+          format: date-time
+          description: Expiry of the public link (may be past); null when never sent or revoked.
+        payments:
+          type: array
+          items:
+            type: object
+            required: [code, transactionDate, type, amount, description, recordedBy]
+            properties:
+              code:
+                type: string
+                examples: [TRX-001]
+              transactionDate:
+                $ref: '#/components/schemas/LocalDate'
+              type:
+                $ref: '#/components/schemas/TransactionType'
+              amount:
+                $ref: '#/components/schemas/Money'
+              description:
+                type: string
+              recordedBy:
+                type: [string, 'null']
+                description: Name of the account; null on entries from before V25.
+        history:
+          type: array
+          items:
+            type: object
+            required: [at, actorName, description]
+            properties:
+              at:
+                type: string
+                format: date-time
+              actorName:
+                type: [string, 'null']
+                description: Null when it was the customer.
+              description:
+                type: string
+    UpdateContractRequest:
+      type: object
+      required: [version, customerName, phone, customerAddress, eventDate, items]
+      properties:
+        version:
+          type: integer
+          format: int64
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          $ref: '#/components/schemas/VnPhone'
+        customerAddress:
+          type: string
+          minLength: 1
+          maxLength: 255
+        eventDate:
+          $ref: '#/components/schemas/LocalDate'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [unitPrice]
+            properties:
+              servicePackageId:
+                type: [string, 'null']
+                format: uuid
+                description: Null only to keep an old line that has no package.
+              unitPrice:
+                type: integer
+                format: int64
+                minimum: 0
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        refundAmount:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Paid amount minus the new total when that is above 0, else 0 or left out.
+    ContractPaymentRequest:
+      type: object
+      required: [amount, transactionDate, description]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        transactionDate:
+          $ref: '#/components/schemas/LocalDate'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 255
+    CancelContractRequest:
+      type: object
+      required: [version, reason, refundAmount]
+      properties:
+        version:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        refundAmount:
+          type: integer
+          format: int64
+          minimum: 0
     CreateContractRequest:
       type: object
       required: [customerName, phone, customerAddress, eventDate, items, depositAmount]

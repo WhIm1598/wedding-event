@@ -1,8 +1,23 @@
 import { env } from '@/config/env';
+import { CONTRACT_INCOME_CATEGORY, REFUND_CATEGORY } from '@/constants/labels';
 import { todayISO } from '@/lib/date';
+import { formatDate, formatVND } from '@/lib/format';
+import { authApi } from './auth.api';
+import { cancelMockBookings } from './bookings.api';
+import { financialsApi } from './financials.api';
 import { ApiError, http } from './http';
-import { applyMockPayment, db, delay, nextId, syncCustomerStage, toContractItem } from './mock/db';
-import type { Contract, CreateContractRequest, PublicContract, ShareResult } from '@/types';
+import { addContractEvent, db, delay, mockNotify, nextId, syncCustomerStage, toContractItem } from './mock/db';
+import type {
+  CancelContractRequest,
+  Contract,
+  ContractDetail,
+  ContractItem,
+  ContractPaymentRequest,
+  CreateContractRequest,
+  PublicContract,
+  ShareResult,
+  UpdateContractRequest,
+} from '@/types';
 
 export const contractsApi = {
   /** GET /admin/contracts */
@@ -11,17 +26,29 @@ export const contractsApi = {
     return delay(db.contracts);
   },
 
+  /** GET /admin/contracts/{id} — with the customer's payments and the history, newest first (CR-21) */
+  get(id: string): Promise<ContractDetail> {
+    if (!env.useMock) return http.get(`/admin/contracts/${id}`);
+    return delay({
+      contract: mockContract(id),
+      version: 0, // the in-memory db has one user, so nothing changes behind their back
+      acceptedAt: db.acceptedAt[id] ?? null,
+      shareExpiresAt: Object.values(db.shareLinks).find((l) => l.contractId === id)?.expiresAt ?? null,
+      payments: db.transactions
+        .filter((t) => t.contractId === id && (t.type === 'INCOME' || t.category === REFUND_CATEGORY))
+        .reverse()
+        .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate))
+        .map((t) => ({ code: t.code, transactionDate: t.transactionDate, type: t.type, amount: t.amount, description: t.description, recordedBy: t.recordedBy ?? null })),
+      history: db.contractEvents.filter((e) => e.contractId === id).reverse(),
+    });
+  },
+
   /** POST /admin/contracts — a deposit makes it effective and moves the customer to IN_PROGRESS (FN-ADM-CRM-03) */
-  create(req: CreateContractRequest): Promise<Contract> {
+  async create(req: CreateContractRequest): Promise<Contract> {
     if (!env.useMock) return http.post('/admin/contracts', req);
     if (req.eventDate < todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày cưới không được trước ngày hôm nay');
-    const items = req.items.map((line) => {
-      const pkg = db.packages.find((p) => p.id === line.servicePackageId);
-      if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
-      return toContractItem(pkg, line.unitPrice);
-    });
-    const totalAmount = items.reduce((sum, i) => sum + i.unitPrice, 0);
-    if (totalAmount === 0) throw new ApiError(400, 'BAD_REQUEST', 'Tổng giá trị hợp đồng phải lớn hơn 0');
+    const items = mockItems(req.items, []);
+    const totalAmount = sumOf(items);
     if (req.depositAmount > totalAmount) throw new ApiError(400, 'DEPOSIT_EXCEEDS_TOTAL', 'Tiền cọc không được lớn hơn tổng giá trị hợp đồng');
     const id = nextId('hd');
     const contract: Contract = {
@@ -42,12 +69,92 @@ export const contractsApi = {
       deliveredAt: null,
     };
     db.contracts.unshift(contract);
-    if (req.depositAmount > 0) applyMockPayment(contract, req.depositAmount);
+    addContractEvent(id, `Tạo hợp đồng: ${describe(items)}, tổng ${formatVND(totalAmount)}`, await actorName());
+    if (req.depositAmount > 0) {
+      await contractsApi.pay(contract, {
+        amount: req.depositAmount,
+        transactionDate: todayISO(),
+        description: `Thanh toán cọc hợp đồng ${contract.contractNumber} - ${contract.customerName}`,
+      });
+    }
     return delay(contract);
   },
 
+  /** PUT /admin/contracts/{id} — everything until it is completed or cancelled; a total below the paid amount needs the exact refund (CR-21) */
+  async update(id: string, req: UpdateContractRequest): Promise<Contract> {
+    if (!env.useMock) return http.put(`/admin/contracts/${id}`, req);
+    const c = mockContract(id);
+    if (c.status === 'COMPLETED' || c.status === 'CANCELLED') {
+      throw new ApiError(409, 'CONTRACT_LOCKED', 'Hợp đồng đã hoàn thành hoặc đã hủy, không sửa được');
+    }
+    const items = mockItems(req.items, c.items);
+    const totalAmount = sumOf(items);
+    const refund = Math.max(0, c.paidAmount - totalAmount);
+    if (refund !== req.refundAmount) {
+      throw new ApiError(409, 'REFUND_NOT_CONFIRMED', `Số tiền cần hoàn cho khách là ${formatVND(refund)}, vui lòng xác nhận lại`);
+    }
+
+    const next = { customerName: req.customerName.trim(), phone: req.phone, customerAddress: req.customerAddress.trim(), eventDate: req.eventDate };
+    const changes: string[] = [];
+    const compare = (label: string, before: string | null, after: string) => before !== after && changes.push(`${label}: ${before || '(trống)'} → ${after}`);
+    compare('Tên khách', c.customerName, next.customerName);
+    compare('SĐT', c.phone, next.phone);
+    compare('Địa chỉ', c.customerAddress, next.customerAddress);
+    compare('Ngày cưới', c.eventDate && formatDate(c.eventDate), formatDate(next.eventDate));
+    if ((c.notes ?? '') !== (req.notes ?? '').trim()) changes.push('Ghi chú đã sửa');
+    compare('Gói', describe(c.items), describe(items));
+    compare('Tổng', formatVND(c.totalAmount), formatVND(totalAmount));
+
+    Object.assign(c, next, { items, totalAmount, remainingAmount: totalAmount - c.paidAmount, notes: req.notes?.trim() || undefined });
+    if (refund > 0) {
+      await mockRefund(c, refund, `Hoàn tiền do đổi gói hợp đồng ${c.contractNumber} - ${c.customerName}`);
+      changes.push(`hoàn khách ${formatVND(refund)}`);
+    }
+    if (c.remainingAmount === 0 && c.deliveredAt) c.status = 'COMPLETED';
+    if (changes.length) {
+      if (db.acceptedAt[id]) {
+        delete db.acceptedAt[id];
+        changes.push('khách cần đồng ý lại');
+      }
+      dropLinks(id); // a page the customer still has open must not agree to terms they haven't seen
+      addContractEvent(id, `Sửa hợp đồng. ${changes.join('; ')}`, await actorName());
+      syncCustomerStage(c);
+    }
+    return delay(c);
+  },
+
+  /** POST /admin/contracts/{id}/payments — the cash book's rules without access to the cash book (CR-21) */
+  async pay(contract: Contract, req: ContractPaymentRequest): Promise<Contract> {
+    if (!env.useMock) return http.post(`/admin/contracts/${contract.id}/payments`, req);
+    await financialsApi.create({ ...req, type: 'INCOME', category: CONTRACT_INCOME_CATEGORY, contractId: contract.id });
+    return delay(mockContract(contract.id), 0);
+  },
+
+  /** POST /admin/contracts/{id}/cancel — refunds, cancels the bookings to come, revokes the link, may lose the customer (CR-21) */
+  async cancel(id: string, req: CancelContractRequest): Promise<Contract> {
+    if (!env.useMock) return http.post(`/admin/contracts/${id}/cancel`, req);
+    const c = mockContract(id);
+    if (!req.reason.trim()) throw new ApiError(400, 'BAD_REQUEST', 'Cần nhập lý do');
+    if (req.refundAmount > c.paidAmount) {
+      throw new ApiError(400, 'REFUND_EXCEEDS_PAID', `Số tiền hoàn không được lớn hơn số khách đã trả (${formatVND(c.paidAmount)})`);
+    }
+    if (c.status === 'COMPLETED' || c.status === 'CANCELLED') {
+      throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Không hủy được hợp đồng đã hoàn thành hoặc đã hủy');
+    }
+    if (req.refundAmount > 0) await mockRefund(c, req.refundAmount, `Hoàn tiền do hủy hợp đồng ${c.contractNumber} - ${c.customerName}`);
+    c.status = 'CANCELLED';
+    c.remainingAmount = 0;
+    dropLinks(id);
+    await cancelMockBookings(c);
+    syncCustomerStage(c);
+    const outcome = `Lý do: ${req.reason.trim()}. Hoàn khách ${formatVND(req.refundAmount)}`;
+    addContractEvent(id, `Hủy hợp đồng. ${outcome}`, await actorName());
+    mockNotify('Hợp đồng đã hủy ❌', `Hợp đồng ${c.contractNumber} của ${c.customerName} đã hủy. ${outcome}.`);
+    return delay(c);
+  },
+
   /** POST /admin/contracts/{id}/deliver (FN-ADM-CONTR-02) — completes it when paid in full, otherwise keeps the debt */
-  deliver(contract: Contract): Promise<Contract> {
+  async deliver(contract: Contract): Promise<Contract> {
     if (!env.useMock) return http.post(`/admin/contracts/${contract.id}/deliver`);
     const c = db.contracts.find((x) => x.id === contract.id)!;
     if ((c.status !== 'DEPOSITED' && c.status !== 'IN_PROGRESS') || c.deliveredAt) {
@@ -55,6 +162,7 @@ export const contractsApi = {
     }
     c.deliveredAt = new Date().toISOString();
     if (c.remainingAmount === 0) c.status = 'COMPLETED';
+    addContractEvent(c.id, `Xác nhận bàn giao${c.remainingAmount ? `, còn nợ ${formatVND(c.remainingAmount)}` : ''}`, await actorName());
     syncCustomerStage(c);
     return delay(c);
   },
@@ -74,6 +182,7 @@ export const contractsApi = {
   /** POST /admin/contracts/{id}/share-zalo — ZNS with a new 30-day public link through the studio's Zalo OA */
   shareZalo(contract: Contract, phoneNumber?: string): Promise<ShareResult> {
     if (!env.useMock) return http.post(`/admin/contracts/${contract.id}/share-zalo`, phoneNumber ? { phoneNumber } : {});
+    if (mockContract(contract.id).status === 'CANCELLED') throw new ApiError(409, 'CONTRACT_LOCKED', 'Hợp đồng đã hủy, không gửi cho khách được');
     const phone = phoneNumber || contract.phone;
     if (!phoneNumber && !contract.hasZalo) throw new ApiError(400, 'ZALO_NOT_AVAILABLE', 'Khách chưa có Zalo, vui lòng nhập số Zalo khác');
     if (!/^0(3|5|7|8|9)[0-9]{8}$/.test(phone)) throw new ApiError(400, 'BAD_REQUEST', 'Số điện thoại không hợp lệ');
@@ -92,6 +201,37 @@ export const contractsApi = {
     return delay(undefined);
   },
 };
+
+const actorName = async () => (await authApi.me())?.name ?? null;
+
+function mockContract(id: string): Contract {
+  const contract = db.contracts.find((c) => c.id === id);
+  if (!contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
+  return contract;
+}
+
+const sumOf = (items: ContractItem[]) => items.reduce((sum, i) => sum + i.unitPrice, 0);
+const describe = (items: ContractItem[]) => items.map((i) => `${i.packageName} (${formatVND(i.unitPrice)})`).join(', ');
+
+/** Lines for a package the contract already has keep the agreed name and benefits, like the backend */
+function mockItems(lines: CreateContractRequest['items'], current: ContractItem[]): ContractItem[] {
+  const agreed = [...current];
+  const items = lines.map(({ servicePackageId, unitPrice }) => {
+    const index = agreed.findIndex((i) => i.servicePackageId === servicePackageId);
+    if (index >= 0) return { ...agreed.splice(index, 1)[0], unitPrice };
+    const pkg = db.packages.find((p) => p.id === servicePackageId);
+    if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
+    return toContractItem(pkg, unitPrice);
+  });
+  if (sumOf(items) === 0) throw new ApiError(400, 'BAD_REQUEST', 'Tổng giá trị hợp đồng phải lớn hơn 0');
+  return items;
+}
+
+async function mockRefund(c: Contract, amount: number, description: string) {
+  await financialsApi.create({ type: 'EXPENSE', amount, category: REFUND_CATEGORY, description, contractId: c.id, transactionDate: todayISO() });
+  c.paidAmount -= amount;
+  c.remainingAmount = c.totalAmount - c.paidAmount;
+}
 
 const maskPhone = (phone: string) => `${phone.slice(0, 4)}***${phone.slice(-3)}`;
 
@@ -155,7 +295,10 @@ export const publicContractsApi = {
   async accept(token: string): Promise<PublicContract> {
     if (!env.useMock) return http.post(`/public/contracts/${encodeURIComponent(token)}/accept`);
     const c = mockShared(token);
-    db.acceptedAt[c.id] ??= new Date().toISOString();
+    if (!db.acceptedAt[c.id]) {
+      db.acceptedAt[c.id] = new Date().toISOString();
+      addContractEvent(c.id, `Khách đồng ý hợp đồng qua link, tổng ${formatVND(c.totalAmount)}`, null);
+    }
     return delay(toPublic(c));
   },
 };

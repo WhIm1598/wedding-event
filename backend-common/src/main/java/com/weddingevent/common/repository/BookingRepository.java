@@ -33,6 +33,12 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") UUID id);
 
+    /** Not-yet-held bookings of a cancelled contract, locked like {@link #findByIdForUpdate} (CR-21) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.contract.id = :contractId and b.status in :statuses and b.eventDate >= :from order by b.id")
+    List<Booking> findByContractForUpdate(@Param("contractId") UUID contractId, @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("from") LocalDate from);
+
     /** Names of staff already booked at the same date & time (FN-ADM-CAL-02 conflict check) */
     @Query("""
             select distinct s.fullName from Booking b join b.staff s

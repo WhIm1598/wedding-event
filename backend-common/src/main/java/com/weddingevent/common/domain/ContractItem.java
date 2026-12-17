@@ -34,9 +34,18 @@ public class ContractItem {
     private BigDecimal unitPrice;
 
     public ContractItem(ServicePackage pkg, BigDecimal unitPrice) {
+        this(pkg, pkg.getName(), pkg.getFeatures(), unitPrice);
+    }
+
+    private ContractItem(ServicePackage pkg, String packageName, List<String> features, BigDecimal unitPrice) {
         servicePackage = pkg;
-        packageName = pkg.getName();
-        features = List.copyOf(pkg.getFeatures());
+        this.packageName = packageName;
+        this.features = List.copyOf(features);
         this.unitPrice = unitPrice;
+    }
+
+    /** The same agreed package at this price; this very line when the price doesn't change */
+    public ContractItem withPrice(BigDecimal price) {
+        return price.compareTo(unitPrice) == 0 ? this : new ContractItem(servicePackage, packageName, features, price);
     }
 }

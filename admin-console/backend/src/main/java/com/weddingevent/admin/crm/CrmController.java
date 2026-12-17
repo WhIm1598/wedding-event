@@ -3,6 +3,7 @@ package com.weddingevent.admin.crm;
 import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.common.api.ApiResponse;
 import com.weddingevent.common.domain.Lead;
+import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.LeadStage;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,8 +66,8 @@ public class CrmController {
 
     @GetMapping("/pipeline")
     @Transactional(readOnly = true)
-    public ApiResponse<List<LeadDto>> pipeline() {
-        return ApiResponse.ok(toDtos(leads.findAllByOrderByCreatedAtDesc()));
+    public ApiResponse<List<LeadDto>> pipeline(@RequestParam(defaultValue = "false") boolean includeLost) {
+        return ApiResponse.ok(toDtos(includeLost ? leads.findAllByOrderByCreatedAtDesc() : leads.findByStageNotOrderByCreatedAtDesc(LeadStage.LOST)));
     }
 
     @PostMapping("/customers")
@@ -86,7 +88,7 @@ public class CrmController {
     @Transactional
     public ApiResponse<LeadDto> updateStage(@PathVariable UUID id, @Valid @RequestBody UpdateStageRequest req) {
         Lead lead = leads.findById(id).orElseThrow(() -> new ResourceNotFoundException("khách hàng", id));
-        if (CONTRACT_STAGES.contains(req.stage()) && req.stage() != lead.getStage() && !contracts.existsByLeadId(id)) {
+        if (CONTRACT_STAGES.contains(req.stage()) && req.stage() != lead.getStage() && !contracts.existsByLeadIdAndStatusNot(id, ContractStatus.CANCELLED)) {
             throw AppException.conflict("INVALID_STATUS_TRANSITION",
                     "Khách hàng chưa có hợp đồng, hãy tạo hợp đồng trước khi chuyển sang giai đoạn này");
         }

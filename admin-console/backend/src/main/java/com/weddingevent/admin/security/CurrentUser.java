@@ -4,6 +4,7 @@ import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.Role;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -20,6 +21,12 @@ public record CurrentUser(UUID id, String email, Role role, UUID staffMemberId, 
                 Role.valueOf(roles.getFirst()),
                 staffId == null ? null : UUID.fromString(staffId),
                 studioId == null ? null : UUID.fromString(studioId));
+    }
+
+    /** Account id of the caller of this request; null when nobody is signed in (public page, demo data) */
+    public static UUID idOrNull() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof Jwt jwt ? UUID.fromString(jwt.getSubject()) : null;
     }
 
     /** Whether the caller of this request has the permission now (CR-22), as loaded by ConsoleAuthenticationConverter */

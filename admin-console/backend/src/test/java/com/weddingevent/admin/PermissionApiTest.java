@@ -80,6 +80,9 @@ class PermissionApiTest extends IntegrationTest {
             case PACKAGE_DELETE -> List.of(delete(api + "/packages/" + id));
             case CONTRACT_CREATE -> List.of(post(api + "/contracts"));
             case CONTRACT_DELIVER -> List.of(post(api + "/contracts/" + id + "/deliver"), post(api + "/contracts/" + id + "/revoke-link"));
+            case CONTRACT_UPDATE -> List.of(put(api + "/contracts/" + id));
+            case CONTRACT_PAYMENT -> List.of(post(api + "/contracts/" + id + "/payments"));
+            case CONTRACT_CANCEL -> List.of(post(api + "/contracts/" + id + "/cancel"));
             case FINANCE_VIEW -> List.of(get(api + "/financials/transactions"), get(api + "/financials/summary"));
             case FINANCE_CREATE -> List.of(post(api + "/financials/transactions"));
             case BOOKING_CREATE -> List.of(post(api + "/bookings"));
@@ -202,7 +205,8 @@ class PermissionApiTest extends IntegrationTest {
 
     @Test
     void theLeaderTemplateCreatesContractsButCannotTouchPackages() throws Exception {
-        String leader = account(Arrays.asList(Permission.CONTRACT_CREATE, Permission.CONTRACT_DELIVER, Permission.BOOKING_VIEW_ALL,
+        String leader = account(Arrays.asList(Permission.CONTRACT_CREATE, Permission.CONTRACT_UPDATE, Permission.CONTRACT_PAYMENT,
+                Permission.CONTRACT_DELIVER, Permission.BOOKING_VIEW_ALL,
                 Permission.BOOKING_CREATE, Permission.BOOKING_APPROVE, Permission.ASSET_CREATE, Permission.ASSET_RESERVE,
                 Permission.TASK_MANAGE, Permission.CUSTOMER_MANAGE)).token();
         String contract = createContract(leader, uniquePhone(), 10_000_000, 3_000_000);

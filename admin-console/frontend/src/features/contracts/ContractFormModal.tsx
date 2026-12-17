@@ -10,12 +10,19 @@ import { Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { todayISO } from '@/lib/date';
 import { formatVND, parseMoney } from '@/lib/format';
-import type { ServicePackage } from '@/types';
+import type { Contract, ContractDetail } from '@/types';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  /** Edit this contract instead of creating one (CR-21) */
+  editing?: ContractDetail;
+  onSaved: (contract: Contract) => void;
+}
+
+interface Line {
+  servicePackageId: string | null;
+  unitPrice: number;
 }
 
 const Label = ({ children, required }: { children: string; required?: boolean }) => (
@@ -24,17 +31,24 @@ const Label = ({ children, required }: { children: string; required?: boolean })
   </label>
 );
 
-export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
+export function ContractFormModal({ isOpen, onClose, editing, onSaved }: Props) {
+  const contract = editing?.contract;
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const { data: packages = [], loading: loadingPackages } = useAsync(() => packagesApi.list(), [isOpen]);
-  const [lines, setLines] = useState<Array<{ servicePackageId: string; unitPrice: number }>>([]);
+  const [lines, setLines] = useState<Line[]>(() => contract?.items.map(({ servicePackageId, unitPrice }) => ({ servicePackageId, unitPrice })) ?? []);
   const total = lines.reduce((sum, l) => sum + l.unitPrice, 0);
   // null = not typed yet, so it follows 30% of the total; a typed deposit is never overwritten
   const [typedDeposit, setTypedDeposit] = useState<number | null>(null);
   const deposit = typedDeposit ?? Math.round(total * 0.3);
 
+  // What the customer paid above a lower new total goes back to them
+  const refund = contract ? Math.max(0, contract.paidAmount - total) : 0;
+
   const activePackages = packages.filter((p) => p.isActive);
+  // A package the contract already has stays as agreed, even when it was renamed, switched off or never linked
+  const options = new Map<string | null, { name: string; price: number }>(activePackages.map((p) => [p.id, p]));
+  contract?.items.forEach((i) => options.set(i.servicePackageId, { name: i.packageName, price: i.unitPrice }));
 
   useEffect(() => {
     if (isOpen) return;
@@ -42,38 +56,42 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
     setLines([]);
   }, [isOpen]);
 
-  const lineOf = (pkg: ServicePackage) => ({ servicePackageId: pkg.id, unitPrice: pkg.price });
+  const lineOf = (id: string | null): Line => ({ servicePackageId: id, unitPrice: options.get(id)!.price });
   // Start with the first package
   useEffect(() => {
-    if (isOpen && !lines.length && activePackages[0]) setLines([lineOf(activePackages[0])]);
+    if (isOpen && !lines.length && activePackages[0]) setLines([{ servicePackageId: activePackages[0].id, unitPrice: activePackages[0].price }]);
   }, [isOpen, activePackages, lines]);
 
-  const setLine = (index: number, line: (typeof lines)[number]) => setLines(lines.map((l, i) => (i === index ? line : l)));
+  const setLine = (index: number, line: Line) => setLines(lines.map((l, i) => (i === index ? line : l)));
   const addLine = () => {
-    const unused = activePackages.find((p) => !lines.some((l) => l.servicePackageId === p.id));
-    setLines([...lines, lineOf(unused ?? activePackages[0])]);
+    const ids = [...options.keys()];
+    setLines([...lines, lineOf(ids.find((id) => id && !lines.some((l) => l.servicePackageId === id)) ?? ids[0])]);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    if (deposit > total) {
+    if (!contract && deposit > total) {
       showToast('Tiền cọc không được lớn hơn tổng giá trị hợp đồng', 'error');
       return;
     }
     setSubmitting(true);
     try {
-      await contractsApi.create({
+      const input = {
         customerName: String(fd.get('customerName')),
         phone: String(fd.get('phone')),
         customerAddress: String(fd.get('customerAddress')),
         eventDate: String(fd.get('eventDate')),
         items: lines,
-        depositAmount: deposit,
         notes: String(fd.get('notes') || ''),
-      });
-      showToast('Đã tạo hợp đồng thành công!');
-      onCreated();
+      };
+      const saved = editing
+        ? await contractsApi.update(editing.contract.id, { ...input, version: editing.version, refundAmount: refund })
+        : await contractsApi.create({ ...input, depositAmount: deposit });
+      onSaved(saved);
+      // The link only stops working when something really changed
+      const linkDropped = editing?.shareExpiresAt && JSON.stringify(saved) !== JSON.stringify(editing.contract);
+      showToast(!editing ? 'Đã tạo hợp đồng thành công!' : linkDropped ? 'Đã cập nhật, link cũ ngừng hoạt động. Nhớ gửi lại link để khách xem và đồng ý bản mới.' : 'Đã cập nhật hợp đồng');
       onClose();
     } catch (err) {
       showToast(errorMessage(err), 'error');
@@ -83,7 +101,7 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Tạo Hợp Đồng Mới" width="max-w-xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={contract ? `Sửa Hợp Đồng ${contract.contractNumber}` : 'Tạo Hợp Đồng Mới'} width="max-w-xl">
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
           <h3 className="font-bold text-slate-900 text-sm flex items-center">
@@ -92,19 +110,19 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label required>Họ tên cô dâu / chú rể</Label>
-              <Input name="customerName" className="text-sm" required />
+              <Input name="customerName" defaultValue={contract?.customerName} maxLength={100} className="text-sm" aria-label="Họ tên" required />
             </div>
             <div>
               <Label required>Số Zalo / Điện thoại</Label>
-              <Input name="phone" type="tel" pattern="0[35789][0-9]{8}" className="text-sm" required />
+              <Input name="phone" defaultValue={contract?.phone} type="tel" aria-label="Số điện thoại" pattern="0[35789][0-9]{8}" className="text-sm" required />
             </div>
             <div className="col-span-2">
               <Label required>Địa chỉ</Label>
-              <Input name="customerAddress" maxLength={255} className="text-sm" aria-label="Địa chỉ" required />
+              <Input name="customerAddress" defaultValue={contract?.customerAddress ?? ''} maxLength={255} className="text-sm" aria-label="Địa chỉ" required />
             </div>
             <div className="col-span-2">
               <Label required>Ngày cưới</Label>
-              <Input name="eventDate" type="date" min={todayISO()} className="text-sm" aria-label="Ngày cưới" aria-describedby="event-date-hint" required />
+              <Input name="eventDate" type="date" defaultValue={contract?.eventDate ?? ''} min={contract ? undefined : todayISO()} className="text-sm" aria-label="Ngày cưới" aria-describedby="event-date-hint" required />
               <p id="event-date-hint" className="mt-1 text-xs text-slate-500">
                 Hợp đồng chỉ thuê đồ: nhập ngày sử dụng đồ.
               </p>
@@ -122,14 +140,14 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
               {lines.map((line, index) => (
                 <div key={index} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                   <Select
-                    value={line.servicePackageId}
-                    onChange={(e) => setLine(index, lineOf(activePackages.find((p) => p.id === e.target.value)!))}
+                    value={line.servicePackageId ?? ''}
+                    onChange={(e) => setLine(index, lineOf(e.target.value || null))}
                     className="text-sm w-full sm:flex-1 min-w-0"
                     aria-label={`Gói dịch vụ ${index + 1}`}
                   >
-                    {activePackages.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
+                    {[...options].map(([id, { name }]) => (
+                      <option key={id} value={id ?? ''}>
+                        {name}
                       </option>
                     ))}
                   </Select>
@@ -159,13 +177,13 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
                 <Plus size={16} className="mr-1" /> Thêm gói
               </button>
             )}
-            {!loadingPackages && !activePackages.length && (
+            {!loadingPackages && !options.size && (
               <p className="mt-1 text-xs text-rose-600">Chưa có gói dịch vụ đang bán. Hãy tạo gói ở mục Gói dịch vụ trước.</p>
             )}
           </div>
           <div>
             <Label>Ghi chú thêm (dịch vụ phát sinh)</Label>
-            <Textarea name="notes" rows={2} className="text-sm" />
+            <Textarea name="notes" defaultValue={contract?.notes} maxLength={1000} aria-label="Ghi chú" rows={2} className="text-sm" />
           </div>
         </div>
 
@@ -180,21 +198,36 @@ export function CreateContractModal({ isOpen, onClose, onCreated }: Props) {
                 {formatVND(total)}
               </p>
             </div>
-            <div>
-              <Label required>Tiền cọc đợt 1 (gợi ý 30%)</Label>
-              <Input
-                value={deposit.toLocaleString('vi-VN')}
-                onChange={(e) => setTypedDeposit(parseMoney(e.target.value))}
-                inputMode="numeric"
-                className="text-sm font-bold text-rose-700 border-rose-300"
-                required
-              />
-            </div>
+            {contract ? (
+              <div>
+                <p className="block text-xs font-medium text-slate-700 mb-1">Khách đã trả</p>
+                <p className="py-2 text-lg font-bold text-emerald-700">{formatVND(contract.paidAmount)}</p>
+              </div>
+            ) : (
+              <div>
+                <Label required>Tiền cọc đợt 1 (gợi ý 30%)</Label>
+                <Input
+                  value={deposit.toLocaleString('vi-VN')}
+                  onChange={(e) => setTypedDeposit(parseMoney(e.target.value))}
+                  inputMode="numeric"
+                  className="text-sm font-bold text-rose-700 border-rose-300"
+                  required
+                />
+              </div>
+            )}
           </div>
+          {refund > 0 && (
+            <label className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900">
+              <input type="checkbox" required className="mt-0.5 accent-rose-600" />
+              <span>
+                Tổng mới thấp hơn số khách đã trả. Xác nhận hoàn lại khách <strong>{formatVND(refund)}</strong>; hệ thống tự ghi phiếu chi "Hoàn tiền HĐ".
+              </span>
+            </label>
+          )}
         </div>
 
-        <Button type="submit" className="w-full py-3 rounded-xl font-bold shadow-md shadow-rose-200" loading={submitting} disabled={!activePackages.length}>
-          Lưu & Tạo Hợp Đồng
+        <Button type="submit" className="w-full py-3 rounded-xl font-bold shadow-md shadow-rose-200" loading={submitting} disabled={!lines.length}>
+          {contract ? 'Lưu thay đổi' : 'Lưu & Tạo Hợp Đồng'}
         </Button>
       </form>
     </Modal>

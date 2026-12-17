@@ -11,9 +11,10 @@ import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { accessLabel, PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
+import { formatDateTime } from '@/lib/format';
 import type { CreatedAccount, Permission, StudioRole, UserAccount } from '@/types';
 
-const formatLogin = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'Chưa đăng nhập');
+const formatLogin = (iso: string | null) => (iso ? formatDateTime(iso) : 'Chưa đăng nhập');
 
 /** FN-ADM-USER-01: Cài đặt → Tài khoản */
 export function AccountsSection() {

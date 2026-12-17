@@ -21,11 +21,11 @@ _Tên trong code_: `Lead`
 _Avoid_: Lead, khách tiềm năng (khi nói về bản ghi)
 
 **Customer Stage** ("Giai đoạn khách hàng"):
-Vị trí của Customer trong pipeline bán hàng: Mới hỏi → Đang tư vấn → Chờ cọc → Đang thực hiện → Đã hoàn thành. Customer ở "Đang thực hiện" khi có ít nhất một Contract đang có hiệu lực, và ở "Đã hoàn thành" khi mọi Contract của họ đều đã là Completed Contract.
+Vị trí của Customer trong pipeline bán hàng: Mới hỏi → Đang tư vấn → Chờ cọc → Đang thực hiện → Đã hoàn thành. Customer ở "Đang thực hiện" khi có ít nhất một Contract đang có hiệu lực, và ở "Đã hoàn thành" khi mọi Contract của họ đều đã là Completed Contract. Customer không chốt, hoặc mọi Contract đều bị hủy, thì "Đã mất" và không hiện trong pipeline.
 _Tên trong code_: `LeadStage`
 
 **Contract** ("Hợp đồng"):
-Thoả thuận dịch vụ giữa studio và một Customer cho một Service Package, có tổng giá trị và lịch thanh toán. Có hiệu lực từ khi nhận Deposit. Một Contract gồm nhiều Booking.
+Thoả thuận dịch vụ giữa studio và một Customer cho một hay nhiều Service Package, có tổng giá trị và lịch thanh toán. Có hiệu lực từ khi nhận Deposit. Một Contract gồm nhiều Booking.
 
 **Draft Contract** ("Hợp đồng nháp"):
 Contract đã soạn nhưng chưa có hiệu lực vì chưa nhận Deposit.
@@ -34,23 +34,29 @@ Contract đã soạn nhưng chưa có hiệu lực vì chưa nhận Deposit.
 Contract đã được thanh toán đủ (Paid in Full) và đã bàn giao xong mọi dịch vụ.
 _Avoid_: gọi một Contract là hoàn thành chỉ vì đã trả đủ tiền
 
+**Cancelled Contract** ("Hợp đồng đã hủy"):
+Contract bị dừng trước khi hoàn thành. Customer không còn nợ; phần đã thu mà không hoàn lại thì studio giữ.
+
 **Paid in Full** ("Đã thanh toán đủ"):
 Trạng thái thanh toán của một Contract khi Paid Amount bằng tổng giá trị. Đây không phải trạng thái hoàn thành của Contract.
 
 **Cash Entry** ("Phiếu thu/chi"):
-Một dòng thu hoặc chi trong sổ quỹ của studio. Khoản chi (ví dụ giặt ủi trang phục, tiền công cộng tác viên) không gắn với Contract nào.
+Một dòng thu hoặc chi trong sổ quỹ của studio. Khoản chi (ví dụ giặt ủi trang phục, tiền công cộng tác viên) không gắn với Contract nào, trừ Refund.
 _Tên trong code_: `PaymentTransaction`
 _Avoid_: Transaction
 
 **Payment** ("Khoản thanh toán"):
 Một Cash Entry loại thu gắn với một Contract.
 
+**Refund** ("Hoàn tiền"):
+Một Cash Entry loại chi gắn với một Contract, trả lại cho Customer một phần Paid Amount khi đổi gói hoặc hủy.
+
 **Deposit** ("Tiền cọc"):
 Đợt thanh toán đầu tiên của một Contract.
 _Avoid_: dùng "deposit" cho tổng số tiền đã thu
 
 **Paid Amount** ("Đã thu"):
-Tổng mọi khoản đã thu của một Contract, tính cả Deposit.
+Tổng mọi khoản đã thu của một Contract, tính cả Deposit, trừ đi các Refund.
 _Tên trong spec_: `deposit_amount` (đặt tên sai)
 
 **Service Package** ("Gói dịch vụ"):

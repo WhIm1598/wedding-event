@@ -12,7 +12,7 @@ export const dashboardApi = {
     const inUse = db.assets.filter((a) => a.category !== 'CAMERA_EQUIPMENT' && a.status === 'IN_USE').length;
     return delay({
       monthlyRevenue: { amount: 245_000_000, trendPercentage: 12.5, isIncrease: true },
-      activeContractsCount: { value: db.contracts.filter((c) => c.status !== 'COMPLETED').length, trendPercentage: 5, isIncrease: true },
+      activeContractsCount: { value: db.contracts.filter((c) => c.status === 'DEPOSITED' || c.status === 'IN_PROGRESS').length, trendPercentage: 5, isIncrease: true },
       pendingLeadsCount: { value: db.leads.filter((l) => l.stage === 'NEW_LEAD' || l.stage === 'IN_CONSULTATION').length, trendPercentage: 2, isIncrease: false },
       costumeRentalRate: { percentage: Math.round((inUse / assetsTotal) * 100), trendPercentage: 15, isIncrease: true },
     });

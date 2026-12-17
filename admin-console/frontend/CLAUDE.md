@@ -9,7 +9,7 @@ No state library, no form library, no test runner. Import alias `@/` = `src/`. U
 | `src/types/index.ts` | All domain types, mirroring the detailed spec JSON (enums = string unions, money = `number` VND, dates = ISO strings) |
 | `src/api/http.ts` | `http.get/post/put/patch/delete/download`, envelope unwrapping, Bearer token + single-flight refresh, `ApiError`, `errorMessage(err)` |
 | `src/api/<module>.api.ts` | One object per spec module (`bookingsApi`, `crmApi`, `contractsApi`, …; notifications/search/settings in `system.api.ts`) |
-| `src/api/mock/db.ts` | In-memory demo data (`db`), `delay()`, `nextId()`; dates relative to today. Shared mock rules: `applyMockPayment()` (contract payment, §1.6) , `syncCustomerStage()` (FN-ADM-CRM-03), `checkMockLogo()` (studio logo rule) and `mockNotify()` (shared or per-account notification) |
+| `src/api/mock/db.ts` | In-memory demo data (`db`), `delay()`, `nextId()`; dates relative to today. Shared mock rules: `applyMockPayment()` (contract payment, §1.6) , `syncCustomerStage()` (FN-ADM-CRM-03), `addContractEvent()` (contract history, CR-21), `checkMockLogo()` (studio logo rule) and `mockNotify()` (shared or per-account notification) |
 | `src/features/<module>/` | `XxxPage.tsx` + `components/` (modals, tables, slide-overs) for that screen |
 | `src/features/platform/` | `PlatformPage` (`/platform`, ROLE_PLATFORM_ADMIN only, own header, no `AppLayout`; `RequireAuth` sends this role there) — `platformApi` |
 | `src/features/public/` | Pages without login, outside `AppLayout`: `PublicContractPage` (`/c/:token`, the Zalo link; mock link `/c/demo`) |

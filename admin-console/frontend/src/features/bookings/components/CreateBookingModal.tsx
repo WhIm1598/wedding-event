@@ -28,7 +28,7 @@ export function CreateBookingModal({ isOpen, defaultDate, onClose, onCreated }: 
   const ownStaffId = can('BOOKING_VIEW_ALL') ? null : user?.staffId;
   const { data: packages = [] } = useAsync(() => packagesApi.list());
   const { data: contracts = [] } = useAsync(() => contractsApi.list());
-  const openContracts = contracts.filter((c) => c.status !== 'COMPLETED');
+  const openContracts = contracts.filter((c) => c.status !== 'COMPLETED' && c.status !== 'CANCELLED');
   // A booking from a contract takes the contract's customer, phone and package (FN-ADM-CRM-03)
   const [contractId, setContractId] = useState('');
   const [clientName, setClientName] = useState('');
