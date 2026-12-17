@@ -1,6 +1,7 @@
 import { env } from '@/config/env';
 import { isWithin, monthRange, todayISO, weekRange } from '@/lib/date';
 import { BOOKING_NEXT_STEPS } from '@/constants/labels';
+import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { db, delay, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, CreateBookingRequest } from '@/types';
@@ -46,8 +47,7 @@ export const bookingsApi = {
       status: 'UPCOMING',
       assignedStaff: db.staff.filter((s) => req.staffIds.includes(s.id)).map((s) => ({ id: s.id, name: s.name, role: s.position })),
       contractId: contract?.id ?? null,
-      // shortcut: the mock doesn't know who is signed in, so "Do bạn tạo" only shows against the real API
-      createdById: null,
+      createdById: (await authApi.me())?.id ?? null,
     };
     db.bookings.push(booking);
     return delay(booking);

@@ -19,7 +19,7 @@ interface Props {
   savingId?: string;
   /** Managers approve pending bookings; staff only see that it waits (CR-26) */
   canApprove: boolean;
-  /** The signed-in account, to mark bookings it created without being assigned */
+  /** The signed-in account, to mark bookings a staff member created without being assigned */
   userId?: string;
   staffId?: string | null;
 }
@@ -63,7 +63,7 @@ export function ScheduleList({ view, selectedDate, bookings, loading, onCreate, 
                 showDate={view !== 'day'}
                 saving={savingId === booking.id}
                 canApprove={canApprove}
-                createdByMeOnly={!!userId && booking.createdById === userId && !booking.assignedStaff.some((s) => s.id === staffId)}
+                createdByMeOnly={!canApprove && !!userId && booking.createdById === userId && !booking.assignedStaff.some((s) => s.id === staffId)}
                 onStatusChange={(status) => onStatusChange(booking, status)}
               />
             ))}
@@ -87,7 +87,8 @@ function BookingCard({ booking, showDate, saving, onStatusChange, canApprove, cr
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
   const pending = !canApprove && booking.status === 'UPCOMING';
-  const nextSteps = pending ? [] : BOOKING_NEXT_STEPS[booking.status];
+  // Staff move only bookings assigned to them; the backend answers 403 otherwise (FN-ADM-CAL-04)
+  const nextSteps = pending || createdByMeOnly ? [] : BOOKING_NEXT_STEPS[booking.status];
   return (
     <div className={`flex flex-col md:flex-row gap-4 md:gap-6 p-4 rounded-xl border hover:shadow-md transition-shadow bg-white relative overflow-hidden ${createdByMeOnly ? 'border-dashed border-slate-400' : 'border-slate-200'}`}>
       <div className="absolute left-0 top-0 bottom-0 w-1 bg-rose-500" />

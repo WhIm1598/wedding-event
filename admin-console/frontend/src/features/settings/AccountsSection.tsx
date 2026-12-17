@@ -22,8 +22,8 @@ export function AccountsSection() {
   const { data, loading, error, reload } = useAsync(() => usersApi.list({ size: 100 }));
   const [editing, setEditing] = useState<UserAccount | 'new' | null>(null);
   const [issued, setIssued] = useState<CreatedAccount | null>(null);
-  // Accounts from before CR-24 may still lack a profile
-  const unlinked = (data?.items ?? []).filter((u) => u.role === 'ROLE_STAFF' && !u.staffId);
+  // Accounts from before CR-24 may still lack a profile; locked ones don't need one
+  const unlinked = (data?.items ?? []).filter((u) => u.isActive && u.role === 'ROLE_STAFF' && !u.staffId);
 
   const resetPassword = async (u: UserAccount) => {
     if (!window.confirm(`Đặt lại mật khẩu cho ${u.name}? Mọi phiên đăng nhập của tài khoản sẽ kết thúc.`)) return;
