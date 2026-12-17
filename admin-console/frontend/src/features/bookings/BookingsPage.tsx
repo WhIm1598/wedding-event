@@ -15,6 +15,7 @@ import type { Booking, BookingProgressStatus, CalendarView } from '@/types';
 import { MonthCalendar } from './components/MonthCalendar';
 import { ScheduleList } from './components/ScheduleList';
 import { CreateBookingModal } from './components/CreateBookingModal';
+import { RejectBookingModal } from './components/RejectBookingModal';
 
 const VIEWS: Array<{ id: CalendarView; label: string }> = [
   { id: 'day', label: 'Ngày' },
@@ -37,11 +38,12 @@ export function BookingsPage() {
   const month = useAsync(() => bookingsApi.getCalendar('month', selectedDate), [selectedDate.slice(0, 7)]);
   const bookedDates = useMemo(() => new Set((month.data ?? []).map((b) => b.date)), [month.data]);
 
-  const handleCreated = () => {
+  const reload = () => {
     schedule.reload();
     month.reload();
   };
 
+  const [rejecting, setRejecting] = useState<Booking>();
   const [savingId, setSavingId] = useState<string>();
   const changeStatus = async (booking: Booking, status: BookingProgressStatus) => {
     setSavingId(booking.id);
@@ -98,6 +100,7 @@ export function BookingsPage() {
           loading={schedule.loading}
           onCreate={canCreate ? () => setCreateOpen(true) : undefined}
           onStatusChange={changeStatus}
+          onReject={setRejecting}
           savingId={savingId}
           canApprove={can('BOOKING_APPROVE')}
           userId={user?.id}
@@ -106,7 +109,8 @@ export function BookingsPage() {
       </div>
 
       {/* key: a fresh form (and contract list) on every open, so a closed draft never carries over */}
-      <CreateBookingModal key={isCreateOpen ? 'open' : 'closed'} isOpen={isCreateOpen} defaultDate={selectedDate} onClose={() => setCreateOpen(false)} onCreated={handleCreated} />
+      <CreateBookingModal key={isCreateOpen ? 'open' : 'closed'} isOpen={isCreateOpen} defaultDate={selectedDate} onClose={() => setCreateOpen(false)} onCreated={reload} />
+      {rejecting && <RejectBookingModal booking={rejecting} onClose={() => setRejecting(undefined)} onDone={reload} />}
     </div>
   );
 }

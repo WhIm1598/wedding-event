@@ -10,15 +10,19 @@ import com.weddingevent.common.domain.Contract;
 import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.ServicePackage;
 import com.weddingevent.common.domain.StaffMember;
+import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.domain.enums.Permission;
+import com.weddingevent.common.domain.enums.ReservationStatus;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
+import com.weddingevent.common.repository.AssetReservationRepository;
 import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.LeadRepository;
 import com.weddingevent.common.repository.ServicePackageRepository;
 import com.weddingevent.common.repository.StaffRepository;
+import com.weddingevent.common.repository.UserRepository;
 import com.weddingevent.common.util.VndFormatter;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,10 +36,11 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Smart booking calendar (FN-ADM-CAL-01 / 02 / 04). */
+/** Smart booking calendar (FN-ADM-CAL-01 / 02 / 04 / 05). */
 @Service
 public class BookingService {
 
@@ -79,21 +84,29 @@ public class BookingService {
     /** FN-ADM-CAL-04; cancelling goes through its own endpoint (FN-ADM-CAL-03) */
     public record UpdateStatusRequest(@NotNull BookingStatus status) {}
 
+    /** FN-ADM-CAL-05; the reason must fit in a notification next to the customer and type */
+    public record RejectBookingRequest(@NotBlank @Size(max = 200) String reason) {}
+
     private final BookingRepository bookings;
     private final StaffRepository staff;
     private final ServicePackageRepository packages;
     private final ContractRepository contracts;
     private final LeadRepository leads;
+    private final AssetReservationRepository reservations;
+    private final UserRepository users;
     private final NotificationService notifications;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, StaffRepository staff, ServicePackageRepository packages,
-            ContractRepository contracts, LeadRepository leads, NotificationService notifications, Clock clock) {
+            ContractRepository contracts, LeadRepository leads, AssetReservationRepository reservations, UserRepository users,
+            NotificationService notifications, Clock clock) {
         this.bookings = bookings;
         this.staff = staff;
         this.packages = packages;
         this.contracts = contracts;
         this.leads = leads;
+        this.reservations = reservations;
+        this.users = users;
         this.notifications = notifications;
         this.clock = clock;
     }
@@ -170,9 +183,17 @@ public class BookingService {
         b.setVenueAddress(req.venueAddress() == null || req.venueAddress().isBlank() ? null : req.venueAddress().trim());
         b.getStaff().addAll(assigned);
         b.setCreatedById(user.id());
+        boolean approved = CurrentUser.can(Permission.BOOKING_APPROVE);
+        if (approved) {
+            b.moveTo(BookingStatus.CONFIRMED);
+        }
         b = bookings.save(b);
-        notifications.notify("Lịch hẹn mới 📅", b.getCustomerName() + " - " + b.getType() + " lúc " + req.eventTime()
-                + " ngày " + VndFormatter.date(b.getEventDate()) + ".");
+        if (approved) {
+            notifications.notify("Lịch hẹn mới 📅", summary(b));
+        } else {
+            notifications.notifyUsers(users.findIdsAllowedTo(Permission.BOOKING_APPROVE, CurrentStudio.require()).stream(), user.id(),
+                    "Lịch hẹn chờ duyệt ⏳", summary(b));
+        }
         return BookingDto.of(b);
     }
 
@@ -185,24 +206,51 @@ public class BookingService {
         if (next == BookingStatus.UPCOMING || next == BookingStatus.CANCELLED) {
             throw AppException.invalidField("status", "Trạng thái phải là CONFIRMED, IN_PROGRESS hoặc COMPLETED");
         }
-        Booking b = bookings.findById(id).orElseThrow(() -> new ResourceNotFoundException("lịch hẹn", id));
+        Booking b = lock(id);
         boolean approver = CurrentUser.can(Permission.BOOKING_APPROVE);
         // UPCOMING -> IN_PROGRESS would skip the approval too (CR-26)
         if (!approver && b.getStatus() == BookingStatus.UPCOMING) {
             throw AppException.forbidden("FORBIDDEN", "Lịch hẹn đang chờ duyệt");
         }
-        boolean approving = b.getStatus() == BookingStatus.UPCOMING && next == BookingStatus.CONFIRMED;
+        boolean approving = b.getStatus() == BookingStatus.UPCOMING;
         if (!approver && b.getStaff().stream().noneMatch(s -> s.getId().equals(user.staffMemberId()))) {
             throw AppException.forbidden("FORBIDDEN", "Bạn chỉ cập nhật được lịch hẹn được phân công cho mình");
         }
         b.moveTo(next);
         if (approving) {
-            notifications.notify("Lịch hẹn đã duyệt ✅", b.getCustomerName() + " - " + b.getType() + " lúc "
-                    + b.getEventTime().format(HH_MM) + " ngày " + VndFormatter.date(b.getEventDate()) + ".");
+            notifyPeople(b, user, "Lịch hẹn đã duyệt ✅", summary(b));
         }
         if (next == BookingStatus.IN_PROGRESS && b.getContract() != null) {
             b.getContract().startWork();
         }
         return BookingDto.of(b);
+    }
+
+    /** FN-ADM-CAL-05: cancels a booking that still waits for approval and frees the assets held for it. */
+    @Transactional
+    public BookingDto reject(UUID id, String reason, CurrentUser user) {
+        Booking b = lock(id);
+        if (b.getStatus() != BookingStatus.UPCOMING) {
+            throw AppException.conflict("INVALID_STATUS_TRANSITION", "Chỉ từ chối được lịch hẹn đang chờ duyệt");
+        }
+        b.moveTo(BookingStatus.CANCELLED);
+        reservations.findByBookingIdAndStatus(id, ReservationStatus.CONFIRMED).forEach(r -> r.setStatus(ReservationStatus.CANCELLED));
+        notifyPeople(b, user, "Lịch hẹn bị từ chối ❌", summary(b) + " Lý do: " + reason.trim());
+        return BookingDto.of(b);
+    }
+
+    private Booking lock(UUID id) {
+        return bookings.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("lịch hẹn", id));
+    }
+
+    /** Whoever created the booking and whoever is assigned to it */
+    private void notifyPeople(Booking b, CurrentUser actor, String title, String description) {
+        Stream<UUID> assigned = users.findByStaffMemberIdIn(b.getStaff().stream().map(StaffMember::getId).toList()).stream().map(User::getId);
+        notifications.notifyUsers(Stream.concat(Stream.ofNullable(b.getCreatedById()), assigned), actor.id(), title, description);
+    }
+
+    private static String summary(Booking b) {
+        return b.getCustomerName() + " - " + b.getType() + " lúc " + b.getEventTime().format(HH_MM)
+                + " ngày " + VndFormatter.date(b.getEventDate()) + ".";
     }
 }

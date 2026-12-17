@@ -24,7 +24,7 @@ export const BOOKING_STATUS: LabelMap<BookingStatus> = {
 /** Next execution steps per status (spec §1.6, FN-ADM-CAL-04) with their button labels */
 export const BOOKING_NEXT_STEPS: Record<BookingStatus, Array<{ status: BookingProgressStatus; label: string }>> = {
   UPCOMING: [
-    { status: 'CONFIRMED', label: 'Xác nhận' },
+    { status: 'CONFIRMED', label: 'Duyệt' },
     { status: 'IN_PROGRESS', label: 'Bắt đầu' },
   ],
   CONFIRMED: [{ status: 'IN_PROGRESS', label: 'Bắt đầu' }],

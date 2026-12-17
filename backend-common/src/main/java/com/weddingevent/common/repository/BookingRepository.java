@@ -2,6 +2,7 @@ package com.weddingevent.common.repository;
 
 import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.enums.BookingStatus;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
@@ -10,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,6 +27,11 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             order by b.eventDate, b.eventTime""")
     List<Booking> findVisibleToStaffBetween(@Param("staffId") UUID staffId, @Param("userId") UUID userId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Row lock, so approving and rejecting at the same time can't both succeed (FN-ADM-CAL-05) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") UUID id);
 
     /** Names of staff already booked at the same date & time (FN-ADM-CAL-02 conflict check) */
     @Query("""

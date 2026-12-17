@@ -29,6 +29,9 @@ export const delay = <T>(value: T, ms = 300): Promise<T> =>
 let seq = 1000;
 export const nextId = (prefix: string): string => `${prefix}-${++seq}`;
 
+/** Without recipientId the whole studio sees it (FN-ADM-NOTI-01) */
+type MockNotification = AppNotification & { recipientId?: string };
+
 const staff: StaffMember[] = [
   { id: 'nv-01', code: 'NV-001', name: 'Tuấn Photo', position: 'Thợ Chụp Chính', phone: '0901234567', workStatus: 'WORKING', completedThisMonth: 12, accountEmail: null },
   { id: 'nv-02', code: 'NV-002', name: 'Hương Sale', position: 'Tư Vấn Viên', phone: '0987654321', workStatus: 'WORKING', completedThisMonth: 45, accountEmail: null },
@@ -110,7 +113,7 @@ export const db = {
     { id: 'n-1', title: 'Khách hàng tới hạn thanh toán 💰', description: 'Khách "Lê Hoàng C" tới hạn thanh toán đợt 2 (10.000.000đ). Hãy nhắn Zalo nhắc nhở.', createdAt: minutesAgo(10), read: false },
     { id: 'n-2', title: 'Trùng lịch trang phục 👗', description: 'Váy "Vera Wang" đang được xếp cho 2 khách vào cùng tuần. Vui lòng kiểm tra lại.', createdAt: minutesAgo(120), read: false },
     { id: 'n-3', title: 'Lịch chụp ngày mai 📸', description: 'Có lịch trình vào ngày mai. Đã nhắc thợ chụp chuẩn bị thiết bị chưa?', createdAt: minutesAgo(300), read: true },
-  ] as AppNotification[],
+  ] as MockNotification[],
 
   settings: {
     name: 'LUMIÈRE STUDIOS',
@@ -165,4 +168,12 @@ export function checkMockLogo(logo: string | null | undefined) {
   if (logo && (!LOGO.test(logo) || (logo.length - logo.indexOf(',') - 1) * 0.75 > MAX_LOGO_BYTES)) {
     throw new ApiError(400, 'BAD_REQUEST', 'Logo phải là ảnh PNG hoặc JPEG, tối đa 200 KB và 1024 px mỗi cạnh');
   }
+}
+
+/** A notification for the whole studio, or one for each of these accounts except whoever did it (FN-ADM-NOTI-01) */
+export function mockNotify(title: string, description: string, to?: { userIds: Array<string | null | undefined>; actorId?: string }) {
+  const recipients = to ? [...new Set(to.userIds)].filter((id): id is string => !!id && id !== to.actorId) : [undefined];
+  recipients.forEach((recipientId) =>
+    db.notifications.unshift({ id: nextId('n'), title, description, createdAt: new Date().toISOString(), read: false, recipientId }),
+  );
 }

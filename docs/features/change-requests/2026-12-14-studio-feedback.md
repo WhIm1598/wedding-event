@@ -299,8 +299,8 @@ Lý do:
   1. **Quyền theo tài khoản** (M): bảng quyền mới, kiểm quyền ở các API đang có, màn bật/tắt, ẩn menu và nút, test cho từng quyền.
   2. **Từ chối lịch và thông báo theo người nhận** (S–M).
 - **Rủi ro:** bật nhầm ô thì lộ doanh thu. Vì vậy hai mẫu đều tắt sẵn các quyền xem tiền của cả studio, và quyền mới thêm sau này mặc định tắt với tài khoản đã có.
-- **Tình trạng:** Phần 1 đã làm (2026-12-17, đặc tả v1.2.3, §1.5). Mẫu Leader giữ như bảng trên, bốn ô *(hỏi PO)* đang tắt. Việc "người có quyền duyệt tạo thì lịch được duyệt sẵn" làm cùng phần 2.
-- **Quyết định:** `[ ] Duyệt cả hai phần  [x] Chỉ phần 1  [ ] Bỏ  [ ] Sửa` — Ghi chú: duyệt phần 1 ngày 17/12; phần 2 chờ.
+- **Tình trạng:** Phần 1 đã làm (2026-12-17, đặc tả v1.2.3, §1.5). Mẫu Leader giữ như bảng trên, bốn ô *(hỏi PO)* đang tắt. Phần 2 đã làm (2026-12-17, đặc tả v1.2.4). Báo người nhận khách làm cùng CR-25. Thông báo chung vẫn dùng chung dấu "đã đọc" cho cả studio.
+- **Quyết định:** `[x] Duyệt cả hai phần  [ ] Chỉ phần 1  [ ] Bỏ  [ ] Sửa` — Ghi chú: duyệt phần 1 rồi phần 2 trong ngày 17/12.
 
 ### CR-23. Tùy chỉnh quyền cho từng tài khoản *(đã gộp vào CR-22)*
 
@@ -373,7 +373,7 @@ Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới l�
   - **Duyệt hoặc từ chối** gửi thông báo riêng cho người tạo và người được phân công. Phần gửi riêng làm trong CR-22; trước khi có CR-22 thì vẫn vào bảng tin chung.
   - Tài khoản chưa gắn hồ sơ: trang Lịch hiện thông báo "Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý", thay vì để trống không giải thích. CR-24 xử lý tận gốc.
 - **Độ lớn:** S.
-- **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2). Thông báo duyệt vẫn vào bảng tin chung; gửi riêng từng người chờ CR-22.
+- **Tình trạng:** Đã làm (2026-12-17, đặc tả v1.2.2). Duyệt hoặc từ chối gửi thông báo riêng từ CR-22 phần 2.
 - **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
 
 ### CR-27. Lịch sử dụng sản phẩm (trang phục, thiết bị)

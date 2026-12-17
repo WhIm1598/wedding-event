@@ -277,6 +277,8 @@ class StudioIsolationApiTest extends IntegrationTest {
         mvc.perform(authed(post("/api/v1/admin/bookings"), b.token()).content(json("""
                 {'clientName':'Khách B','type':'Thử váy','eventDate':'%s','eventTime':'09:00','staffIds':['%s']}
                 """.formatted(uniqueFutureDate(), staffA)))).andExpect(status().is4xxClientError());
+        mvc.perform(authed(post("/api/v1/admin/bookings/" + bookingA + "/reject"), b.token())
+                .content(json("{'reason':'Không phải lịch của B'}"))).andExpect(status().isNotFound());
         mvc.perform(authed(get("/api/v1/admin/search?q=" + phone), b.token())).andExpect(jsonPath("$.data.length()").value(0));
         mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + LocalDate.now()), b.token()))
                 .andExpect(jsonPath("$.data[?(@.id=='%s')]".formatted(bookingA)).isEmpty());

@@ -12,20 +12,29 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * One table, two audiences: {@code studioId} set is that studio team's feed (admin console, ADR-0001);
- * {@code recipientUserId} set is a mobile user's inbox (FN-NOTI-01). Always filter by one of the two.
+ * One table, two products. {@code studioId} set: the admin console (ADR-0001), for the whole studio team or, with
+ * {@code recipientUserId}, for one of its accounts (CR-22). {@code studioId} null: a mobile user's inbox (FN-NOTI-01).
  */
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
-    // ---- Studio team (admin console) ----
+    // ---- Admin console: the studio's shared notifications and the account's own ----
 
-    List<Notification> findTop30ByStudioIdOrderByCreatedAtDesc(UUID studioId);
+    @Query("""
+            select n from Notification n
+            where n.studioId = :studioId and (n.recipientUserId is null or n.recipientUserId = :userId)
+            order by n.createdAt desc limit 30""")
+    List<Notification> findLatestFor(@Param("studioId") UUID studioId, @Param("userId") UUID userId);
 
-    Optional<Notification> findByIdAndStudioId(UUID id, UUID studioId);
+    @Query("""
+            select n from Notification n
+            where n.id = :id and n.studioId = :studioId and (n.recipientUserId is null or n.recipientUserId = :userId)""")
+    Optional<Notification> findOneFor(@Param("id") UUID id, @Param("studioId") UUID studioId, @Param("userId") UUID userId);
 
     @Modifying
-    @Query("update Notification n set n.read = true where n.read = false and n.studioId = :studioId")
-    int markAllRead(@Param("studioId") UUID studioId);
+    @Query("""
+            update Notification n set n.read = true
+            where n.read = false and n.studioId = :studioId and (n.recipientUserId is null or n.recipientUserId = :userId)""")
+    int markAllRead(@Param("studioId") UUID studioId, @Param("userId") UUID userId);
 
     // ---- Mobile user inbox ----
 

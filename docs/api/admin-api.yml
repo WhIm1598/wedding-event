@@ -552,8 +552,9 @@ paths:
       operationId: createBooking
       summary: Create an appointment and assign staff
       description: |
-        Creates a booking with status `UPCOMING`, records the caller as its creator (`createdById`) and adds a
-        "Lịch hẹn mới" notification.
+        Records the caller as the booking's creator (`createdById`). A caller with `BOOKING_APPROVE` creates it already
+        approved (`CONFIRMED`, notification "Lịch hẹn mới 📅" for the whole studio); anyone else's waits as `UPCOMING`
+        and each active account with `BOOKING_APPROVE` gets its own "Lịch hẹn chờ duyệt ⏳" notification.
         Checks, in order: `eventDate` not before today (`400 BAD_REQUEST`); every `staffIds` entry exists
         (duplicates ignored, `400 STAFF_NOT_FOUND`); no assigned staff member already has another non-cancelled
         booking at exactly the same `eventDate` + `eventTime` (`409 STAFF_SCHEDULE_CONFLICT`, message lists the
@@ -660,9 +661,9 @@ paths:
         Moves the booking along the §1.6 state machine: `UPCOMING → CONFIRMED | IN_PROGRESS`,
         `CONFIRMED → IN_PROGRESS`, `IN_PROGRESS → COMPLETED`; anything else (including from `COMPLETED`/`CANCELLED`)
         is `409 INVALID_STATUS_TRANSITION`. `UPCOMING` and `CANCELLED` are not accepted here (`400 BAD_REQUEST`,
-        field `status`; cancelling is FN-ADM-CAL-03). Staff may only update bookings they are assigned to
-        (`403 FORBIDDEN`), and only an admin may move an `UPCOMING` booking (`403 FORBIDDEN` for staff, even when
-        assigned); the admin's `UPCOMING → CONFIRMED` adds a "Lịch hẹn đã duyệt ✅" notification. When a booking of a `DEPOSITED` contract goes `IN_PROGRESS`, the contract becomes
+        field `status`; cancelling is FN-ADM-CAL-03). Without `BOOKING_APPROVE` the caller may only update bookings they
+        are assigned to, and never an `UPCOMING` one (`403 FORBIDDEN`). Moving a booking out of `UPCOMING` sends its
+        creator and assigned staff, except the caller, a "Lịch hẹn đã duyệt ✅" notification. When a booking of a `DEPOSITED` contract goes `IN_PROGRESS`, the contract becomes
         `IN_PROGRESS`; a `DRAFT` contract is left as is.
       x-spec-function: FN-ADM-CAL-04
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
@@ -714,6 +715,69 @@ paths:
                 success: false
                 code: INVALID_STATUS_TRANSITION
                 message: Không thể chuyển lịch hẹn từ trạng thái CONFIRMED sang COMPLETED
+
+  /api/v1/admin/bookings/{id}/reject:
+    post:
+      tags: [bookings]
+      operationId: rejectBooking
+      summary: Reject a booking that waits for approval
+      description: |
+        Only an `UPCOMING` booking can be rejected, otherwise `409 INVALID_STATUS_TRANSITION`. It becomes `CANCELLED`, the
+        asset reservations held for it are cancelled, and its creator and assigned staff, except the caller, get a
+        "Lịch hẹn bị từ chối ❌" notification with the reason. The reason is not stored on the booking.
+      x-spec-function: FN-ADM-CAL-05
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: BOOKING_APPROVE
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Must not be blank.
+            example:
+              reason: Team đã kín lịch
+      responses:
+        '200':
+          description: The cancelled booking.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/BookingDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_STATUS_TRANSITION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                code: INVALID_STATUS_TRANSITION
+                message: Chỉ từ chối được lịch hẹn đang chờ duyệt
 
   # ---------------------------------------------------------------- packages
   /api/v1/admin/packages:
@@ -1809,7 +1873,7 @@ paths:
       tags: [staff]
       operationId: createStaffTask
       summary: Assign a task to a staff member
-      description: Creates an open task (`completed = false`). Blank `notes` are stored as null. Unknown staff member → `404 NOT_FOUND`.
+      description: Creates an open task (`completed = false`). Blank `notes` are stored as null. The staff member's login account, if any, gets a "Việc mới được giao 📝" notification. Unknown staff member → `404 NOT_FOUND`.
       x-spec-function: FN-ADM-STAFF-02
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       x-permission: TASK_MANAGE
@@ -2594,7 +2658,7 @@ paths:
       tags: [notifications]
       operationId: listNotifications
       summary: Latest notifications
-      description: The 30 most recent notifications, newest first. Shared by the whole team (no per-user recipients or read state).
+      description: The 30 most recent notifications the caller may see, newest first - the studio's shared ones (one read mark for the whole team) and those sent to the caller only.
       x-spec-function: FN-ADM-NOTI-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       responses:
@@ -2629,7 +2693,7 @@ paths:
       tags: [notifications]
       operationId: markNotificationRead
       summary: Mark a notification as read
-      description: Unknown id → `404 NOT_FOUND`. No request body; returns no `data`.
+      description: Unknown id, or a notification sent to someone else → `404 NOT_FOUND`. No request body; returns no `data`.
       x-spec-function: FN-ADM-NOTI-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       parameters:
@@ -2663,7 +2727,7 @@ paths:
       tags: [notifications]
       operationId: markAllNotificationsRead
       summary: Mark all notifications as read
-      description: No request body; returns no `data`.
+      description: The shared ones and the caller's own. No request body; returns no `data`.
       x-spec-function: FN-ADM-NOTI-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       responses:

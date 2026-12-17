@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.3  
+**Phiên bản:** 1.2.4  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -24,6 +24,7 @@
 | 1.2.1 | Tạo studio đầy đủ: FN-PLT-01 nhận `admins` (1–10 quản lý), thông tin hợp đồng tuỳ chọn và `logo`, trả `admins[]`; FN-PLT-02 sửa thêm `name`, `logo`; logo studio (PNG/JPEG ≤ 200 KB, migration V19) ở FN-ADM-SET-01, menu trái, PDF hợp đồng và FN-PUB-CONTR-01. Vẫn hai quyền trong studio. |
 | 1.2.2 | Góp ý studio đợt 1 (`docs/features/change-requests/2026-12-14-studio-feedback.md`: CR-26, CR-24, CR-20; CR-28 chỉ giao diện): lịch hẹn lưu người tạo (migration V20, `createdById`), nhân viên thấy lịch mình tạo và không tự duyệt lịch đang chờ (FN-ADM-CAL-01/02/04); `user.staffId` (FN-ADM-AUTH-01); tài khoản nhân viên luôn gắn hồ sơ nhân sự, `phone`, `staffCode`, `staffPosition` (FN-ADM-USER-01), `accountEmail` (FN-ADM-STAFF-01); sửa và xóa gói, mã lỗi `PACKAGE_IN_USE` (FN-ADM-PKG-01); hợp đồng giữ bản chụp danh sách quyền lợi (migration V21, FN-ADM-CONTR-01). |
 | 1.2.3 | **Phân quyền theo từng tài khoản** (CR-22 phần 1): tài khoản `ROLE_STAFF` có danh sách quyền riêng (`permissions`, bảng `user_permissions`, migration V22), Quản lý bật/tắt từng quyền; mẫu Leader và Nhân viên; §1.5 viết lại, `permissions` trong FN-ADM-USER-01 và FN-ADM-AUTH-01/03. Vẫn hai vai trò trong studio. |
+| 1.2.4 | **Duyệt lịch và thông báo theo người nhận** (CR-22 phần 2): lịch do người có quyền duyệt tạo thì được duyệt sẵn (FN-ADM-CAL-02), từ chối lịch kèm lý do (FN-ADM-CAL-05), thông báo riêng cho từng người (FN-ADM-NOTI-01), báo người được giao việc (FN-ADM-STAFF-02). Không đổi cấu trúc DB. |
 
 ---
 
@@ -138,7 +139,7 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `FINANCE_CREATE` | Ghi phiếu thu, chi (kể cả thu cho hợp đồng) | ✖ | ✖ |
 | `BOOKING_VIEW_ALL` | Xem lịch toàn studio; không có thì chỉ thấy lịch được phân công cho mình hoặc do mình tạo | ✔ | ✖ |
 | `BOOKING_CREATE` | Tạo lịch hẹn | ✔ | ✔ |
-| `BOOKING_APPROVE` | Duyệt lịch đang chờ và đổi trạng thái lịch của bất kỳ ai; không có thì chỉ đổi lịch của mình đã được duyệt (FN-ADM-CAL-04) | ✔ | ✖ |
+| `BOOKING_APPROVE` | Duyệt, từ chối lịch đang chờ (FN-ADM-CAL-05) và đổi trạng thái lịch của bất kỳ ai; không có thì chỉ đổi lịch của mình đã được duyệt (FN-ADM-CAL-04) | ✔ | ✖ |
 | `ASSET_CREATE` | Nhập món mới vào kho | ✔ | ✖ |
 | `ASSET_RESERVE` | Giữ lịch trang phục | ✔ | ✔ |
 | `STAFF_CREATE` | Thêm hồ sơ nhân sự | ✖ | ✖ |
@@ -858,7 +859,7 @@ flowchart LR
   * Nhân sự trùng khi đã được phân công một lịch khác (không `CANCELLED`) có cùng `eventDate` và `eventTime` → `409 STAFF_SCHEDULE_CONFLICT` kèm tên nhân sự bị trùng.
   * *(v1.1)* Chống race condition: khóa các dòng `staff_members` liên quan (`SELECT … FOR UPDATE`, theo thứ tự id) trước khi kiểm tra, để 2 request đồng thời không cùng lọt.
   * *(v1.1, tùy chọn)* Cài đặt `booking_slot_minutes` (mặc định null = so khớp giờ chính xác). Khi được đặt (ví dụ 120), trùng lịch khi khoảng `[time, time + slot)` giao nhau.
-* **Kết quả:** `status = UPCOMING`, lưu `created_by` = tài khoản tạo *(v1.2.2, migration V20; lịch cũ để `null`)*, tạo thông báo "Lịch hẹn mới". Trả 201 + `BookingDto` (thêm `createdById: "uuid|null"`). `eventDate` trước hôm nay → `400 BAD_REQUEST`.
+* **Kết quả:** *(v1.2.4)* người tạo có `BOOKING_APPROVE` → `status = CONFIRMED` (duyệt sẵn), thông báo chung "Lịch hẹn mới 📅"; không có → `status = UPCOMING`, thông báo riêng "Lịch hẹn chờ duyệt ⏳" cho mọi tài khoản đang hoạt động có quyền duyệt. Lưu `created_by` = tài khoản tạo *(v1.2.2, migration V20; lịch cũ để `null`)*. Trả 201 + `BookingDto` (thêm `createdById: "uuid|null"`). `eventDate` trước hôm nay → `400 BAD_REQUEST`.
 
 #### `FN-ADM-CAL-03: Sửa / Hủy Lịch Hẹn` 🆕
 * `PUT /api/v1/admin/bookings/{id}` (`ROLE_ADMIN`) — body như FN-ADM-CAL-02. Chạy lại kiểm tra trùng lịch **loại trừ chính lịch này**. Lịch `COMPLETED`/`CANCELLED` → `409 INVALID_STATUS_TRANSITION`.
@@ -867,9 +868,15 @@ flowchart LR
 
 #### `FN-ADM-CAL-04: Cập nhật trạng thái thực hiện` ✅
 * `PATCH /api/v1/admin/bookings/{id}/status` — `{ "status": "CONFIRMED|IN_PROGRESS|COMPLETED" }`, theo §1.6. Giá trị khác (`UPCOMING`, `CANCELLED` — hủy dùng FN-ADM-CAL-03) → `400 BAD_REQUEST` kèm lỗi trường `status`; lịch không tồn tại → `404`. Trả `BookingDto` đã cập nhật.
-* *(v1.2.2)* Lịch đang `UPCOMING` (chờ duyệt) chỉ người có `BOOKING_APPROVE` *(v1.2.3)* chuyển được: người khác chuyển sang bất kỳ trạng thái nào → `403 FORBIDDEN` "Lịch hẹn đang chờ duyệt". Duyệt (`UPCOMING → CONFIRMED`) tạo thông báo "Lịch hẹn đã duyệt ✅".
+* *(v1.2.2)* Lịch đang `UPCOMING` (chờ duyệt) chỉ người có `BOOKING_APPROVE` *(v1.2.3)* chuyển được: người khác chuyển sang bất kỳ trạng thái nào → `403 FORBIDDEN` "Lịch hẹn đang chờ duyệt". Duyệt (đưa lịch ra khỏi `UPCOMING`) gửi thông báo riêng "Lịch hẹn đã duyệt ✅" cho người tạo và người được phân công *(v1.2.4)*.
 * Không có `BOOKING_APPROVE` thì chỉ cập nhật lịch mình được phân công (nếu không → `403 FORBIDDEN`). Dùng trên điện thoại tại buổi chụp (UI tối giản, nút lớn).
 * Lịch đầu tiên của hợp đồng chuyển `IN_PROGRESS` → hợp đồng `DEPOSITED → IN_PROGRESS`.
+
+#### `FN-ADM-CAL-05: Từ chối lịch đang chờ duyệt` ✅ *(v1.2.4)*
+* `POST /api/v1/admin/bookings/{id}/reject` — `{ "reason": "Trùng lịch quay của team" }`, quyền `BOOKING_APPROVE`. `reason` bắt buộc, 1–200 ký tự.
+* Chỉ từ chối được lịch `UPCOMING`; trạng thái khác → `409 INVALID_STATUS_TRANSITION`. Lịch không tồn tại → `404`.
+* Lịch → `CANCELLED`, hủy các giữ lịch trang phục `CONFIRMED` gắn với lịch này, gửi thông báo riêng "Lịch hẹn bị từ chối ❌" kèm lý do cho người tạo và người được phân công. Trả `BookingDto`. Lý do chỉ nằm trong thông báo, không lưu ở lịch.
+* Duyệt và từ chối khóa dòng lịch hẹn: hai người bấm cùng lúc thì người sau nhận `409`.
 
 ---
 
@@ -1043,7 +1050,7 @@ flowchart LR
 
 #### `FN-ADM-STAFF-02: Giao việc (Admin)` ✅
 * `GET /api/v1/admin/staff/{staffId}/tasks`, `POST /api/v1/admin/staff/{staffId}/tasks` (`{ title ≤255, dueDate, notes ≤1000 }`), `PATCH /api/v1/admin/staff/tasks/{taskId}` (`{ "completed": true }`), `DELETE /api/v1/admin/staff/tasks/{taskId}` — `ROLE_ADMIN`.
-* Item: `{ id, staffId, title, dueDate, notes, completed }`. *(v1.1)* Giao việc tạo thông báo cho nhân sự được giao.
+* Item: `{ id, staffId, title, dueDate, notes, completed }`. *(v1.2.4)* Giao việc gửi thông báo riêng "Việc mới được giao 📝" cho tài khoản của nhân sự được giao (nếu có).
 
 #### `FN-ADM-STAFF-03: Tự phục vụ cho nhân viên (Staff Self-service)` 🆕
 * `GET /api/v1/admin/me/tasks?completed=false` — công việc của chính mình.
@@ -1054,7 +1061,8 @@ flowchart LR
 #### `FN-ADM-NOTI-01: Thông báo` ⚠️
 * `GET /api/v1/admin/notifications?page&size` → `[ { id, title, description, createdAt, read, link } ]`, mới nhất trước. *(v1.1)* phân trang + `link` (đường dẫn trong app, ví dụ `/contracts?id=...`) để bấm mở đúng màn hình.
 * `PATCH /api/v1/admin/notifications/{id}/read`, `PATCH /api/v1/admin/notifications/read-all`.
-* *(v1.1)* Thông báo có người nhận: `recipient_user_id` (null = mọi Admin). Nhân viên chỉ thấy thông báo gửi cho mình (lịch được phân công, việc được giao). Trạng thái đã đọc tính theo từng người.
+* *(v1.2.4)* Thông báo có người nhận: `recipient_user_id`, kèm `studio_id`. Để trống = thông báo chung của studio. Mỗi người thấy 30 thông báo mới nhất gồm thông báo chung và thông báo gửi riêng cho mình; đánh dấu đọc thông báo riêng của người khác → `404`. Trạng thái đọc của thông báo chung vẫn dùng chung cho cả studio.
+* *(v1.2.4)* Gửi riêng: lịch chờ duyệt (người có quyền duyệt), lịch được duyệt hoặc bị từ chối (người tạo và người được phân công), việc được giao (người nhận việc). Không gửi cho chính người vừa thao tác.
 * Sự kiện sinh thông báo: hợp đồng mới, thu tiền, tất toán, lịch hẹn mới/hủy, việc được giao, đợt sắp đến hạn/quá hạn, trả đồ trễ, khách chấp nhận hợp đồng online.
 
 #### `FN-ADM-SEARCH-01: Tìm kiếm toàn cục (Ctrl+K)` ⚠️

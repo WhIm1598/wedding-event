@@ -5,12 +5,15 @@ import com.weddingevent.admin.staff.StaffService.CreateTaskRequest;
 import com.weddingevent.admin.staff.StaffService.StaffDto;
 import com.weddingevent.admin.staff.StaffService.TaskDto;
 import com.weddingevent.admin.staff.StaffService.UpdateTaskRequest;
+import com.weddingevent.admin.security.CurrentUser;
 import com.weddingevent.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -53,8 +56,9 @@ public class StaffController {
     @PostMapping("/{staffId}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('TASK_MANAGE')")
-    public ApiResponse<TaskDto> createTask(@PathVariable UUID staffId, @Valid @RequestBody CreateTaskRequest req) {
-        return ApiResponse.ok(service.createTask(staffId, req), "Đã giao việc");
+    public ApiResponse<TaskDto> createTask(@PathVariable UUID staffId, @Valid @RequestBody CreateTaskRequest req,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok(service.createTask(staffId, req, CurrentUser.from(jwt)), "Đã giao việc");
     }
 
     @PatchMapping("/tasks/{taskId}")

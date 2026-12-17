@@ -1,6 +1,8 @@
 import { env } from '@/config/env';
+import { formatDate } from '@/lib/format';
+import { authApi } from './auth.api';
 import { http } from './http';
-import { db, delay, nextId } from './mock/db';
+import { db, delay, mockNotify, nextId } from './mock/db';
 import type { CreateStaffRequest, CreateTaskRequest, StaffMember, StaffTask } from '@/types';
 
 export const staffApi = {
@@ -26,10 +28,14 @@ export const staffApi = {
   },
 
   /** POST /admin/staff/{id}/tasks */
-  createTask(req: CreateTaskRequest): Promise<StaffTask> {
+  async createTask(req: CreateTaskRequest): Promise<StaffTask> {
     if (!env.useMock) return http.post(`/admin/staff/${req.staffId}/tasks`, req);
     const task: StaffTask = { ...req, id: nextId('t'), completed: false };
     db.tasks.push(task);
+    mockNotify('Việc mới được giao 📝', `${task.title} - hạn ${formatDate(task.dueDate)}.`, {
+      userIds: db.users.filter((u) => u.staffId === req.staffId).map((u) => u.id),
+      actorId: (await authApi.me())?.id,
+    });
     return delay(task);
   },
 

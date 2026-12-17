@@ -1,6 +1,8 @@
 package com.weddingevent.admin.staff;
 
+import com.weddingevent.admin.notification.NotificationService;
 import com.weddingevent.admin.security.CurrentStudio;
+import com.weddingevent.admin.security.CurrentUser;
 import com.weddingevent.admin.support.DateRange;
 import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.StaffTask;
@@ -15,6 +17,7 @@ import com.weddingevent.common.repository.StaffTaskRepository;
 import com.weddingevent.common.repository.UserRepository;
 import com.weddingevent.common.support.CodeGenerator.Code;
 import com.weddingevent.common.support.CodeGenerator;
+import com.weddingevent.common.util.VndFormatter;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -58,15 +61,17 @@ public class StaffService {
     private final StaffTaskRepository tasks;
     private final BookingRepository bookings;
     private final UserRepository users;
+    private final NotificationService notifications;
     private final CodeGenerator codes;
     private final Clock clock;
 
     public StaffService(StaffRepository staff, StaffTaskRepository tasks, BookingRepository bookings, UserRepository users,
-            CodeGenerator codes, Clock clock) {
+            NotificationService notifications, CodeGenerator codes, Clock clock) {
         this.staff = staff;
         this.tasks = tasks;
         this.bookings = bookings;
         this.users = users;
+        this.notifications = notifications;
         this.codes = codes;
         this.clock = clock;
     }
@@ -103,12 +108,14 @@ public class StaffService {
     }
 
     @Transactional
-    public TaskDto createTask(UUID staffId, CreateTaskRequest req) {
+    public TaskDto createTask(UUID staffId, CreateTaskRequest req, CurrentUser user) {
         StaffTask t = new StaffTask();
         t.setStaffMember(requireStaff(staffId));
         t.setTitle(req.title().trim());
         t.setDueDate(req.dueDate());
         t.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().trim());
+        notifications.notifyUsers(users.findByStaffMemberId(staffId).map(User::getId).stream(), user.id(),
+                "Việc mới được giao 📝", t.getTitle() + " - hạn " + VndFormatter.date(t.getDueDate()) + ".");
         return TaskDto.of(tasks.save(t));
     }
 
