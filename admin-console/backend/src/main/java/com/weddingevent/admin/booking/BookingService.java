@@ -195,8 +195,8 @@ public class BookingService {
         }
         b.moveTo(next);
         if (approving) {
-            notifications.notify("Lịch hẹn đã duyệt ✅", b.getCustomerName() + " - " + b.getType() + " ngày "
-                    + VndFormatter.date(b.getEventDate()) + ".");
+            notifications.notify("Lịch hẹn đã duyệt ✅", b.getCustomerName() + " - " + b.getType() + " lúc "
+                    + b.getEventTime().format(HH_MM) + " ngày " + VndFormatter.date(b.getEventDate()) + ".");
         }
         if (next == BookingStatus.IN_PROGRESS && b.getContract() != null) {
             b.getContract().startWork();

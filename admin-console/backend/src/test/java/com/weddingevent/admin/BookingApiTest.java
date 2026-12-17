@@ -2,6 +2,7 @@ package com.weddingevent.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -338,7 +339,7 @@ class BookingApiTest extends IntegrationTest {
 
         moveBooking(admin, id, "CONFIRMED");
         mvc.perform(authed(get("/api/v1/admin/notifications"), admin))
-                .andExpect(jsonPath("$.data[*].title", hasItem("Lịch hẹn đã duyệt ✅")));
+                .andExpect(jsonPath("$.data[?(@.title=='Lịch hẹn đã duyệt ✅')].description", hasItem(containsString("Chờ Duyệt - Chụp Pre-wedding lúc 08:00 ngày"))));
         moveBooking(staff, id, "IN_PROGRESS");
     }
 

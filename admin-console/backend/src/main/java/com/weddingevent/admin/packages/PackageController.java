@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,7 +79,7 @@ public class PackageController {
         return ApiResponse.ok(PackageDto.of(packages.save(p)), "Đã tạo gói dịch vụ");
     }
 
-    /** Signed contracts keep the package name and price they copied when signed */
+    /** Existing contracts keep the name, price and benefits they copied when created */
     @PutMapping("/{id}")
     @PreAuthorize(ADMIN)
     @Transactional
@@ -95,10 +96,19 @@ public class PackageController {
     public ApiResponse<Void> delete(@PathVariable UUID id) {
         ServicePackage p = studioPackage(id);
         if (contracts.existsByServicePackageId(id) || bookings.existsByServicePackageId(id)) {
-            throw AppException.conflict("PACKAGE_IN_USE", "Gói đã dùng trong hợp đồng hoặc lịch hẹn, chỉ có thể tắt");
+            throw inUse();
         }
         packages.delete(p);
+        try {
+            packages.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw inUse(); // a concurrent request used the package after the check above
+        }
         return ApiResponse.ok(null, "Đã xóa gói dịch vụ");
+    }
+
+    private static AppException inUse() {
+        return AppException.conflict("PACKAGE_IN_USE", "Gói đã dùng trong hợp đồng hoặc lịch hẹn, chỉ có thể tắt");
     }
 
     private ServicePackage studioPackage(UUID id) {

@@ -82,7 +82,7 @@ export function BookingsPage() {
 
       {!isAdmin && !user?.staffId && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý để thấy lịch được phân công.
+          Tài khoản của bạn chưa gắn hồ sơ nhân sự, hãy báo Quản lý gắn giúp rồi tải lại trang để thấy lịch được phân công.
         </div>
       )}
 

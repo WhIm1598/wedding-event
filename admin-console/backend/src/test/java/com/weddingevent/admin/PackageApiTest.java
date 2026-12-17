@@ -9,11 +9,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** FN-ADM-PKG-01 edit and delete (CR-20) */
 class PackageApiTest extends IntegrationTest {
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PlatformTransactionManager transactions;
 
     private String newPackage(String admin) throws Exception {
         String created = body(post("/api/v1/admin/packages").content(json("""
@@ -104,5 +117,34 @@ class PackageApiTest extends IntegrationTest {
         mvc.perform(authed(delete("/api/v1/admin/packages/" + byBooking), admin))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PACKAGE_IN_USE"));
+    }
+
+    /** The contract commits after the delete's own check; the foreign key then refuses the delete */
+    @Test
+    void packageTakenWhileBeingDeletedIsReportedAsInUse() throws Exception {
+        String admin = adminToken();
+        String pkg = newPackage(admin);
+        String contract = read(body(post("/api/v1/admin/contracts").content(json("""
+                {'customerName':'Khách Cùng Lúc','phone':'%s','servicePackageId':'%s','totalAmount':10000000,'depositAmount':0}
+                """.formatted(uniquePhone(), newPackage(admin)))), admin), "$.data.id");
+
+        CompletableFuture<String> deleted = new TransactionTemplate(transactions).execute(tx -> {
+            jdbc.update("update contracts set service_package_id = ? where id = ?", UUID.fromString(pkg), UUID.fromString(contract));
+            CompletableFuture<String> call = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return body(delete("/api/v1/admin/packages/" + pkg), admin);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            // Commit only once the delete waits for this row
+            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            while (jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) == 0) {
+                assertThat(System.nanoTime()).as("the delete never waited").isLessThan(deadline);
+            }
+            return call;
+        });
+
+        assertThat(read(deleted.get(10, TimeUnit.SECONDS), "$.code")).isEqualTo("PACKAGE_IN_USE");
     }
 }

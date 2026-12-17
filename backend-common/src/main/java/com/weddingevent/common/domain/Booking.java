@@ -60,11 +60,11 @@ public class Booking extends StudioOwnedEntity {
             inverseJoinColumns = @JoinColumn(name = "staff_member_id"))
     private Set<StaffMember> staff = new LinkedHashSet<>();
 
-    /** The customer this appointment is for; null only for legacy rows (FN-ADM-CRM-03) */
     /** Account that created the booking (CR-26); staff see bookings they created even when not assigned */
     @Column(name = "created_by")
     private UUID createdById;
 
+    /** The customer this appointment is for; null only for legacy rows (FN-ADM-CRM-03) */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lead_id")
     private Lead lead;

@@ -18,7 +18,7 @@ export const packagesApi = {
     return delay(pkg);
   },
 
-  /** PUT /admin/packages/{id} — signed contracts keep the name and price they copied (FN-ADM-PKG-01) */
+  /** PUT /admin/packages/{id} — existing contracts keep the name, price and benefits they copied (FN-ADM-PKG-01) */
   update(id: string, req: CreatePackageRequest): Promise<ServicePackage> {
     if (!env.useMock) return http.put(`/admin/packages/${id}`, req);
     const pkg = db.packages.find((p) => p.id === id);
