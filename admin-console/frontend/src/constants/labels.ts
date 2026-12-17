@@ -69,7 +69,7 @@ export const LEAD_STAGES: Array<{ id: LeadStage; label: string }> = [
 /** Shown on the board only when asked for (§1.6) */
 export const LOST_STAGE: (typeof LEAD_STAGES)[number] = { id: 'LOST', label: 'Đã mất' };
 
-export const BOOKING_TYPES = ['Chụp Pre-wedding', 'Chụp Phóng sự cưới', 'Thử Váy / Vest', 'Lễ Ăn Hỏi', 'Tư vấn hợp đồng'];
+export const BOOKING_TYPES = ['Chụp Pre-wedding', 'Chụp Phóng sự cưới', 'Thử Váy / Vest', 'Lễ Ăn Hỏi', 'Ngày Cưới', 'Tư vấn hợp đồng'];
 export const PACKAGE_TYPES = ['Trọn gói', 'Pre-wedding', 'Ngày Cưới / Lễ', 'Lễ Ăn Hỏi'];
 export const STAFF_POSITIONS = ['Thợ Chụp Chính', 'Thợ Phụ / Ánh Sáng', 'Thợ Quay Phim', 'Chuyên Viên Trang Điểm', 'Tư Vấn Viên'];
 /** The backend books contract money under these two */

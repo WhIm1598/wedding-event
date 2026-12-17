@@ -84,7 +84,8 @@ export const db = {
   packages,
 
   bookings: [
-    { id: 'bk-101', date: today, time: '09:00', clientName: 'Lan & Hoàng', phone: '0901112222', type: 'Chụp Pre-wedding', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'IN_PROGRESS', assignedStaff: [ref('nv-01')], contractId: 'hd-102' },
+    { id: 'bk-101', date: today, time: '09:00', clientName: 'Lan & Hoàng', phone: '0901112222', type: 'Chụp Pre-wedding', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'IN_PROGRESS', assignedStaff: [ref('nv-01')], contractId: 'hd-102', contractNumber: 'HD-102' },
+    { id: 'bk-106', date: addDays(today, 12), time: '10:00', clientName: 'Nguyễn Thị Lan', phone: '0901112222', type: 'Thử Váy / Vest', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'UPCOMING', assignedStaff: [ref('nv-02')], contractId: 'hd-102', contractNumber: 'HD-102' },
     { id: 'bk-102', date: today, time: '11:30', clientName: 'Mai & Huy', type: 'Thử Váy / Vest', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'UPCOMING', assignedStaff: [ref('nv-02')] },
     { id: 'bk-103', date: addDays(today, 1), time: '14:00', clientName: 'Linh & Tuấn', type: 'Lễ Ăn Hỏi', packageName: 'Gói Lễ Ăn Hỏi', status: 'UPCOMING', assignedStaff: [ref('nv-03')] },
     { id: 'bk-104', date: addDays(today, 2), time: '08:00', clientName: 'Trang & Hiếu', type: 'Chụp Pre-wedding', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'CONFIRMED', assignedStaff: [ref('nv-01'), ref('nv-04')] },

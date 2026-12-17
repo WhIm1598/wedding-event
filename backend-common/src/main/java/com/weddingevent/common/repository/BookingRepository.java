@@ -17,16 +17,20 @@ import org.springframework.data.repository.query.Param;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
-    @EntityGraph(attributePaths = {"staff", "servicePackage"})
+    @EntityGraph(attributePaths = {"staff", "servicePackage", "contract"})
     List<Booking> findByEventDateBetweenOrderByEventDateAscEventTimeAsc(LocalDate from, LocalDate to);
 
-    @EntityGraph(attributePaths = {"staff", "servicePackage"})
+    @EntityGraph(attributePaths = {"staff", "servicePackage", "contract"})
     @Query("""
             select distinct b from Booking b left join b.staff s
             where (s.id = :staffId or b.createdById = :userId) and b.eventDate between :from and :to
             order by b.eventDate, b.eventTime""")
     List<Booking> findVisibleToStaffBetween(@Param("staffId") UUID staffId, @Param("userId") UUID userId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** The contract's sessions, cancelled ones too (CR-15) */
+    @EntityGraph(attributePaths = {"staff", "servicePackage", "contract"})
+    List<Booking> findByContractIdOrderByEventDateAscEventTimeAsc(UUID contractId);
 
     /** Row lock, so approving and rejecting at the same time can't both succeed (FN-ADM-CAL-05) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

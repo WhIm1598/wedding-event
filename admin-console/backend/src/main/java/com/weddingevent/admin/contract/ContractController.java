@@ -56,10 +56,10 @@ public class ContractController {
         return ApiResponse.ok(service.create(req), "Đã tạo hợp đồng");
     }
 
-    /** With the customer's payments and the history (CR-21); open to every account of the studio */
+    /** With the customer's payments, the history (CR-21) and the sessions (CR-15); open to every account of the studio */
     @GetMapping("/{id}")
-    public ApiResponse<ContractDetailDto> detail(@PathVariable UUID id) {
-        return ApiResponse.ok(service.detail(id));
+    public ApiResponse<ContractDetailDto> detail(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok(service.detail(id, CurrentUser.from(jwt)));
     }
 
     @PutMapping("/{id}")

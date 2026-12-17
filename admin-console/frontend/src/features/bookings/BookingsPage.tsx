@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { bookingsApi } from '@/api/bookings.api';
+import { contractsApi } from '@/api/contracts.api';
 import { errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
@@ -9,9 +10,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BOOKING_STATUS } from '@/constants/labels';
-import { todayISO } from '@/lib/date';
+import { isWithin, monthRange, todayISO, weekRange } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import type { Booking, BookingProgressStatus, CalendarView } from '@/types';
+import { ContractDetailPanel } from '@/features/contracts/ContractDetailPanel';
 import { MonthCalendar } from './components/MonthCalendar';
 import { ScheduleList } from './components/ScheduleList';
 import { CreateBookingModal } from './components/CreateBookingModal';
@@ -38,9 +40,17 @@ export function BookingsPage() {
   const month = useAsync(() => bookingsApi.getCalendar('month', selectedDate), [selectedDate.slice(0, 7)]);
   const bookedDates = useMemo(() => new Set((month.data ?? []).map((b) => b.date)), [month.data]);
 
+  // CR-15: the wedding day of every contract is marked, even with nothing scheduled yet
+  const contracts = useAsync(() => contractsApi.list());
+  const weddings = (contracts.data ?? []).filter((c) => c.eventDate && c.status !== 'CANCELLED');
+  const weddingDates = new Set(weddings.map((c) => c.eventDate!));
+  const range: [string, string] = view === 'day' ? [selectedDate, selectedDate] : view === 'week' ? weekRange(selectedDate) : monthRange(selectedDate);
+  const [openContractId, setOpenContractId] = useState<string>();
+
   const reload = () => {
     schedule.reload();
     month.reload();
+    contracts.reload();
   };
 
   const [rejecting, setRejecting] = useState<Booking>();
@@ -92,11 +102,13 @@ export function BookingsPage() {
       )}
 
       <div className="flex flex-col lg:flex-row gap-6 flex-1">
-        <MonthCalendar selectedDate={selectedDate} bookedDates={bookedDates} onSelect={setSelectedDate} />
+        <MonthCalendar selectedDate={selectedDate} bookedDates={bookedDates} weddingDates={weddingDates} onSelect={setSelectedDate} />
         <ScheduleList
           view={view}
           selectedDate={selectedDate}
           bookings={schedule.data ?? []}
+          weddings={weddings.filter((c) => isWithin(c.eventDate!, range))}
+          onOpenContract={setOpenContractId}
           loading={schedule.loading}
           onCreate={canCreate ? () => setCreateOpen(true) : undefined}
           onStatusChange={changeStatus}
@@ -108,8 +120,8 @@ export function BookingsPage() {
         />
       </div>
 
-      {/* key: a fresh form (and contract list) on every open, so a closed draft never carries over */}
-      <CreateBookingModal key={isCreateOpen ? 'open' : 'closed'} isOpen={isCreateOpen} defaultDate={selectedDate} onClose={() => setCreateOpen(false)} onCreated={reload} />
+      {isCreateOpen && <CreateBookingModal defaultDate={selectedDate} onClose={() => setCreateOpen(false)} onCreated={reload} />}
+      {openContractId && <ContractDetailPanel contractId={openContractId} onClose={() => setOpenContractId(undefined)} onChanged={reload} />}
       {rejecting && <RejectBookingModal booking={rejecting} onClose={() => setRejecting(undefined)} onDone={reload} />}
     </div>
   );

@@ -318,4 +318,39 @@ class ContractDetailApiTest extends IntegrationTest {
         cancel(draft, 0).andExpect(status().isOk());
         assertThat(leadStage(admin, lead)).isEqualTo("COMPLETED");
     }
+
+    private String session(String token, String contractId, LocalDate date, String time) throws Exception {
+        return read(body(post("/api/v1/admin/bookings").content(json("""
+                {'clientName':'Phạm Thu Hà','type':'Thử Váy / Vest','contractId':'%s','eventDate':'%s','eventTime':'%s'}
+                """.formatted(contractId, date, time))), token), "$.data.id");
+    }
+
+    /** CR-15 */
+    @Test
+    void theDetailListsTheContractsSessionsByDateAndTime() throws Exception {
+        String id = createContract(admin, uniquePhone(), 10_000_000, 0);
+        createContractBooking(admin, createContract(admin, uniquePhone(), 10_000_000, 0));
+        LocalDate day = uniqueFutureDate();
+        String late = session(admin, id, day, "14:00");
+        String next = session(admin, id, day.plusDays(1), "08:00");
+        String early = session(admin, id, day, "09:00");
+        sql.update("update bookings set status = 'CANCELLED' where id = ?", UUID.fromString(next));
+
+        String detail = detail(id);
+        assertThat(JsonPath.<List<String>>read(detail, "$.data.bookings[*].id")).containsExactly(early, late, next);
+        assertThat(read(detail, "$.data.bookings[2].status")).isEqualTo("CANCELLED");
+        String number = read(detail, "$.data.contract.contractNumber");
+        assertThat(read(body(get("/api/v1/admin/bookings/calendar?view=day&date=" + day), admin), "$.data[0].contractNumber")).isEqualTo(number);
+    }
+
+    /** CR-15: the contract doesn't open up a calendar the caller may not see */
+    @Test
+    void withoutBookingViewAllTheDetailListsOnlyTheCallersSessions() throws Exception {
+        String id = createContract(admin, uniquePhone(), 10_000_000, 0);
+        LocalDate day = uniqueFutureDate();
+        session(admin, id, day, "09:00");
+        String own = session(staffToken(), id, day, "14:00");
+
+        assertThat(JsonPath.<List<String>>read(body(get(CONTRACTS + id), staffToken()), "$.data.bookings[*].id")).containsExactly(own);
+    }
 }

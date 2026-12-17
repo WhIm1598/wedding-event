@@ -112,7 +112,7 @@ Lý do:
   - Lịch trả thêm `contractNumber` và các mốc ngày cưới.
   - Không đổi cách kiểm tra trùng lịch.
 - **Độ lớn:** M.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: làm xong 17/12/2026 (đặc tả v1.2.8). Người không có quyền "Xem lịch toàn studio" chỉ thấy các buổi của mình trong tab Lịch trình, nhưng thấy ngày cưới của mọi hợp đồng (như danh sách hợp đồng hiện nay).
 
 ### CR-16. Dữ liệu demo dựng từ file mẫu
 
