@@ -127,7 +127,7 @@ Lý do:
   - Dữ liệu đưa vào **cả hai nơi**: dữ liệu mock của web và một script SQL hoặc API để nạp vào bản deploy demo. Script nạp lại được và không đụng dữ liệu thật.
 - **Cần PO xác nhận:** "file dự án mẫu" là file Excel master plan đã có, hay là một hợp đồng hoặc dự án thật khác của studio? Nếu là file khác, xin gửi kèm.
 - **Độ lớn:** S. Nên làm sau CR-01, CR-14 và CR-15 để demo được đủ tính năng mới.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: dùng file Excel master plan đã có.
 
 ### CR-17. Danh bạ nhà cung cấp
 
@@ -170,7 +170,7 @@ Lý do:
   - **(b) Tài khoản khách** đăng nhập web admin với vai trò chỉ xem. Phải làm thêm đăng nhập, quên mật khẩu, cấp tài khoản cho từng khách và chặn quyền rất kỹ. Lớn hơn khoảng gấp đôi, trong khi khách ít muốn nhớ mật khẩu.
   - **(c) Hiện trong app WedPlanner** (CR-13 cũ). Tốt nhất về lâu dài, nhưng cần ghép tài khoản và chờ app mobile mở lại.
 - **Độ lớn:** M với cách (a). Phần thanh toán theo đợt cần FN-ADM-FIN-02 (lịch 3 đợt, chưa làm); nếu chưa có thì chỉ hiện tổng đã trả và còn lại.
-- **Quyết định:** `[ ] Duyệt (a) link Zalo  [ ] Duyệt (b) tài khoản khách  [ ] Để sau` — Ghi chú:
+- **Quyết định:** `[x] Duyệt (a) link Zalo  [ ] Duyệt (b) tài khoản khách  [ ] Để sau` — Ghi chú: chủ dự án chốt 18/12/2026. Làm xong 18/12/2026 (đặc tả v1.2.10). Trang lấy dữ liệu mới mỗi lần mở, nên lịch đổi thì khách chỉ cần mở lại link, không phải gửi lại Zalo. Chưa có hạn từng đợt (FN-ADM-FIN-02), nên trạng thái đợt là Đã trả / Trả một phần / Chưa trả, chưa có "Sắp đến hạn / Quá hạn".
 
 ### CR-19. Nhập kho từ file Excel / CSV
 
@@ -189,7 +189,7 @@ Lý do:
   - **CSV** (Excel có "Lưu thành CSV UTF-8"): không cần thêm thư viện. Đề xuất làm trước.
   - **.xlsx trực tiếp:** cần thêm một thư viện đọc Excel (thay đổi dependency, phải được duyệt riêng). Khoảng +S.
 - **Độ lớn:** S (chỉ CSV) · M (cả .xlsx).
-- **Quyết định:** `[ ] Duyệt CSV  [ ] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú:
+- **Quyết định:** `[ ] Duyệt CSV  [x] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú: chủ dự án chốt 18/12/2026, đồng ý thêm thư viện đọc Excel.
 
 ### CR-20. Sửa gói dịch vụ
 
@@ -354,7 +354,7 @@ Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới l�
     - Nút theo giai đoạn: "Tạo hợp đồng" (điền sẵn khách), "Đặt lịch".
   - **Giao khách cho team:** khi chuyển khách sang "Đang thực hiện", chọn Leader nhận. Leader nhận thông báo kèm địa điểm và yêu cầu của khách. Đây là đúng quy trình người gửi mô tả ở YC 10.
 - **Độ lớn:** M.
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú (nhân viên thấy toàn bộ hay chỉ khách của mình?):
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: nhân viên thấy toàn bộ pipeline, có lọc "Khách của tôi".
 
 ### CR-26. Lỗi: lịch nhân viên tạo không hiện trên lịch của họ
 

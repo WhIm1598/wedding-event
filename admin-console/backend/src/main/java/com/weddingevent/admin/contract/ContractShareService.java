@@ -10,7 +10,6 @@ import com.weddingevent.admin.staff.StaffService;
 import com.weddingevent.admin.zalo.ZaloOaClient.ZaloException;
 import com.weddingevent.admin.zalo.ZaloOaClient;
 import com.weddingevent.admin.zalo.ZaloOaTokens;
-import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.Contract;
 import com.weddingevent.common.domain.StudioSettings;
 import com.weddingevent.common.domain.enums.BookingStatus;
@@ -31,6 +30,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContractShareService {
 
     static final Duration LINK_LIFETIME = Duration.ofDays(30);
+    private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
     /** Zalo OA API: access token invalid or expired */
     private static final int ZALO_INVALID_ACCESS_TOKEN = -124;
 
@@ -62,9 +63,14 @@ public class ContractShareService {
 
     public record PublicItemDto(String packageName, List<String> features, BigDecimal unitPrice) {}
 
+    /** CR-18: a session as the customer sees it, without the staff working it */
+    public record PublicSessionDto(LocalDate date, String time, String type, String address,
+            BookingStatus status) {}
+
     public record PublicContractDto(String contractNumber, PublicStudioDto studio, String customerName, String phone,
             List<PublicItemDto> items, BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount,
-            List<Installment> installments, LocalDate eventDate, ContractStatus status, Instant acceptedAt) {}
+            List<Installment> installments, LocalDate eventDate, ContractStatus status, Instant acceptedAt,
+            List<PublicSessionDto> sessions) {}
 
     private final ContractRepository contracts;
     private final BookingRepository bookings;
@@ -160,15 +166,18 @@ public class ContractShareService {
     public PublicContractDto publicView(String token) {
         Contract c = byToken(token);
         StudioSettings s = settings.findById(CurrentStudio.require()).orElseGet(StudioSettings::new);
-        // Contracts from before CR-01 have no date: their first booking is the best guess
+        List<PublicSessionDto> sessions = bookings.findByContractIdOrderByEventDateAscEventTimeAsc(c.getId()).stream()
+                .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
+                .map(b -> new PublicSessionDto(b.getEventDate(), b.getEventTime().format(HH_MM), b.getType(), b.getVenueAddress(), b.getStatus()))
+                .toList();
+        // Contracts from before CR-01 have no date: their first session is the best guess
         LocalDate eventDate = c.getEventDate() != null ? c.getEventDate()
-                : bookings.findFirstByContractIdAndStatusNotOrderByEventDateAsc(c.getId(), BookingStatus.CANCELLED)
-                .map(Booking::getEventDate).orElse(null);
+                : sessions.stream().findFirst().map(PublicSessionDto::date).orElse(null);
         return new PublicContractDto(c.getContractNumber(), new PublicStudioDto(s.getName(), s.getAddress(), s.getBankInfo(), StudioLogo.dataUrl(s)),
                 c.getCustomerName(), mask(c.getPhone()), c.getItems().stream().map(i -> new PublicItemDto(i.getPackageName(), i.getFeatures(), i.getUnitPrice())).toList(),
                 c.getTotalAmount(), c.getPaidAmount(),
                 c.getRemainingAmount(), ContractDocumentRenderer.installments(c.getTotalAmount()), eventDate, c.getStatus(),
-                c.getAcceptedAt());
+                c.getAcceptedAt(), sessions);
     }
 
     @Transactional(readOnly = true)

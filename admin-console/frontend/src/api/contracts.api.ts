@@ -259,6 +259,10 @@ const INSTALLMENTS: Array<[string, number]> = [
 ];
 
 function toPublic(c: Contract): PublicContract {
+  const sessions = db.bookings
+    .filter((b) => b.contractId === c.id && b.status !== 'CANCELLED')
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .map((b) => ({ date: b.date, time: b.time, type: b.type, address: b.venueAddress ?? null, status: b.status }));
   return {
     contractNumber: c.contractNumber,
     studio: { name: db.settings.name, address: db.settings.address, bankInfo: db.settings.bankInfo, logo: db.settings.logo },
@@ -269,9 +273,10 @@ function toPublic(c: Contract): PublicContract {
     paidAmount: c.paidAmount,
     remainingAmount: c.remainingAmount,
     installments: INSTALLMENTS.map(([label, percent]) => ({ label, percent, amount: Math.round((c.totalAmount * percent) / 100) })),
-    eventDate: c.eventDate ?? db.bookings.filter((b) => b.contractId === c.id && b.status !== 'CANCELLED').map((b) => b.date).sort()[0] ?? null,
+    eventDate: c.eventDate ?? sessions[0]?.date ?? null,
     status: c.status,
     acceptedAt: db.acceptedAt[c.id] ?? null,
+    sessions,
   };
 }
 

@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.9  
+**Phiên bản:** 1.2.10  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -30,6 +30,7 @@
 | 1.2.7 | CR-21: xem chi tiết hợp đồng kèm phiếu thu và lịch sử (`GET /contracts/{id}`); sửa được cả gói và tiền khi chưa `COMPLETED`/`CANCELLED` (thay quy tắc chỉ sửa khi `DRAFT`), tự ghi phiếu hoàn tiền khi tổng mới thấp hơn số đã trả; ghi thu từ hợp đồng; hủy hợp đồng; khách `LOST` và `?includeLost=true`. Quyền mới `CONTRACT_UPDATE`, `CONTRACT_PAYMENT`, `CONTRACT_CANCEL` (§1.5); mã lỗi `REFUND_NOT_CONFIRMED`, `REFUND_EXCEEDS_PAID` (§1.3). Migration V25: bảng `contract_events`, cột `payment_transactions.recorded_by`. |
 | 1.2.8 | **Lịch trình của hợp đồng** (CR-15): `bookings[]` trong chi tiết hợp đồng (FN-ADM-CONTR-02), `contractNumber` của lịch hẹn và mốc ngày cưới trên lịch (FN-ADM-CAL-01). Không đổi cấu trúc DB. |
 | 1.2.9 | **Lịch sử dụng đồ** (CR-27): giữ lịch gắn với lịch hẹn, hợp đồng hoặc khách; chờ duyệt và quyền mới `ASSET_APPROVE` (§1.5); tra cứu đồ trống, lịch từng món (FN-ADM-ASSET-03); giao và nhận trả (FN-ADM-ASSET-04); đánh dấu món hỏng/đã sửa (FN-ADM-ASSET-02). `ReservationStatus` thêm `PENDING`, `PICKED_UP`, `RETURNED` (§1.6). Migration V26. |
+| 1.2.10 | **Khách theo dõi lịch trình và thanh toán** (CR-18): trang hợp đồng công khai (FN-PUB-CONTR-01) thêm `sessions[]` (các buổi chưa hủy, không có tên nhân sự), đếm ngược ngày cưới và trạng thái từng đợt thanh toán. Không đổi dữ liệu. |
 
 ---
 
@@ -996,7 +997,8 @@ flowchart LR
 * **Mục tiêu:** Link trong tin Zalo mở được trên điện thoại khách mà không cần tài khoản, không lộ dữ liệu khách khác.
 * **Token:** Mỗi lần chia sẻ sinh `public_token` ngẫu nhiên 32 byte (base64url, lưu **hash SHA-256** ở `contracts.public_token_hash`) và `share_expires_at = now + 30 ngày`; chia sẻ lại thay token (link cũ hết hiệu lực, vì không khôi phục được token từ hash). Link: `${PUBLIC_BASE_URL}/c/{token}` (route SPA công khai; production đặt `PUBLIC_BASE_URL=https://${DOMAIN}`).
 * **Endpoints (Public, rate-limit 30 request/phút/IP):**
-  * `GET /api/v1/public/contracts/{token}` → `{ contractNumber, studio: { name, address, bankInfo, logo }, customerName, phone, items: [{ packageName, features[], unitPrice }], totalAmount, paidAmount, remainingAmount, installments[], eventDate, status, acceptedAt }`. **Không** trả SĐT đầy đủ (`phone` đã che `0901***222`), không trả id hay ghi chú nội bộ. `installments[]` = `{ label, percent, amount }`, hiện chia cố định 30/50/20 trên tổng như bản PDF, tới khi có `contract_installments` (FN-ADM-FIN-02). `eventDate` = ngày cưới của hợp đồng *(v1.2.5)*; hợp đồng cũ chưa có thì lấy ngày lịch hẹn sớm nhất chưa hủy (null nếu chưa có).
+  * `GET /api/v1/public/contracts/{token}` → `{ contractNumber, studio: { name, address, bankInfo, logo }, customerName, phone, items: [{ packageName, features[], unitPrice }], totalAmount, paidAmount, remainingAmount, installments[], eventDate, status, acceptedAt, sessions[] }`. **Không** trả SĐT đầy đủ (`phone` đã che `0901***222`), không trả id hay ghi chú nội bộ. `installments[]` = `{ label, percent, amount }`, hiện chia cố định 30/50/20 trên tổng như bản PDF, tới khi có `contract_installments` (FN-ADM-FIN-02). `eventDate` = ngày cưới của hợp đồng *(v1.2.5)*; hợp đồng cũ chưa có thì lấy ngày lịch hẹn sớm nhất chưa hủy (null nếu chưa có).
+    * *(v1.2.10, CR-18)* `sessions[]` = `{ date, time ("HH:mm"), type, address, status }`: các lịch hẹn của hợp đồng trừ `CANCELLED`, theo ngày rồi giờ. **Không** trả nhân sự, ghi chú hay id. Trang hiện ngày cưới kèm đếm ngược ("Còn N ngày" / "Hôm nay" / "Đã cưới"), danh sách buổi, và trạng thái từng đợt: số đã trả lấp các đợt theo thứ tự → *Đã trả* / *Trả một phần* / *Chưa trả* (chưa có hạn từng đợt tới FN-ADM-FIN-02). Lịch đổi thì khách tải lại trang là thấy; link chỉ cần gửi lại khi hết hạn hoặc bị thu hồi.
   * `GET /api/v1/public/contracts/{token}/pdf` → PDF như Endpoint 2.
   * `POST /api/v1/public/contracts/{token}/accept` → khách bấm "Tôi đã đọc và đồng ý": lưu `accepted_at`, IP (gateway ghi đè `X-Forwarded-For` bằng IP thật), user-agent; thông báo cho studio. Chỉ ghi lần đầu; bấm lại trả 200 với `acceptedAt` cũ.
 * Token hết hạn, sai hoặc hợp đồng đã hủy → `410 SHARE_LINK_EXPIRED` (trang hiển thị "Link đã hết hạn, vui lòng liên hệ studio").
