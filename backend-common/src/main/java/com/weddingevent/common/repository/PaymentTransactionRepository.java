@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, UUID> {
 
-    @EntityGraph(attributePaths = "contract")
+    @EntityGraph(attributePaths = {"contract", "supplier"})
     List<PaymentTransaction> findAllByOrderByTransactionDateDescCreatedAtDesc();
 
     /** What the customer paid and got back, not the studio's own costs for the contract */

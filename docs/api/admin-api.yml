@@ -52,6 +52,8 @@ tags:
     description: Contracts, A4 preview/PDF export and Zalo sharing (Module 7).
   - name: financials
     description: Cash book (Module 5).
+  - name: suppliers
+    description: The studio's own supplier book with price lists (Module 9, CR-17); not the WedPlanner app's vendors.
   - name: notifications
     description: In-app notifications of the studio team (Module 9).
   - name: search
@@ -3269,6 +3271,119 @@ paths:
           $ref: '#/components/responses/Forbidden'
 
   # ---------------------------------------------------------------- notifications
+  /api/v1/admin/suppliers:
+    get:
+      tags: [suppliers]
+      operationId: listSuppliers
+      summary: The studio's supplier book
+      description: v1.2.12 (CR-17). Every supplier of the studio with its price list, sorted by name. Filtering and search happen on the page.
+      x-spec-function: FN-ADM-SUP-01
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      responses:
+        '200':
+          description: Suppliers.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SupplierDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [suppliers]
+      operationId: createSupplier
+      summary: Add a supplier
+      x-spec-function: FN-ADM-SUP-01
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: SUPPLIER_MANAGE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierRequest'
+      responses:
+        '201':
+          description: The new supplier.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/SupplierDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/suppliers/{id}:
+    put:
+      tags: [suppliers]
+      operationId: updateSupplier
+      summary: Edit a supplier; the price list is replaced
+      x-spec-function: FN-ADM-SUP-01
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: SUPPLIER_MANAGE
+      parameters:
+        - { name: id, in: path, required: true, description: Supplier id., schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierRequest'
+      responses:
+        '200':
+          description: The supplier.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/SupplierDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [suppliers]
+      operationId: deleteSupplier
+      summary: Delete a supplier
+      description: Its price list goes with it. Expenses paid to it stay in the cash book, unlinked (`supplierId` becomes null).
+      x-spec-function: FN-ADM-SUP-01
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: SUPPLIER_MANAGE
+      parameters:
+        - { name: id, in: path, required: true, description: Supplier id., schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/admin/notifications:
     get:
       tags: [notifications]
@@ -3810,7 +3925,7 @@ components:
       enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_UPDATE,
         CONTRACT_PAYMENT, CONTRACT_DELIVER, CONTRACT_CANCEL,
         FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE, ASSET_APPROVE,
-        STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE, CUSTOMER_ASSIGN]
+        STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE, CUSTOMER_ASSIGN, SUPPLIER_MANAGE]
     AuthUserDto:
       type: object
       required: [id, name, email, role, mustChangePassword, staffId, permissions]
@@ -5048,7 +5163,7 @@ components:
     # ------------------------------------------------------------ financials
     TransactionDto:
       type: object
-      required: [id, code, transactionDate, description, type, amount, category, contractId]
+      required: [id, code, transactionDate, description, type, amount, category, contractId, supplierId, supplierName]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -5068,6 +5183,12 @@ components:
         contractId:
           type: [string, 'null']
           format: uuid
+        supplierId:
+          type: [string, 'null']
+          format: uuid
+          description: v1.2.12 (CR-17). Who an expense was paid to; null when not linked or the supplier was deleted.
+        supplierName:
+          type: [string, 'null']
     SummaryDto:
       type: object
       required: [periodLabel, totalIncome, totalExpense, netProfit]
@@ -5109,6 +5230,104 @@ components:
           type: string
           format: date
           description: Not after today.
+        supplierId:
+          type: [string, 'null']
+          format: uuid
+          description: v1.2.12 (CR-17). Expenses only (`400` on INCOME); a supplier of another studio or none → `404`.
+
+    SupplierCategory:
+      type: string
+      enum: [VENUE, RESTAURANT, MEDIA, MAKEUP, DECOR, OTHER]
+      description: Địa điểm chụp, Nhà hàng/Tiệc, Chụp ảnh/Quay phim, Makeup, Hoa/Trang trí, Khác.
+    SupplierPrice:
+      type: object
+      required: [name, price, unit]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND.
+        unit:
+          type: string
+          maxLength: 50
+          examples: [/buổi, /bàn, '']
+    SupplierRequest:
+      type: object
+      required: [name, category]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          $ref: '#/components/schemas/SupplierCategory'
+        contactName:
+          type: [string, 'null']
+          maxLength: 100
+        phone:
+          type: [string, 'null']
+          pattern: '^0[35789][0-9]{8}$'
+        hasZalo:
+          type: [boolean, 'null']
+          description: Missing = false.
+        address:
+          type: [string, 'null']
+          maxLength: 255
+          description: Address or area.
+        links:
+          type: [array, 'null']
+          maxItems: 3
+          items:
+            type: string
+            maxLength: 500
+            pattern: '^https?://.+'
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        rating:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+        prices:
+          type: [array, 'null']
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SupplierPrice'
+    SupplierDto:
+      type: object
+      required: [id, name, category, contactName, phone, hasZalo, address, links, notes, rating, prices]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/SupplierCategory'
+        contactName:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        hasZalo:
+          type: boolean
+        address:
+          type: [string, 'null']
+        links:
+          type: array
+          items:
+            type: string
+        notes:
+          type: [string, 'null']
+        rating:
+          type: [integer, 'null']
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierPrice'
 
     # ------------------------------------------------------------ notifications / search / settings
     NotificationDto:

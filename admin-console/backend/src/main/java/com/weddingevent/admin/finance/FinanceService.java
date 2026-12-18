@@ -7,6 +7,7 @@ import com.weddingevent.admin.security.CurrentStudio;
 import com.weddingevent.admin.support.DateRange;
 import com.weddingevent.common.domain.Contract;
 import com.weddingevent.common.domain.PaymentTransaction;
+import com.weddingevent.common.domain.Supplier;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.TransactionType;
@@ -15,6 +16,7 @@ import com.weddingevent.common.exception.ResourceNotFoundException;
 import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.PaymentTransactionRepository;
+import com.weddingevent.common.repository.SupplierRepository;
 import com.weddingevent.common.support.CodeGenerator.Code;
 import com.weddingevent.common.support.CodeGenerator;
 import com.weddingevent.common.util.VndFormatter;
@@ -37,10 +39,12 @@ public class FinanceService {
 
     public record TransactionDto(
             String id, String code, LocalDate transactionDate, String description, TransactionType type,
-            BigDecimal amount, String category, String contractId) {
+            BigDecimal amount, String category, String contractId, String supplierId, String supplierName) {
         static TransactionDto of(PaymentTransaction t) {
+            Supplier s = t.getSupplier();
             return new TransactionDto(t.getId().toString(), t.getCode(), t.getTransactionDate(), t.getDescription(), t.getType(),
-                    t.getAmount(), t.getCategory(), t.getContract() == null ? null : t.getContract().getId().toString());
+                    t.getAmount(), t.getCategory(), t.getContract() == null ? null : t.getContract().getId().toString(),
+                    s == null ? null : s.getId().toString(), s == null ? null : s.getName());
         }
     }
 
@@ -52,7 +56,8 @@ public class FinanceService {
             @NotBlank @Size(max = 100) String category,
             @NotBlank @Size(max = 255) String description,
             UUID contractId,
-            @NotNull LocalDate transactionDate) {}
+            @NotNull LocalDate transactionDate,
+            UUID supplierId) {}
 
     public static final String CONTRACT_INCOME_CATEGORY = "Doanh thu HĐ";
     public static final String REFUND_CATEGORY = "Hoàn tiền HĐ";
@@ -60,6 +65,7 @@ public class FinanceService {
 
     private final PaymentTransactionRepository transactions;
     private final ContractRepository contracts;
+    private final SupplierRepository suppliers;
     private final BookingRepository bookings;
     private final CodeGenerator codes;
     private final NotificationService notifications;
@@ -67,10 +73,12 @@ public class FinanceService {
     private final ContractHistory history;
     private final Clock clock;
 
-    public FinanceService(PaymentTransactionRepository transactions, ContractRepository contracts, BookingRepository bookings,
-            CodeGenerator codes, NotificationService notifications, CustomerStageSync stages, ContractHistory history, Clock clock) {
+    public FinanceService(PaymentTransactionRepository transactions, ContractRepository contracts, SupplierRepository suppliers,
+            BookingRepository bookings, CodeGenerator codes, NotificationService notifications, CustomerStageSync stages,
+            ContractHistory history, Clock clock) {
         this.transactions = transactions;
         this.contracts = contracts;
+        this.suppliers = suppliers;
         this.bookings = bookings;
         this.codes = codes;
         this.notifications = notifications;
@@ -98,9 +106,15 @@ public class FinanceService {
         if (req.transactionDate().isAfter(LocalDate.now(clock))) {
             throw AppException.badRequest("BAD_REQUEST", "Ngày giao dịch không được sau ngày hôm nay");
         }
+        if (req.supplierId() != null && req.type() != TransactionType.EXPENSE) {
+            throw AppException.invalidField("supplierId", "Chỉ phiếu chi mới gắn nhà cung cấp");
+        }
+        Supplier supplier = req.supplierId() == null ? null
+                : suppliers.findById(req.supplierId()).orElseThrow(() -> new ResourceNotFoundException("nhà cung cấp", req.supplierId()));
         Contract contract = req.contractId() == null ? null
                 : contracts.findById(req.contractId()).orElseThrow(() -> new ResourceNotFoundException("hợp đồng", req.contractId()));
         PaymentTransaction t = record(req.type(), req.amount(), req.category().trim(), req.description().trim(), contract, req.transactionDate());
+        t.setSupplier(supplier);
         // The final payment already raises "đã thanh toán đủ" inside record()
         if (contract != null && t.getType() == TransactionType.INCOME && !contract.isPaidInFull()) {
             notifications.notify("Đã thu tiền 💰", "Thu " + VndFormatter.vnd(t.getAmount()) + " cho hợp đồng " + contract.getContractNumber()

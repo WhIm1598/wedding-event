@@ -87,6 +87,7 @@ Khách hỏi → CRM: Mới hỏi → Đang tư vấn → Chờ cọc
 | **Kho & Thiết bị** | Váy, vest, máy móc. Bấm vào món: lịch sử dụng (hồng = ngày thuê, vàng = giặt hấp), giữ lịch, đánh dấu hỏng/đã sửa. Giữ đồ cho lịch hẹn (nút "Trang phục & thiết bị" trên thẻ lịch), cho hợp đồng (tab Lịch trình) hoặc cho khách thuê lẻ. Đầu trang: việc hôm nay (chờ duyệt, cần giao, khách trả, quá hạn trả) | Mỗi món có số ngày giặt hấp sau khi trả; ngày thuê trùng hoặc rơi vào ngày giặt hấp bị từ chối, món bận hiện mờ kèm "Bận đến". Người không có quyền duyệt giữ lịch thì chờ duyệt, nhưng món đã được giữ. Trả trễ thì khóa thêm ngày và báo cả studio nếu ảnh hưởng khách sau; trả hỏng thì món ngưng cho thuê tới khi bấm "Đã sửa xong". Hủy lịch hẹn hoặc hợp đồng thì nhả đồ chưa giao |
 | **Gói dịch vụ** | Tạo gói, bật/tắt đang bán | Gói đang bán hiện trên app mobile |
 | **Nhân sự** | Danh sách, số lịch trong tháng, giao việc | Chỉ quản lý |
+| **Nhà cung cấp** | Danh bạ riêng của studio: địa điểm chụp, nhà hàng, đối tác chụp/quay, makeup, hoa… kèm người liên hệ, link, đánh giá nội bộ và bảng giá; lọc theo loại, tìm theo tên hoặc khu vực | Form lịch hẹn chọn địa điểm từ danh bạ để điền địa chỉ. Phiếu chi chọn được nhà cung cấp. Xóa nhà cung cấp thì phiếu chi cũ vẫn còn |
 | **Kế toán** | Sổ thu chi (TRX-001…), tổng thu/chi/lãi tháng | Khoản thu gắn hợp đồng trừ công nợ; không thu quá số còn nợ; hợp đồng đã hoàn thành hoặc đã hủy không thu thêm |
 | **Thông báo, tìm kiếm** | Chuông (hợp đồng mới, đã thu tiền, khách đồng ý…), Ctrl+K tìm khách/hợp đồng theo tên, số điện thoại, mã | Gửi riêng từng người: lịch chờ duyệt, lịch được duyệt hoặc bị từ chối, giữ đồ chờ duyệt / đã duyệt / bị hủy, việc được giao. Các thông báo còn lại là chung cho studio, một người đọc là cả studio đã đọc |
 
@@ -101,6 +102,7 @@ Chọn một mẫu để các ô được đánh dấu sẵn, rồi chỉnh thê
 | Lịch trình | Tất cả | Tất cả, duyệt hoặc từ chối lịch | Tạo lịch; chỉ thấy và cập nhật lịch của mình |
 | Khách hàng (CRM); xem, xuất, gửi Zalo hợp đồng | ✅ | ✅ | ✅ |
 | Giao khách, đổi người phụ trách | ✅ | ✅ | — |
+| Nhà cung cấp | ✅ | Xem, thêm, sửa, xóa | Xem |
 | Tạo, sửa hợp đồng, ghi thu cho hợp đồng, bàn giao, thu hồi link | ✅ | ✅ | — |
 | Hủy hợp đồng | ✅ | — | — |
 | Kho | ✅ | Xem, giữ lịch, duyệt giữ lịch, giao/nhận trả, thêm đồ, đánh dấu hỏng | Xem, giữ lịch (chờ duyệt), giao/nhận trả |

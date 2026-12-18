@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.11  
+**Phiên bản:** 1.2.12  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -32,6 +32,7 @@
 | 1.2.9 | **Lịch sử dụng đồ** (CR-27): giữ lịch gắn với lịch hẹn, hợp đồng hoặc khách; chờ duyệt và quyền mới `ASSET_APPROVE` (§1.5); tra cứu đồ trống, lịch từng món (FN-ADM-ASSET-03); giao và nhận trả (FN-ADM-ASSET-04); đánh dấu món hỏng/đã sửa (FN-ADM-ASSET-02). `ReservationStatus` thêm `PENDING`, `PICKED_UP`, `RETURNED` (§1.6). Migration V26. |
 | 1.2.10 | **Khách theo dõi lịch trình và thanh toán** (CR-18): trang hợp đồng công khai (FN-PUB-CONTR-01) thêm `sessions[]` (các buổi chưa hủy, không có tên nhân sự), đếm ngược ngày cưới và trạng thái từng đợt thanh toán. Không đổi dữ liệu. |
 | 1.2.11 | **Người phụ trách khách và hồ sơ khách** (CR-25): khách có `assignee` (nhân sự), quyền mới `CUSTOMER_ASSIGN` (§1.5); thẻ Kanban hiện người phụ trách và hợp đồng chính (FN-ADM-CRM-01); hồ sơ khách, sửa khách, ghi chú liên hệ và dòng thời gian (FN-ADM-CRM-02 ✅, trừ xóa khách). Migration V27. |
+| 1.2.12 | **Danh bạ nhà cung cấp** (CR-17): FN-ADM-SUP-01 mới, quyền `SUPPLIER_MANAGE` (§1.5); phiếu chi chọn được nhà cung cấp (`supplierId`, FN-ADM-FIN-01); form lịch hẹn điền địa chỉ từ danh bạ (FN-ADM-CAL-02). Migration V28. |
 
 ---
 
@@ -159,6 +160,7 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `TASK_MANAGE` | Xem, giao, đánh dấu, xóa công việc của nhân sự | ✔ | ✖ |
 | `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn, sửa thông tin khách, ghi chú liên hệ *(v1.2.11)* | ✔ | ✔ |
 | `CUSTOMER_ASSIGN` | Đổi người phụ trách khách, giao khách cho người khác *(v1.2.11)* | ✔ | ✖ |
+| `SUPPLIER_MANAGE` | Thêm, sửa, xóa nhà cung cấp trong danh bạ (FN-ADM-SUP-01) *(v1.2.12)* | ✔ | ✖ |
 
 * **Mọi tài khoản studio:** xem gói dịch vụ, kho, danh sách nhân sự, CRM; hợp đồng (xem danh sách và chi tiết kèm phiếu thu, xem trước, tải PDF, chia sẻ Zalo); thông báo, tìm kiếm; xem cài đặt studio; đổi mật khẩu của mình.
 * **Chỉ Quản lý, không trao được:** quản lý tài khoản và quyền (FN-ADM-USER-01), sửa cài đặt studio (FN-ADM-SET-01), Zalo OA (FN-ADM-SET-02). Ai trao được quyền thì có thể tự cấp cho mình mọi quyền.
@@ -769,6 +771,7 @@ flowchart LR
     "category": "Doanh thu HĐ", // Chi phí in ấn, Chi phí vận hành, v.v.
     "description": "Thanh toán cọc hợp đồng Lê Hoàng C",
     "contractId": "hd-uuid-...", // Nullable nếu là chi phí vận hành chung
+    "supplierId": "uuid", // (v1.2.12) Nullable; chỉ cho phiếu chi
     "transactionDate": "2026-06-28"
   }
   ```
@@ -783,7 +786,8 @@ flowchart LR
      * Chuyển trạng thái theo §1.6: `DRAFT → DEPOSITED`; nếu `remaining_amount = 0` → `COMPLETED` (*(v1.1)* chỉ khi đã bàn giao).
      * Tạo thông báo "Đã thu tiền" (khoản thu chưa tất toán) hoặc "Hợp đồng đã tất toán" (khoản thu cuối).
   3. `EXPENSE` có `contractId` (ví dụ chi in album cho HĐ) chỉ dùng để thống kê, không đổi công nợ.
-* **Output (201):** `{ id, code, transactionDate, description, type, amount, category, contractId }`. *(v1.1)* thêm `voided`.
+* *(v1.2.12, CR-17)* `supplierId`: nhà cung cấp trong danh bạ của studio (FN-ADM-SUP-01), không có → `404`; gửi kèm phiếu thu (`INCOME`) → `400`. Chỉ để biết khoản chi trả cho ai; lãi từng hợp đồng và công nợ nhà cung cấp thuộc CR-11.
+* **Output (201):** `{ id, code, transactionDate, description, type, amount, category, contractId, supplierId, supplierName }` (`supplierId`/`supplierName` *(v1.2.12)*, `null` nếu không gắn). *(v1.1)* thêm `voided`.
 
 #### `FN-ADM-FIN-03: Sổ quỹ, Tổng hợp & Hủy phiếu` ⚠️
 * `GET /api/v1/admin/financials/transactions?page&size&type&from&to&contractId&category` — phân trang *(v1.1)*, mặc định sắp xếp `transactionDate desc, code desc`.
@@ -1117,6 +1121,23 @@ flowchart LR
   * `kind = "lead"` — tìm theo tên, SĐT; `label` = `Tên • SĐT`.
   * Tối đa 4 kết quả mỗi loại, không phân biệt hoa thường, escape ký tự `%`, `_` người dùng nhập. `q` rỗng → 2 hợp đồng + 2 khách mới nhất.
 * *(v1.1)* Thêm `kind`: `"booking"` (tên khách), `"asset"` (mã/tên trang phục), `"staff"` (tên nhân sự); thêm `url` là route frontend để điều hướng: `lead → /customers?id={id}` (mở slide-over), `contract → /contracts?id={id}`, `booking → /bookings?date={date}&id={id}`, `asset → /assets?id={id}`, `staff → /staff?id={id}`. Các trang đích phải đọc query `id` để tự mở chi tiết. Kết quả tôn trọng quyền xem (§1.5).
+
+#### `FN-ADM-SUP-01: Danh bạ nhà cung cấp` ✅ *(v1.2.12, CR-17)*
+Sổ riêng của studio ghi những nơi studio hay làm cùng (địa điểm chụp, nhà hàng, đơn vị chụp/quay, makeup, hoa/trang trí) và giá của họ. Không liên quan đến vendor trên app WedPlanner (Module 4B).
+* **Quyền:** mọi tài khoản studio xem; thêm, sửa, xóa cần `SUPPLIER_MANAGE`. Dữ liệu riêng từng studio (ADR-0001).
+* `GET /api/v1/admin/suppliers` → toàn bộ danh bạ, sắp theo tên. Phần tử:
+  `{ id, name, category, contactName, phone, hasZalo, address, links, notes, rating, prices: [ { name, price, unit } ] }`.
+  Lọc theo loại và tìm theo tên hoặc khu vực làm trên trang (danh bạ một studio chỉ vài trăm dòng).
+* `POST /api/v1/admin/suppliers` (201) và `PUT /api/v1/admin/suppliers/{id}` — cùng thân như phần tử, không có `id`:
+  * `name` 1–200; `category` ∈ `VENUE` (Địa điểm chụp), `RESTAURANT` (Nhà hàng/Tiệc), `MEDIA` (Chụp ảnh/Quay phim), `MAKEUP`, `DECOR` (Hoa/Trang trí), `OTHER`.
+  * `contactName` ≤ 100; `phone` tùy chọn, theo §1.1; `hasZalo` mặc định `false`; `address` (địa chỉ hoặc khu vực) ≤ 255; `notes` ≤ 1000.
+  * `links` ≤ 3 link (Facebook, Google Maps…), mỗi link ≤ 500 ký tự, bắt đầu bằng `http://` hoặc `https://`.
+  * `rating` (đánh giá nội bộ) 1–5 hoặc `null`.
+  * `prices` ≤ 50 dòng, giữ thứ tự: `name` 1–200, `price` số nguyên VND ≥ 0, `unit` ≤ 50 (ví dụ "/buổi", "/người", "/bàn"; được để trống).
+  * Sai → `400` với lỗi từng trường. `{id}` không thuộc studio → `404`.
+* `DELETE /api/v1/admin/suppliers/{id}` — xóa luôn bảng giá. Phiếu chi đã gắn vẫn giữ nguyên, chỉ bỏ liên kết (`supplierId = null`).
+* **Bảng `suppliers`** (V28): `studio_id`, `name`, `category`, `contact_name`, `phone`, `has_zalo`, `address`, `links TEXT[]`, `notes`, `rating SMALLINT NULL`. **`supplier_prices`**: `supplier_id` (`ON DELETE CASCADE`), `position`, `name`, `price NUMERIC(15,0)`, `unit`. `payment_transactions.supplier_id` (`ON DELETE SET NULL`).
+* **UI:** menu "Nhà cung cấp" cho mọi tài khoản: lọc theo loại, ô tìm theo tên/khu vực, thẻ hiện loại, khu vực, đánh giá, người liên hệ và vài dòng giá đầu; bấm để xem đủ hoặc sửa. Form phiếu chi có ô "Nhà cung cấp" khi chọn loại Chi. Form lịch hẹn có ô "Chọn từ danh bạ" (nhà cung cấp loại Địa điểm chụp hoặc Nhà hàng) điền sẵn địa chỉ vào `venueAddress`; lịch hẹn không lưu liên kết.
 
 #### `FN-ADM-SET-01: Cài đặt studio` ⚠️
 * *(v1.2.0)* Mỗi studio một dòng `studio_settings` (khóa `studio_id`); endpoint đọc/sửa dòng của studio người gọi.

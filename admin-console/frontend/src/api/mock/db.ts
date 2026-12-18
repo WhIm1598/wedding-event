@@ -21,6 +21,7 @@ import type {
   StudioSettings,
   Transaction,
   Studio,
+  Supplier,
   UserAccount,
   ZaloOaSettings,
 } from '@/types';
@@ -199,13 +200,28 @@ export const db = {
 
   transactions: [
     { id: 'trx-1', code: 'TRX-001', transactionDate: today, description: 'Thanh toán cọc hợp đồng Lê Hoàng C', type: 'INCOME', amount: 2_500_000, category: 'Doanh thu HĐ', contractId: 'hd-104', recordedBy: 'Quản Lý Studio' },
-    { id: 'trx-2', code: 'TRX-002', transactionDate: addDays(today, -1), description: 'In album photobook khách Mai Huy', type: 'EXPENSE', amount: 1_200_000, category: 'Chi phí in ấn' },
+    { id: 'trx-2', code: 'TRX-002', transactionDate: addDays(today, -1), description: 'In album photobook khách Mai Huy', type: 'EXPENSE', amount: 1_200_000, category: 'Chi phí in ấn', supplierId: 'sup-3' },
     { id: 'trx-3', code: 'TRX-003', transactionDate: addDays(today, -2), description: 'Thuê xe di chuyển chụp Pre-wedding', type: 'EXPENSE', amount: 800_000, category: 'Chi phí vận hành' },
     { id: 'trx-4', code: 'TRX-004', transactionDate: addDays(today, -20), description: 'Thanh toán cọc hợp đồng HD-102', type: 'INCOME', amount: 10_000_000, category: 'Doanh thu HĐ', contractId: 'hd-102', recordedBy: 'Quản Lý Studio' },
     { id: 'trx-5', code: 'TRX-005', transactionDate: addDays(today, -40), description: 'Tất toán hợp đồng HD-103', type: 'INCOME', amount: 6_000_000, category: 'Doanh thu HĐ', contractId: 'hd-103', recordedBy: 'Quản Lý Studio' },
     { id: 'trx-6', code: 'TRX-006', transactionDate: wd(-95), description: 'Đặt cọc 30% hợp đồng HD-105', type: 'INCOME', amount: 9_180_000, category: 'Doanh thu HĐ', contractId: SAMPLE.contractId, recordedBy: 'Hương Sale' },
     { id: 'trx-7', code: 'TRX-007', transactionDate: wd(-60), description: 'Đợt 2 (50%) hợp đồng HD-105 sau khi nghiệm thu ảnh Pre-wedding', type: 'INCOME', amount: 15_300_000, category: 'Doanh thu HĐ', contractId: SAMPLE.contractId, recordedBy: 'Quản Lý Studio' },
   ] as MockTransaction[],
+
+  /** CR-17: the studio's supplier book, like the backend's demo data plus a few */
+  suppliers: [
+    { id: 'sup-1', name: 'Công viên Hoa Hướng Dương', category: 'VENUE', contactName: 'Anh Bình', phone: '0903111222', hasZalo: true, address: 'Quận 7, TP.HCM',
+      links: ['https://maps.google.com/?q=Quan+7'], notes: 'Đẹp nhất 6h–8h sáng, cuối tuần đông', rating: 4,
+      prices: [{ name: 'Phí chụp ngoại cảnh', price: 300_000, unit: '/buổi' }, { name: 'Thuê lều thay đồ', price: 150_000, unit: '/buổi' }] },
+    { id: 'sup-2', name: 'Nhà hàng tiệc cưới Hoa Sen', category: 'RESTAURANT', contactName: 'Chị Mai', phone: '0283822333', hasZalo: false, address: 'Quận 3, TP.HCM',
+      links: [], notes: null, rating: 5, prices: [{ name: 'Mâm tiệc', price: 3_500_000, unit: '/bàn' }, { name: 'Phông chụp ảnh sảnh', price: 5_000_000, unit: '' }] },
+    { id: 'sup-3', name: 'In ấn Photobook Sài Gòn', category: 'OTHER', contactName: 'Anh Khoa', phone: '0938444555', hasZalo: true, address: 'Quận 10, TP.HCM',
+      links: ['https://facebook.com/photobooksg'], notes: 'Giao trong 5 ngày', rating: 3, prices: [{ name: 'Album 30x30, 20 trang', price: 1_200_000, unit: '/cuốn' }] },
+    { id: 'sup-4', name: 'Hoa tươi Đà Lạt Garden', category: 'DECOR', contactName: 'Chị Thu', phone: '0977666555', hasZalo: true, address: 'Quận 1, TP.HCM',
+      links: [], notes: 'Cổng hoa phải đặt trước 1 tuần', rating: 4, prices: [{ name: 'Cổng hoa tươi', price: 4_500_000, unit: '/bộ' }, { name: 'Hoa cầm tay cô dâu', price: 600_000, unit: '/bó' }] },
+    { id: 'sup-5', name: 'Makeup Linh Nguyễn (cộng tác)', category: 'MAKEUP', contactName: 'Linh', phone: '0911222333', hasZalo: true, address: 'Gò Vấp, TP.HCM',
+      links: [], notes: null, rating: null, prices: [{ name: 'Makeup người nhà', price: 400_000, unit: '/người' }] },
+  ] as Supplier[],
 
   /** Newest last; the API returns them newest first */
   contractEvents: [] as Array<ContractEvent & { contractId: string }>,

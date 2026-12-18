@@ -389,6 +389,22 @@ class StudioIsolationApiTest extends IntegrationTest {
                 .content(json("{'assigneeId':'%s'}".formatted(ourStaff)))).andExpect(status().isNotFound());
     }
 
+    /** CR-17: another studio's supplier book can't be read, changed or used on an expense */
+    @Test
+    void aStudiosSuppliersAreItsOwn() throws Exception {
+        StudioB b = studioB();
+        String body = json("{'name':'Địa điểm A','category':'VENUE'}");
+        String id = read(body(post("/api/v1/admin/suppliers").content(body), adminToken()), "$.data.id");
+
+        mvc.perform(authed(get("/api/v1/admin/suppliers"), b.token()))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')]".formatted(id)).isEmpty());
+        mvc.perform(authed(put("/api/v1/admin/suppliers/" + id), b.token()).content(body)).andExpect(status().isNotFound());
+        mvc.perform(authed(delete("/api/v1/admin/suppliers/" + id), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(post("/api/v1/admin/financials/transactions"), b.token()).content(json(
+                "{'type':'EXPENSE','amount':1000,'category':'C','description':'D','transactionDate':'2026-01-02','supplierId':'%s'}".formatted(id))))
+                .andExpect(status().isNotFound());
+    }
+
     /** CR-27: another studio's reservations and items can't be read, approved or handed over */
     @Test
     void aStudiosReservationsAreItsOwn() throws Exception {

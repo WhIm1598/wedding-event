@@ -88,6 +88,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_UPDATE.name())
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_TOGGLE.name())
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/packages/**").hasAuthority(Permission.PACKAGE_DELETE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/suppliers").hasAuthority(Permission.SUPPLIER_MANAGE.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/suppliers/*").hasAuthority(Permission.SUPPLIER_MANAGE.name())
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/suppliers/*").hasAuthority(Permission.SUPPLIER_MANAGE.name())
                         // Never grantable (CR-22): accounts, studio settings, Zalo OA
                         .requestMatchers("/api/v1/admin/users/**", "/api/v1/admin/settings/zalo-oa").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/settings/**").hasRole("ADMIN")

@@ -150,7 +150,7 @@ Lý do:
   - **Quyền:** Quản lý và Leader thêm, sửa. Nhân viên chỉ xem.
 - **Ngoài phạm vi:** không dính tới "vendor" trên app WedPlanner. Vendor app là nhà cung cấp bán cho cặp đôi, còn danh bạ này là sổ riêng của studio.
 - **Độ lớn:** M (bảng mới, CRUD, màn danh sách và chi tiết, mock).
-- **Quyết định:** `[ ] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú:
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án cho làm 18/12/2026. Làm xong 18/12/2026 (đặc tả v1.2.12, FN-ADM-SUP-01, migration V28). Quyền mới "Thêm, sửa, xóa nhà cung cấp" (`SUPPLIER_MANAGE`, có trong mẫu Leader). Có thêm **xóa** nhà cung cấp (nhập nhầm); phiếu chi cũ giữ nguyên, chỉ bỏ liên kết. "Link (Facebook, Maps)" là tối đa 3 link. Lọc và tìm làm trên trang. Lịch hẹn chỉ chép địa chỉ từ danh bạ, không lưu liên kết, nên sửa danh bạ sau đó không đổi lịch đã tạo. Chỉ phiếu chi gắn được nhà cung cấp. Trong code gọi là `Supplier` để khỏi lẫn với vendor của app WedPlanner.
 
 ### CR-18. Cô dâu chú rể theo dõi lịch trình & thanh toán
 

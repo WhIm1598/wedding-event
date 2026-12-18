@@ -277,7 +277,7 @@ public class ContractService {
     @Transactional
     public ContractDto pay(UUID id, ContractPaymentRequest req) {
         finance.create(new CreateTransactionRequest(TransactionType.INCOME, req.amount(), FinanceService.CONTRACT_INCOME_CATEGORY,
-                req.description(), id, req.transactionDate()));
+                req.description(), id, req.transactionDate(), null));
         return ContractDto.of(require(id));
     }
 

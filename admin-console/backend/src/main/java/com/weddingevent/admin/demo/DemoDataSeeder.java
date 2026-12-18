@@ -13,6 +13,10 @@ import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.StaffTask;
 import com.weddingevent.common.domain.Studio;
 import com.weddingevent.common.domain.StudioSettings;
+import com.weddingevent.common.domain.Supplier;
+import com.weddingevent.common.domain.SupplierPrice;
+import com.weddingevent.common.domain.enums.SupplierCategory;
+import com.weddingevent.common.repository.SupplierRepository;
 import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.AssetCategory;
 import com.weddingevent.common.domain.enums.AssetStatus;
@@ -85,6 +89,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final StudioRepository studios;
+    private final SupplierRepository suppliers;
     private final TransactionTemplate transactions;
     private UUID studioId;
 
@@ -92,7 +97,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             BookingRepository bookings, AssetRepository assets, AssetReservationRepository reservations, LeadRepository leads,
             ContractRepository contracts, NotificationRepository notifications, StudioSettingsRepository settings,
             FinanceService finance, CodeGenerator codes, PasswordEncoder passwordEncoder, Clock clock, StudioRepository studios,
-            PlatformTransactionManager transactionManager) {
+            SupplierRepository suppliers, PlatformTransactionManager transactionManager) {
         this.users = users;
         this.staff = staff;
         this.tasks = tasks;
@@ -109,6 +114,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.studios = studios;
+        this.suppliers = suppliers;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -180,7 +186,13 @@ public class DemoDataSeeder implements ApplicationRunner {
         finance.record(TransactionType.INCOME, money(10_000_000), "Doanh thu HĐ", "Thanh toán cọc hợp đồng " + hd102.getContractNumber(), hd102, today.minusDays(20));
         finance.record(TransactionType.INCOME, money(6_000_000), "Doanh thu HĐ", "Tất toán hợp đồng " + hd103.getContractNumber(), hd103, today.minusDays(40));
         finance.record(TransactionType.INCOME, money(2_500_000), "Doanh thu HĐ", "Thanh toán cọc hợp đồng Lê Hoàng C", hd104, today);
-        finance.record(TransactionType.EXPENSE, money(1_200_000), "Chi phí in ấn", "In album photobook khách Mai Huy", null, today.minusDays(1));
+        // CR-17: a few suppliers, one of them paid for an album
+        supplier("Công viên Hoa Hướng Dương", SupplierCategory.VENUE, "Anh Bình", "Quận 7, TP.HCM", 4, new SupplierPrice("Phí chụp ngoại cảnh", money(300_000), "/buổi"));
+        supplier("Nhà hàng tiệc cưới Hoa Sen", SupplierCategory.RESTAURANT, "Chị Mai", "Quận 3, TP.HCM", 5, new SupplierPrice("Mâm tiệc", money(3_500_000), "/bàn"));
+        Supplier printer = supplier("In ấn Photobook Sài Gòn", SupplierCategory.OTHER, "Anh Khoa", "Quận 10, TP.HCM", 3,
+                new SupplierPrice("Album 30x30, 20 trang", money(1_200_000), "/cuốn"));
+        finance.record(TransactionType.EXPENSE, money(1_200_000), "Chi phí in ấn", "In album photobook khách Mai Huy", null, today.minusDays(1))
+                .setSupplier(printer);
         finance.record(TransactionType.EXPENSE, money(800_000), "Chi phí vận hành", "Thuê xe di chuyển chụp Pre-wedding", null, today.minusDays(2));
         seedRevenueHistory(today);
 
@@ -199,6 +211,17 @@ public class DemoDataSeeder implements ApplicationRunner {
         s.setLegalRepresentative("Nguyễn Văn A");
         s.setBankInfo("Vietcombank - Chi nhánh HCM\nSTK: 0123456789\nChủ TK: NGUYEN VAN A");
         settings.save(s);
+    }
+
+    private Supplier supplier(String name, SupplierCategory category, String contact, String area, int rating, SupplierPrice price) {
+        Supplier s = new Supplier();
+        s.setName(name);
+        s.setCategory(category);
+        s.setContactName(contact);
+        s.setAddress(area);
+        s.setRating(rating);
+        s.getPrices().add(price);
+        return suppliers.save(s);
     }
 
     /** One studio-income entry per earlier month of this year so the revenue chart has a shape */
