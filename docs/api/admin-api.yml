@@ -1012,8 +1012,9 @@ paths:
       operationId: listAssets
       summary: List wardrobe & equipment
       description: |
-        Sorted by `code`. `status` is derived for today: inside `[start, end]` of a confirmed rental → `IN_USE`;
-        inside `(end, lockEnd]` → `MAINTENANCE`; otherwise the manually set status. `nextBookingDate` = earliest
+        Sorted by `code`. `status` is derived for today: inside `[start, end]` of a reservation, or handed over and not
+        back yet → `IN_USE`; inside the cleaning days → `MAINTENANCE`; otherwise the manually set status
+        (`outOfService` tells a broken item from one being cleaned). `nextBookingDate` = earliest
         rental start ≥ today among active reservations, or null.
       x-spec-function: FN-ADM-ASSET-02
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
@@ -1131,7 +1132,7 @@ paths:
       operationId: listAssetConflicts
       summary: Overlapping rentals of the same item
       description: |
-        For each item, consecutive active (`CONFIRMED`, `lockEndDate >= today`) reservations whose lock windows
+        For each item, consecutive active (not cancelled, `lockEndDate >= today` or still out) reservations whose lock windows
         overlap (next start ≤ previous lock end) — legacy/imported data — for the red warning banner. `date` is the
         start date of the later reservation.
       x-spec-function: FN-ADM-ASSET-02
@@ -1171,8 +1172,11 @@ paths:
         (`SELECT … FOR UPDATE`) so concurrent requests are serialized. Lock window =
         `[rentalStartDate, rentalEndDate + maintenanceBufferDays]`; it conflicts with any `CONFIRMED` reservation of
         the same item where `startDate <= lockEnd AND lockEndDate >= rentalStartDate` → `409 ASSET_NOT_AVAILABLE`
-        naming the latest busy date. `rentalEndDate < rentalStartDate` → `400 BAD_REQUEST`. Unknown asset or
-        `bookingId` → `404 NOT_FOUND`. Creates a `CONFIRMED` reservation.
+        naming the latest busy date (v1.2.9: any status but `CANCELLED`; an item still out counts as back today;
+        an out-of-service item is refused too). `rentalEndDate < rentalStartDate` or more than one of `bookingId`,
+        `contractId`, `leadId` → `400 BAD_REQUEST`. Unknown asset or link → `404 NOT_FOUND`; cancelled booking →
+        `409 INVALID_STATUS_TRANSITION`; cancelled contract → `409 CONTRACT_LOCKED`. Creates a `CONFIRMED`
+        reservation, or `PENDING` without `ASSET_APPROVE` (the approvers are notified).
       x-spec-function: FN-ADM-ASSET-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       x-permission: ASSET_RESERVE
@@ -1241,6 +1245,278 @@ paths:
                 success: false
                 code: ASSET_NOT_AVAILABLE
                 message: Trang phục VAY-001 đang vướng lịch bảo dưỡng giặt hấp đến ngày 17/10/2026, vui lòng chọn ngày khác hoặc trang phục khác.
+
+  /api/v1/admin/assets/{id}/status:
+    patch:
+      tags: [assets]
+      operationId: setAssetStatus
+      summary: Mark an item broken or repaired
+      description: |
+        v1.2.9 (CR-27). `MAINTENANCE` = out of service (`outOfService: true`), new reservations and pickups answer
+        `409 ASSET_NOT_AVAILABLE`; `AVAILABLE` puts it back. `IN_USE` → `400`. Existing reservations are kept.
+      x-spec-function: FN-ADM-ASSET-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_CREATE
+      parameters:
+        - $ref: '#/components/parameters/AssetIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/AssetStatus'
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/AssetDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/assets/availability:
+    get:
+      tags: [assets]
+      operationId: assetAvailability
+      summary: Which items of a category are free for these dates
+      description: |
+        v1.2.9 (CR-27). Same algorithm as `POST /assets/booking`, writes nothing. `size` optional, case-insensitive.
+        Busy items carry `busyUntil` (last locked day) and a Vietnamese `conflictReason`; an out-of-service item has
+        `available: false` and `busyUntil: null`. `endDate < startDate` → `400`.
+      x-spec-function: FN-ADM-ASSET-03
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - { name: category, in: query, required: true, schema: { $ref: '#/components/schemas/AssetCategory' } }
+        - { name: size, in: query, required: false, schema: { type: string } }
+        - { name: startDate, in: query, required: true, schema: { type: string, format: date } }
+        - { name: endDate, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: One row per item of the category (and size).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AvailabilityDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/admin/assets/{id}/reservations:
+    get:
+      tags: [assets]
+      operationId: listAssetReservations
+      summary: Schedule of one item ("Lịch sử dụng")
+      description: v1.2.9 (CR-27). Every reservation of the item except cancelled ones, newest start first.
+      x-spec-function: FN-ADM-ASSET-03
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - $ref: '#/components/parameters/AssetIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReservationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/assets/reservations:
+    get:
+      tags: [assets]
+      operationId: listLinkedReservations
+      summary: Items held for a booking or a contract
+      description: |
+        v1.2.9 (CR-27). Exactly one of `bookingId`, `contractId`, otherwise `400`. A contract's list includes what was
+        held through its bookings. Not cancelled, by start date.
+      x-spec-function: FN-ADM-ASSET-03
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - { name: bookingId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: contractId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReservationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/admin/assets/handover:
+    get:
+      tags: [assets]
+      operationId: assetHandover
+      summary: What to approve, hand over and take back today
+      description: |
+        v1.2.9 (CR-27). `pending`: `PENDING`; `toPickup`: `CONFIRMED` with today inside `[startDate, endDate]`;
+        `toReturn`: `PICKED_UP` due back today; `overdueReturns`: `PICKED_UP` due back before today.
+      x-spec-function: FN-ADM-ASSET-04
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      responses:
+        '200':
+          description: Today's lists.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/HandoverDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/admin/assets/reservations/{id}/approve:
+    post:
+      tags: [assets]
+      operationId: approveReservation
+      summary: Approve a pending reservation
+      description: '`PENDING → CONFIRMED`; its creator is notified. Otherwise `409 INVALID_STATUS_TRANSITION`.'
+      x-spec-function: FN-ADM-ASSET-03
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_APPROVE
+      parameters:
+        - $ref: '#/components/parameters/ReservationIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/assets/reservations/{id}/cancel:
+    post:
+      tags: [assets]
+      operationId: cancelReservation
+      summary: Cancel or reject a reservation
+      description: |
+        `PENDING`/`CONFIRMED → CANCELLED`, freeing the item; otherwise `409 INVALID_STATUS_TRANSITION`. Allowed with
+        `ASSET_APPROVE`, or with `ASSET_RESERVE` on one's own reservations (someone else's → `403`). When someone other
+        than the creator cancels, the creator is notified with the reason. Body optional.
+      x-spec-function: FN-ADM-ASSET-03
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_RESERVE or ASSET_APPROVE
+      parameters:
+        - $ref: '#/components/parameters/ReservationIdPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: [string, 'null']
+                  maxLength: 200
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/assets/reservations/{id}/pickup:
+    post:
+      tags: [assets]
+      operationId: pickupReservation
+      summary: The customer takes the item
+      description: |
+        `CONFIRMED → PICKED_UP`, recording who and when. `409 INVALID_STATUS_TRANSITION` when still pending, before
+        `startDate`, or while another customer still has the item; `409 ASSET_NOT_AVAILABLE` when out of service.
+      x-spec-function: FN-ADM-ASSET-04
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_RESERVE
+      parameters:
+        - $ref: '#/components/parameters/ReservationIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/assets/reservations/{id}/return:
+    post:
+      tags: [assets]
+      operationId: returnReservation
+      summary: The item is back
+      description: |
+        `PICKED_UP → RETURNED`. `returnDate` from `startDate` to today (else `400`, field `returnDate`); sets
+        `endDate = returnDate`, `lockEndDate = returnDate + maintenanceBufferDays`. `NEEDS_REPAIR` puts the item out of
+        service. When this hits the next rental (or the item is broken and has one), it is still saved and the whole
+        studio gets "Ảnh hưởng lịch thuê kế tiếp 🚨".
+      x-spec-function: FN-ADM-ASSET-04
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_RESERVE
+      parameters:
+        - $ref: '#/components/parameters/ReservationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [returnDate, condition]
+              properties:
+                returnDate:
+                  type: string
+                  format: date
+                condition:
+                  type: string
+                  enum: [OK, NEEDS_REPAIR]
+                note:
+                  type: [string, 'null']
+                  maxLength: 200
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   # ---------------------------------------------------------------- staff
   # ---------------------------------------------------------------- platform
@@ -3144,8 +3420,56 @@ components:
       schema:
         type: string
         format: uuid
+    AssetIdPath:
+      name: id
+      in: path
+      required: true
+      description: Asset id.
+      schema:
+        type: string
+        format: uuid
+    ReservationIdPath:
+      name: id
+      in: path
+      required: true
+      description: Reservation id.
+      schema:
+        type: string
+        format: uuid
 
   responses:
+    Reservation:
+      description: The reservation after the change.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiSuccess'
+              - properties:
+                  data:
+                    $ref: '#/components/schemas/ReservationDto'
+    ReservationList:
+      description: Reservations.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiSuccess'
+              - properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReservationDto'
+    Conflict:
+      description: '`INVALID_STATUS_TRANSITION` or `ASSET_NOT_AVAILABLE` (see the operation).'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            code: INVALID_STATUS_TRANSITION
+            message: Chỉ duyệt được giữ lịch đang chờ duyệt
     BadRequest:
       description: |
         `BAD_REQUEST` — body validation failed (`errors[]` lists each field), or the request is malformed
@@ -3335,7 +3659,7 @@ components:
         always has all of them. `BOOKING_VIEW_ALL` and `BOOKING_APPROVE` widen what the calendar and status calls reach.
       enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_UPDATE,
         CONTRACT_PAYMENT, CONTRACT_DELIVER, CONTRACT_CANCEL,
-        FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE,
+        FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE, ASSET_APPROVE,
         STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE]
     AuthUserDto:
       type: object
@@ -3958,7 +4282,7 @@ components:
     # ------------------------------------------------------------ assets
     AssetDto:
       type: object
-      required: [id, code, name, category, size, status, nextBookingDate, maintenanceBufferDays]
+      required: [id, code, name, category, size, status, outOfService, nextBookingDate, maintenanceBufferDays]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -3974,6 +4298,9 @@ components:
           description: '`N/A` when not applicable (column is nullable for legacy rows).'
         status:
           $ref: '#/components/schemas/AssetStatus'
+        outOfService:
+          type: boolean
+          description: v1.2.9. Marked broken by hand (`PATCH /assets/{id}/status`), unlike the cleaning days.
         nextBookingDate:
           type: [string, 'null']
           format: date
@@ -3993,22 +4320,84 @@ components:
           $ref: '#/components/schemas/LocalDate'
         message:
           type: string
+    ReservationStatus:
+      type: string
+      description: v1.2.9 (CR-27). `PENDING` holds the item until approved or cancelled.
+      enum: [PENDING, CONFIRMED, PICKED_UP, RETURNED, CANCELLED]
     ReservationDto:
       type: object
-      required: [id, assetCode, startDate, endDate, lockEndDate]
+      required: [id, assetId, assetCode, assetName, bookingId, contractId, contractNumber, clientName, startDate, endDate,
+        lockEndDate, status, createdById, pickedUpAt, pickedUpByName, returnNote]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
+        assetId:
+          $ref: '#/components/schemas/Uuid'
         assetCode:
           type: string
+        assetName:
+          type: string
+        bookingId:
+          type: [string, 'null']
+          format: uuid
+        contractId:
+          type: [string, 'null']
+          format: uuid
+          description: The contract, or the booking's contract.
+        contractNumber:
+          type: [string, 'null']
+        clientName:
+          type: [string, 'null']
+          description: Customer of the booking, contract or lead; null when linked to none.
         startDate:
           $ref: '#/components/schemas/LocalDate'
         endDate:
           $ref: '#/components/schemas/LocalDate'
+          description: The real return date once `RETURNED`.
         lockEndDate:
           type: string
           format: date
           description: '`endDate + maintenanceBufferDays`.'
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        createdById:
+          type: [string, 'null']
+          format: uuid
+        pickedUpAt:
+          type: [string, 'null']
+          format: date-time
+        pickedUpByName:
+          type: [string, 'null']
+        returnNote:
+          type: [string, 'null']
+    AvailabilityDto:
+      type: object
+      required: [id, code, name, size, available, busyUntil, conflictReason]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        code:
+          type: string
+        name:
+          type: string
+        size:
+          type: [string, 'null']
+        available:
+          type: boolean
+        busyUntil:
+          type: [string, 'null']
+          format: date
+          description: Last locked day; null when free or out of service.
+        conflictReason:
+          type: [string, 'null']
+    HandoverDto:
+      type: object
+      required: [pending, toPickup, toReturn, overdueReturns]
+      properties:
+        pending: { type: array, items: { $ref: '#/components/schemas/ReservationDto' } }
+        toPickup: { type: array, items: { $ref: '#/components/schemas/ReservationDto' } }
+        toReturn: { type: array, items: { $ref: '#/components/schemas/ReservationDto' } }
+        overdueReturns: { type: array, items: { $ref: '#/components/schemas/ReservationDto' } }
     CreateAssetRequest:
       type: object
       required: [code, name, category]
@@ -4052,6 +4441,14 @@ components:
         bookingId:
           type: [string, 'null']
           format: uuid
+        contractId:
+          type: [string, 'null']
+          format: uuid
+          description: v1.2.9. At most one of `bookingId`, `contractId`, `leadId`.
+        leadId:
+          type: [string, 'null']
+          format: uuid
+          description: v1.2.9. A customer renting without a session or contract.
 
     # ------------------------------------------------------------ staff
     StaffDto:

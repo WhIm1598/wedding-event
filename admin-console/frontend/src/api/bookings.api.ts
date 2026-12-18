@@ -2,6 +2,7 @@ import { env } from '@/config/env';
 import { isWithin, monthRange, todayISO, weekRange } from '@/lib/date';
 import { BOOKING_NEXT_STEPS } from '@/constants/labels';
 import { formatDate } from '@/lib/format';
+import { releaseMockReservations } from './assets.api';
 import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { db, delay, mockNotify, nextId } from './mock/db';
@@ -20,6 +21,7 @@ export async function cancelMockBookings(contract: Contract) {
   for (const b of db.bookings) {
     if (b.contractId !== contract.id || b.date < todayISO() || (b.status !== 'UPCOMING' && b.status !== 'CONFIRMED')) continue;
     b.status = 'CANCELLED';
+    releaseMockReservations((r) => r.bookingId === b.id);
     await mockNotifyPeople(b, 'Lịch hẹn đã hủy ❌', `${summary(b)} Hợp đồng ${contract.contractNumber} đã hủy.`);
   }
 }
@@ -121,6 +123,7 @@ export const bookingsApi = {
     if (!reason.trim()) throw new ApiError(400, 'BAD_REQUEST', 'Cần nhập lý do');
     if (booking.status !== 'UPCOMING') throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Chỉ từ chối được lịch hẹn đang chờ duyệt');
     booking.status = 'CANCELLED';
+    releaseMockReservations((r) => r.bookingId === booking.id);
     await mockNotifyPeople(booking, 'Lịch hẹn bị từ chối ❌', `${summary(booking)} Lý do: ${reason.trim()}`);
     return delay(booking, 150);
   },

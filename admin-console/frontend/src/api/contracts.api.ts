@@ -2,6 +2,7 @@ import { env } from '@/config/env';
 import { CONTRACT_INCOME_CATEGORY, REFUND_CATEGORY } from '@/constants/labels';
 import { todayISO } from '@/lib/date';
 import { formatDate, formatVND } from '@/lib/format';
+import { releaseMockReservations } from './assets.api';
 import { authApi } from './auth.api';
 import { cancelMockBookings, visibleMockBookings } from './bookings.api';
 import { financialsApi } from './financials.api';
@@ -147,6 +148,8 @@ export const contractsApi = {
     c.remainingAmount = 0;
     dropLinks(id);
     await cancelMockBookings(c);
+    // held for the contract itself; its bookings' went with them above
+    releaseMockReservations((r) => r.contractId === id && !r.bookingId);
     syncCustomerStage(c);
     const outcome = `Lý do: ${req.reason.trim()}. Hoàn khách ${formatVND(req.refundAmount)}`;
     addContractEvent(id, `Hủy hợp đồng. ${outcome}`, await actorName());

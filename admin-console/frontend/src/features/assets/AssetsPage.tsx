@@ -13,10 +13,14 @@ import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { ASSET_CATEGORY, ASSET_STATUS } from '@/constants/labels';
+import { ContractDetailPanel } from '@/features/contracts/ContractDetailPanel';
 import { formatDate } from '@/lib/format';
-import type { Asset, AssetCategory } from '@/types';
+import type { Asset, AssetCategory, Handover } from '@/types';
+import { AssetDetailPanel } from './components/AssetDetailPanel';
+import { ReservationRows } from './components/ReservationRows';
 
 const nextBookingLabel = (asset: Asset): string => {
+  if (asset.outOfService) return 'Ngưng dùng để sửa';
   if (asset.status === 'IN_USE') return 'Đang cho thuê';
   if (asset.status === 'MAINTENANCE') return 'Đang giặt hấp';
   return asset.nextBookingDate ? formatDate(asset.nextBookingDate) : 'Chưa có lịch';
@@ -27,7 +31,16 @@ export function AssetsPage() {
   const [category, setCategory] = useState<AssetCategory | ''>('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { data: assets = [], loading, error, reload } = useAsync(() => assetsApi.list(category || undefined), [category]);
-  const { data: conflicts = [] } = useAsync(() => assetsApi.getConflicts());
+  const { data: conflicts = [], reload: reloadConflicts } = useAsync(() => assetsApi.getConflicts());
+  const handover = useAsync(() => assetsApi.handover());
+  const [openId, setOpenId] = useState<string>();
+  const [openContractId, setOpenContractId] = useState<string>();
+  const openAsset = assets.find((a) => a.id === openId);
+  const reloadAll = () => {
+    reload();
+    reloadConflicts();
+    handover.reload();
+  };
 
   return (
     <div className="space-y-6">
@@ -63,6 +76,8 @@ export function AssetsPage() {
         </div>
       ))}
 
+      {handover.data && <HandoverBoard handover={handover.data} onChanged={reloadAll} onOpenContract={setOpenContractId} />}
+
       <Card className="overflow-hidden">
         {loading && <Spinner />}
         {error && <ErrorState error={error} onRetry={reload} />}
@@ -82,15 +97,17 @@ export function AssetsPage() {
                 {assets.map((asset) => (
                   <tr key={asset.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="py-4 px-6">
-                      <div className="text-sm font-bold text-slate-900">{asset.name}</div>
-                      <div className="text-xs text-slate-500 font-mono mt-0.5">{asset.code}</div>
+                      <button onClick={() => setOpenId(asset.id)} className="text-left">
+                        <span className="block text-sm font-bold text-slate-900 hover:text-rose-600 hover:underline">{asset.name}</span>
+                        <span className="block text-xs text-slate-500 font-mono mt-0.5">{asset.code}</span>
+                      </button>
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-sm text-slate-700">{ASSET_CATEGORY[asset.category]}</div>
                       <div className="text-xs text-slate-500 mt-0.5">Size: {asset.size}</div>
                     </td>
                     <td className="py-4 px-6">
-                      <Badge variant={ASSET_STATUS[asset.status].variant}>{ASSET_STATUS[asset.status].label}</Badge>
+                      <Badge variant={asset.outOfService ? 'danger' : ASSET_STATUS[asset.status].variant}>{asset.outOfService ? 'Ngưng dùng' : ASSET_STATUS[asset.status].label}</Badge>
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-sm text-slate-700 flex items-center">
@@ -112,6 +129,33 @@ export function AssetsPage() {
       </Card>
 
       <CreateAssetModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={reload} />
+      {openAsset && !openContractId && <AssetDetailPanel asset={openAsset} onClose={() => setOpenId(undefined)} onChanged={reloadAll} onOpenContract={setOpenContractId} />}
+      {openContractId && <ContractDetailPanel contractId={openContractId} onClose={() => setOpenContractId(undefined)} onChanged={reloadAll} />}
+    </div>
+  );
+}
+
+const HANDOVER: Array<[keyof Handover, string]> = [
+  ['overdueReturns', 'Quá hạn trả'],
+  ['pending', 'Chờ duyệt'],
+  ['toPickup', 'Cần giao hôm nay'],
+  ['toReturn', 'Khách trả hôm nay'],
+];
+
+/** What needs doing today (FN-ADM-ASSET-04); nothing shown when there is nothing to do */
+function HandoverBoard({ handover, onChanged, onOpenContract }: { handover: Handover; onChanged: () => void; onOpenContract: (id: string) => void }) {
+  const groups = HANDOVER.filter(([key]) => handover[key].length > 0);
+  if (!groups.length) return null;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {groups.map(([key, label]) => (
+        <section key={key} aria-label={label} className="space-y-2">
+          <h3 className={`text-sm font-bold ${key === 'overdueReturns' ? 'text-red-600' : 'text-slate-900'}`}>
+            {label} ({handover[key].length})
+          </h3>
+          <ReservationRows items={handover[key]} onChanged={onChanged} onOpenContract={onOpenContract} />
+        </section>
+      ))}
     </div>
   );
 }

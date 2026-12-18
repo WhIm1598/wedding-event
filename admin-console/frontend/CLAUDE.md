@@ -9,11 +9,12 @@ No state library, no form library, no test runner. Import alias `@/` = `src/`. U
 | `src/types/index.ts` | All domain types, mirroring the detailed spec JSON (enums = string unions, money = `number` VND, dates = ISO strings) |
 | `src/api/http.ts` | `http.get/post/put/patch/delete/download`, envelope unwrapping, Bearer token + single-flight refresh, `ApiError`, `errorMessage(err)` |
 | `src/api/<module>.api.ts` | One object per spec module (`bookingsApi`, `crmApi`, `contractsApi`, …; notifications/search/settings in `system.api.ts`) |
+| `src/api/assets.api.ts` | Also the mock of the lock rules (`lockedUntil`, `blocking`, derived asset status): `mockAssets()` for the mock dashboard, `releaseMockReservations(pred)` when a booking or contract is cancelled (CR-27) |
 | `src/api/mock/db.ts` | In-memory demo data (`db`), `delay()`, `nextId()`; dates relative to today. Shared mock rules: `applyMockPayment()` (contract payment, §1.6) , `syncCustomerStage()` (FN-ADM-CRM-03), `addContractEvent()` (contract history, CR-21), `checkMockLogo()` (studio logo rule) and `mockNotify()` (shared or per-account notification) |
-| `src/features/<module>/` | `XxxPage.tsx` + `components/` (modals, tables, slide-overs) for that screen |
+| `src/features/<module>/` | `XxxPage.tsx` + `components/` (modals, tables, slide-overs) for that screen. `features/assets/components/ReservationsSection` is the "Trang phục & thiết bị" block reused by the booking card and the contract panel |
 | `src/features/platform/` | `PlatformPage` (`/platform`, ROLE_PLATFORM_ADMIN only, own header, no `AppLayout`; `RequireAuth` sends this role there) — `platformApi` |
 | `src/features/public/` | Pages without login, outside `AppLayout`: `PublicContractPage` (`/c/:token`, the Zalo link; mock link `/c/demo`) |
-| `src/components/ui/` | `Badge`, `Button`, `Card`, `Field/Input/Select/Textarea` (Form.tsx), `Modal`/`SlideOver`, `PageHeader`, `Spinner/ErrorState/EmptyState`, `LogoInput` (studio logo picker → data URL) |
+| `src/components/ui/` | `Badge`, `Button`, `Card`, `Field/Input/Select/Textarea` (Form.tsx), `Modal`/`SlideOver` (Escape closes only the one on top, so dialogs may open over each other), `PageHeader`, `Spinner/ErrorState/EmptyState`, `LogoInput` (studio logo picker → data URL) |
 | `src/components/layout/` | `AppLayout` (+ `useLayout()` outlet context), `Sidebar`, `Header`, `GlobalSearch` (Ctrl+K), `NotificationBell` |
 | `src/app/router.tsx` | Routes; restricted pages go through `guarded(path, el)`, which applies the rule of that path in `navigation.ts` |
 | `src/app/navigation.ts` | Sidebar menu + who may open each entry (`NAVIGATION`: `anyOf` permissions, `adminOnly`, or everyone; `canOpen`) |

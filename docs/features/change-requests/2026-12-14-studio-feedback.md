@@ -402,7 +402,7 @@ Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới l�
   - **Trạng thái tự đổi theo lịch** như hiện nay. Thêm bước **Giao đồ / Nhận trả** (FN-ADM-ASSET-04) để trạng thái khớp thực tế: trả trễ thì khóa thêm ngày, trả hỏng thì chuyển *Bảo trì*.
   - Hủy lịch hẹn hoặc hợp đồng thì các giữ lịch chưa giao của nó tự hủy.
 - **Độ lớn:** M (giao diện ASSET-03, gắn hợp đồng/khách, trạng thái chờ duyệt). Thêm ASSET-04: +S.
-- **Quyết định:** `[ ] Duyệt  [ ] Duyệt cả giao/nhận trả (ASSET-04)  [ ] Bỏ` — Ghi chú:
+- **Quyết định:** `[ ] Duyệt  [x] Duyệt cả giao/nhận trả (ASSET-04)  [ ] Bỏ` — Ghi chú: làm xong 18/12/2026 (đặc tả v1.2.9), gồm cả giao/nhận trả vì mục "Sau thay đổi" có nêu. Thêm nút đánh dấu hỏng/đã sửa (`PATCH /assets/{id}/status`), vì nếu không có thì món trả hỏng không bao giờ cho thuê lại được. Giữ đồ cho lịch hẹn làm từ thẻ lịch hẹn; trang Kho chọn hợp đồng hoặc khách. Tên khách thuê lẻ chưa bấm mở được, vì CRM chưa có trang chi tiết khách. Việc giao/nhận hôm nay hiện ở đầu trang Kho, chưa đưa ra trang Tổng quan của nhân viên.
 
 ### CR-28. Bảng thu chi hiển thị gọn trên điện thoại
 

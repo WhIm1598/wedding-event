@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.7  
+**Phiên bản:** 1.2.9  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -29,6 +29,7 @@
 | 1.2.6 | **Một hợp đồng nhiều gói** (CR-14): `items[]` thay `servicePackageId`/`packageName`, tổng tiền tự cộng từ các dòng (FN-ADM-CONTR-02, bảng `contract_items` thay `contract_features`, migration V24); bản in và trang công khai liệt kê từng gói (FN-ADM-CONTR-01, FN-PUB-CONTR-01); lịch hẹn của hợp đồng chọn một trong các gói đó (FN-ADM-CAL-02). |
 | 1.2.7 | CR-21: xem chi tiết hợp đồng kèm phiếu thu và lịch sử (`GET /contracts/{id}`); sửa được cả gói và tiền khi chưa `COMPLETED`/`CANCELLED` (thay quy tắc chỉ sửa khi `DRAFT`), tự ghi phiếu hoàn tiền khi tổng mới thấp hơn số đã trả; ghi thu từ hợp đồng; hủy hợp đồng; khách `LOST` và `?includeLost=true`. Quyền mới `CONTRACT_UPDATE`, `CONTRACT_PAYMENT`, `CONTRACT_CANCEL` (§1.5); mã lỗi `REFUND_NOT_CONFIRMED`, `REFUND_EXCEEDS_PAID` (§1.3). Migration V25: bảng `contract_events`, cột `payment_transactions.recorded_by`. |
 | 1.2.8 | **Lịch trình của hợp đồng** (CR-15): `bookings[]` trong chi tiết hợp đồng (FN-ADM-CONTR-02), `contractNumber` của lịch hẹn và mốc ngày cưới trên lịch (FN-ADM-CAL-01). Không đổi cấu trúc DB. |
+| 1.2.9 | **Lịch sử dụng đồ** (CR-27): giữ lịch gắn với lịch hẹn, hợp đồng hoặc khách; chờ duyệt và quyền mới `ASSET_APPROVE` (§1.5); tra cứu đồ trống, lịch từng món (FN-ADM-ASSET-03); giao và nhận trả (FN-ADM-ASSET-04); đánh dấu món hỏng/đã sửa (FN-ADM-ASSET-02). `ReservationStatus` thêm `PENDING`, `PICKED_UP`, `RETURNED` (§1.6). Migration V26. |
 
 ---
 
@@ -149,8 +150,9 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `BOOKING_VIEW_ALL` | Xem lịch toàn studio; không có thì chỉ thấy lịch được phân công cho mình hoặc do mình tạo | ✔ | ✖ |
 | `BOOKING_CREATE` | Tạo lịch hẹn | ✔ | ✔ |
 | `BOOKING_APPROVE` | Duyệt, từ chối lịch đang chờ (FN-ADM-CAL-05) và đổi trạng thái lịch của bất kỳ ai; không có thì chỉ đổi lịch của mình đã được duyệt (FN-ADM-CAL-04) | ✔ | ✖ |
-| `ASSET_CREATE` | Nhập món mới vào kho | ✔ | ✖ |
-| `ASSET_RESERVE` | Giữ lịch trang phục | ✔ | ✔ |
+| `ASSET_CREATE` | Nhập món mới vào kho, đánh dấu hỏng/đã sửa *(v1.2.9)* | ✔ | ✖ |
+| `ASSET_RESERVE` | Giữ lịch đồ, giao và nhận trả *(v1.2.9)*; không có `ASSET_APPROVE` thì phải chờ duyệt | ✔ | ✔ |
+| `ASSET_APPROVE` | Duyệt, từ chối, hủy giữ lịch đồ của bất kỳ ai *(v1.2.9)* | ✔ | ✖ |
 | `STAFF_CREATE` | Thêm hồ sơ nhân sự | ✖ | ✖ |
 | `TASK_MANAGE` | Xem, giao, đánh dấu, xóa công việc của nhân sự | ✔ | ✖ |
 | `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn | ✔ | ✔ |
@@ -190,9 +192,9 @@ stateDiagram-v2
 * Kéo thả tự do giữa 3 cột đầu. `IN_PROGRESS`/`COMPLETED` do hệ thống đồng bộ từ hợp đồng (§FN-ADM-CRM-03); kéo tay vào 2 cột này chỉ được phép khi khách đã có hợp đồng.
 * `LOST` *(v1.1, làm ở v1.2.7)*: khách không chốt / hợp đồng bị hủy — mặc định không hiện trên Kanban; bật bộ lọc "Hiện khách đã mất" thì có thêm cột "Đã mất", kéo vào để đánh dấu và kéo ra để chăm lại. Khách `LOST` có hợp đồng mới nhận cọc → `IN_PROGRESS`.
 
-**Giữ lịch trang phục — `ReservationStatus`: `CONFIRMED | PICKED_UP | RETURNED | CANCELLED`** *(v1.1 thêm `PICKED_UP`, `RETURNED`)*
-* `CONFIRMED → PICKED_UP` (khách nhận đồ) `→ RETURNED` (khách trả). `CONFIRMED → CANCELLED`.
-* Đặt chỗ ở `CONFIRMED`/`PICKED_UP`/`RETURNED` (khi `lock_end_date >= hôm nay`) đều chiếm lịch khi kiểm tra trùng.
+**Giữ lịch trang phục — `ReservationStatus`: `PENDING | CONFIRMED | PICKED_UP | RETURNED | CANCELLED`** *(v1.2.9)*
+* `PENDING → CONFIRMED` (duyệt) `→ PICKED_UP` (khách nhận đồ) `→ RETURNED` (khách trả). `PENDING`/`CONFIRMED → CANCELLED`.
+* Mọi trạng thái trừ `CANCELLED` đều chiếm lịch khi kiểm tra trùng; `PICKED_UP` quá ngày trả còn chiếm tới `hôm nay + maintenance_buffer_days`.
 
 **Đợt thanh toán — `InstallmentStatus`: `PENDING | PARTIAL | PAID | OVERDUE | CANCELLED`** (xem §FN-ADM-FIN-02).
 
@@ -965,7 +967,7 @@ flowchart LR
 * **Ghi thu** ✅ *(v1.2.7)*: `POST /api/v1/admin/contracts/{id}/payments` (`CONTRACT_PAYMENT`) — `{ amount, transactionDate, description }`; ghi phiếu `INCOME` danh mục "Doanh thu HĐ" với cùng quy tắc và mã lỗi như FN-ADM-FIN-01. Trả hợp đồng đã cập nhật (201).
 * **Hủy** ✅ *(v1.2.7)*: `POST /api/v1/admin/contracts/{id}/cancel` (`CONTRACT_CANCEL`) — `{ "version": 3, "reason": "...", "refundAmount": 0 }`. `reason` bắt buộc, ≤ 200; `version` như khi sửa.
   * `refundAmount` từ 0 đến `paid_amount`, lớn hơn → `400 REFUND_EXCEEDS_PAID`; nếu > 0 tự ghi phiếu `EXPENSE` danh mục "Hoàn tiền HĐ" và trừ vào `paid_amount`. `remaining_amount` về 0, vì khách không còn nợ.
-  * Hủy các lịch hẹn `UPCOMING`/`CONFIRMED` từ hôm nay trở đi và giữ lịch trang phục `CONFIRMED` của chúng, báo cho người tạo và người được phân công; thu hồi link công khai; cập nhật giai đoạn khách (FN-ADM-CRM-03). Lịch đang diễn ra giữ nguyên.
+  * Hủy các lịch hẹn `UPCOMING`/`CONFIRMED` từ hôm nay trở đi và giữ lịch đồ chưa giao của chúng và của hợp đồng *(v1.2.9)*, báo cho người tạo và người được phân công; thu hồi link công khai; cập nhật giai đoạn khách (FN-ADM-CRM-03). Lịch đang diễn ra giữ nguyên.
   * `COMPLETED`/`CANCELLED` → `409 INVALID_STATUS_TRANSITION`. Hợp đồng đã hủy không ghi thu, không đặt lịch, không gửi link được.
 * **Xác nhận bàn giao** *(v1.1)*: `POST /api/v1/admin/contracts/{id}/deliver` — ghi `delivered_at`. Áp dụng cho hợp đồng `DEPOSITED` hoặc `IN_PROGRESS` chưa bàn giao (hợp đồng chỉ cho thuê, không có lịch hẹn, bàn giao thẳng từ `DEPOSITED`); `DRAFT`/`COMPLETED`/đã bàn giao → `409 INVALID_STATUS_TRANSITION`. Nếu `remaining_amount = 0` → `COMPLETED`; nếu còn nợ: vẫn ghi nhận bàn giao, hợp đồng giữ trạng thái và đợt 3 có hạn = hôm nay (cảnh báo trên UI "Đã giao nhưng còn nợ X đ"). Trả `409 CONTRACT_NOT_PAID` chỉ khi Cài đặt `require_full_payment_before_delivery = true`.
 
@@ -1028,36 +1030,47 @@ flowchart LR
      ```sql
      SELECT * FROM asset_reservations
      WHERE asset_id = :assetId
-       AND status IN ('CONFIRMED', 'PICKED_UP', 'RETURNED')
+       AND status <> 'CANCELLED'
        AND start_date <= :lockEndDate
        AND lock_end_date >= :lockStartDate
      ORDER BY lock_end_date DESC;
      ```
      So với bản 1.0 (`end_date >= :lockStartDate`), điều kiện này chặn cả 2 chiều: (a) lượt mới bắt đầu trong thời gian giặt hấp của lượt trước, **và** (b) lượt mới kết thúc quá sát lượt sau đến mức thời gian giặt hấp của chính nó lấn vào lượt sau.
   5. Có bản ghi → `409 ASSET_NOT_AVAILABLE` với ngày bận lớn nhất: *"Trang phục VAY-001 đang vướng lịch bảo dưỡng giặt hấp đến ngày 17/10/2026, vui lòng chọn ngày khác hoặc trang phục khác."*
-  6. Hợp lệ → ghi bản ghi `CONFIRMED`, trả `201 { id, assetCode, startDate, endDate, lockEndDate }`.
-* **Trạng thái hiển thị của tài sản** (dẫn xuất, không lưu): hôm nay nằm trong `[start, end]` của một lượt hiệu lực → `IN_USE`; trong `(end, lock_end]` → `MAINTENANCE`; còn lại → trạng thái thủ công (`AVAILABLE` hoặc `MAINTENANCE` khi Admin đánh dấu hỏng/sửa). `nextBookingDate` = ngày bắt đầu sớm nhất ≥ hôm nay.
+  6. Hợp lệ → ghi bản ghi `CONFIRMED`, hoặc `PENDING` khi người gọi không có `ASSET_APPROVE`; trả `201` phần tử như FN-ADM-ASSET-03.
+  7. *(v1.2.9)* Món đang ngưng dùng (hỏng) → `409 ASSET_NOT_AVAILABLE`.
+* **Trạng thái hiển thị của tài sản** (dẫn xuất, không lưu): hôm nay nằm trong `[start, end]` của một lượt hiệu lực → `IN_USE`; trong `(end, lock_end]` → `MAINTENANCE`; *(v1.2.9)* đã giao mà chưa trả → `IN_USE` kể cả quá ngày, đã trả → `MAINTENANCE` ngay từ ngày trả nếu có ngày giặt hấp; còn lại → trạng thái thủ công (`AVAILABLE` hoặc `MAINTENANCE` khi Admin đánh dấu hỏng/sửa). `nextBookingDate` = ngày bắt đầu sớm nhất ≥ hôm nay.
 
 #### `FN-ADM-ASSET-02: Danh mục kho & Cảnh báo` ⚠️
-* `GET /api/v1/admin/assets?category=DRESS|SUIT|CAMERA_EQUIPMENT` → `[ { id, code, name, category, size, status, nextBookingDate, maintenanceBufferDays } ]`.
+* `GET /api/v1/admin/assets?category=DRESS|SUIT|CAMERA_EQUIPMENT` → `[ { id, code, name, category, size, status, outOfService, nextBookingDate, maintenanceBufferDays } ]`. `outOfService` *(v1.2.9)*: món bị đánh dấu hỏng, khác với *Bảo trì* do giặt hấp.
 * `POST /api/v1/admin/assets` (`ROLE_ADMIN`) — `{ code, name, category, size, maintenanceBufferDays }`; `code` theo §1.1 (lưu chữ hoa), trùng → `409 ASSET_CODE_EXISTS`; `size` trống → `"N/A"`; buffer 0–30.
 * *(v1.1)* `PUT /api/v1/admin/assets/{id}` — sửa tên, size, buffer (không đổi `code`); buffer mới chỉ áp dụng cho lượt thuê tạo sau đó.
-* *(v1.1)* `PATCH /api/v1/admin/assets/{id}/status` — `{ "status": "AVAILABLE|MAINTENANCE|RETIRED", "note": "Rách đuôi váy" }`; `RETIRED` (thanh lý) ẩn khỏi danh sách đặt và không tính vào tỉ lệ thuê. Không cho `RETIRED` khi còn lượt thuê tương lai.
+* `PATCH /api/v1/admin/assets/{id}/status` ✅ *(v1.2.9)* (`ASSET_CREATE`) — `{ "status": "AVAILABLE|MAINTENANCE" }`; giá trị khác → `400`. Các lượt đã giữ không đổi. *(v1.1, chưa làm)* thêm `note` và `RETIRED`; `RETIRED` (thanh lý) ẩn khỏi danh sách đặt và không tính vào tỉ lệ thuê. Không cho `RETIRED` khi còn lượt thuê tương lai.
 * `GET /api/v1/admin/assets/conflicts` — liệt kê các cặp lượt thuê của cùng món đồ có khoảng khóa chồng nhau (dữ liệu nhập tay/legacy) để hiển thị cảnh báo đỏ trên trang Kho.
 
-#### `FN-ADM-ASSET-03: Giao diện giữ lịch trang phục (Reservation UI)` 🆕
-* **Tra cứu đồ trống:** `GET /api/v1/admin/assets/availability?category=DRESS&startDate=2026-10-12&endDate=2026-10-14&size=M` → mỗi món: `{ id, code, name, size, available: boolean, busyUntil: "2026-10-17"|null, conflictReason }` — tính bằng đúng thuật toán FN-ADM-ASSET-01, không ghi DB.
-* **Lịch thuê của từng món:** `GET /api/v1/admin/assets/{id}/reservations?from&to` → `[ { id, bookingId, clientName, startDate, endDate, lockEndDate, status } ]`.
-* **Hủy giữ lịch:** `POST /api/v1/admin/assets/reservations/{id}/cancel` — chỉ khi `CONFIRMED`.
+#### `FN-ADM-ASSET-03: Giữ lịch đồ & Lịch sử dụng` ✅ *(v1.2.9, CR-27)*
+* **Giữ lịch:** `POST /assets/booking` (FN-ADM-ASSET-01). Gắn với **tối đa một** trong `bookingId`, `contractId`, `leadId` (khách thuê lẻ), gửi nhiều hơn → `400`. Giao diện luôn gửi một. Lịch hẹn đã hủy → `409 INVALID_STATUS_TRANSITION`; hợp đồng đã hủy → `409 CONTRACT_LOCKED`.
+* **Duyệt:** người có `ASSET_APPROVE` giữ lịch thì `CONFIRMED` ngay. Người khác thì `PENDING`: món vẫn được giữ, và mọi tài khoản có `ASSET_APPROVE` nhận thông báo riêng "Giữ đồ chờ duyệt ⏳".
+  * `POST /api/v1/admin/assets/reservations/{id}/approve` (`ASSET_APPROVE`): `PENDING → CONFIRMED`, báo cho người tạo.
+  * `POST /api/v1/admin/assets/reservations/{id}/cancel` (`ASSET_RESERVE` hoặc `ASSET_APPROVE`) — `{ "reason": "..." }` tùy chọn, ≤ 200. `PENDING`/`CONFIRMED → CANCELLED`, món được nhả. Không có `ASSET_APPROVE` thì chỉ hủy được giữ lịch do mình tạo (`403 FORBIDDEN`). Người khác hủy hoặc từ chối thì người tạo nhận thông báo kèm lý do.
+* **Tra cứu đồ trống:** `GET /api/v1/admin/assets/availability?category=DRESS&startDate=2026-10-12&endDate=2026-10-14&size=M` → mỗi món: `{ id, code, name, size, available, busyUntil: "2026-10-17"|null, conflictReason }` — cùng thuật toán FN-ADM-ASSET-01, không ghi DB. `size` tùy chọn, không phân biệt hoa thường. `busyUntil = null` khi `available = false`: món đang ngưng dùng.
+* **Lịch từng món:** `GET /api/v1/admin/assets/{id}/reservations` → mọi lượt chưa hủy, mới nhất trước. **Của một lịch hẹn hoặc hợp đồng:** `GET /api/v1/admin/assets/reservations?bookingId=` hoặc `?contractId=` (đúng một, nếu không `400`; hợp đồng gồm cả lượt giữ qua các buổi của nó), theo ngày nhận, không có lượt đã hủy.
+* **Phần tử:** `{ id, assetId, assetCode, assetName, bookingId, contractId, contractNumber, clientName, startDate, endDate, lockEndDate, status, createdById, pickedUpAt, pickedUpByName, returnNote }`. `contractId` lấy từ lịch hẹn nếu giữ qua lịch hẹn.
+* Hủy hoặc từ chối lịch hẹn, hủy hợp đồng → các giữ lịch `PENDING`/`CONFIRMED` gắn với nó tự hủy; đồ đã giao thì giữ nguyên để còn nhận trả.
 * **UI:**
-  1. Trong slide-over Lịch hẹn và Hồ sơ hợp đồng: mục "Trang phục" + nút **"Chọn trang phục"** → modal chọn danh mục/size, khoảng ngày thuê (mặc định `eventDate − 1` → `eventDate + 1`), danh sách đồ với trạng thái Trống / Bận đến dd/MM (món bận bị mờ, có tooltip lý do).
-  2. Trang Kho: bấm một món → tab **"Lịch thuê"** dạng timeline: thời gian thuê (màu rose) nối liền thời gian giặt hấp (màu amber), có nút hủy.
-  3. Lỗi `409` hiển thị inline trong modal kèm gợi ý 3 món cùng danh mục/size đang trống.
+  1. Giữ lịch từ ba nơi: trang Kho (bấm vào món), thẻ lịch hẹn (nút "Trang phục & thiết bị"), tab Lịch trình của hợp đồng. Chọn loại, size và khoảng ngày (mặc định ngày buổi hoặc ngày cưới −1 → +1); món bận bị mờ, kèm "Bận đến dd/MM" và lý do.
+  2. Trang Kho → món → "Lịch sử dụng": ngày thuê màu hồng, ngày giặt hấp màu vàng, tên khách; bấm mã hợp đồng để mở hợp đồng.
+  3. Lỗi `409` hiện trong hộp thoại và danh sách đồ trống được tải lại.
 
-#### `FN-ADM-ASSET-04: Giao & Nhận trả trang phục` 🆕
-* `POST /api/v1/admin/assets/reservations/{id}/pickup` — `CONFIRMED → PICKED_UP`, ghi người giao và thời điểm.
-* `POST /api/v1/admin/assets/reservations/{id}/return` — `{ "returnDate": "2026-10-15", "condition": "OK|NEEDS_REPAIR", "note": "" }` → `RETURNED`. **Tính lại** `lock_end_date = returnDate + maintenance_buffer_days` (trả trễ → khóa lâu hơn; nếu điều này gây trùng với lượt sau, vẫn lưu nhưng tạo thông báo khẩn "Trả trễ ảnh hưởng lịch thuê kế tiếp"). `NEEDS_REPAIR` → tài sản `MAINTENANCE` thủ công.
-* Danh sách cần xử lý hôm nay: `GET /api/v1/admin/assets/handover?date=` → `{ toPickup: [...], toReturn: [...], overdueReturns: [...] }` (dùng cho Dashboard nhân viên).
+#### `FN-ADM-ASSET-04: Giao & Nhận trả đồ` ✅ *(v1.2.9, CR-27)*
+* **Quyền:** `ASSET_RESERVE`.
+* `POST /api/v1/admin/assets/reservations/{id}/pickup` — `CONFIRMED → PICKED_UP`, ghi người giao và thời điểm. Chưa tới ngày nhận, còn chờ duyệt, hoặc món đang ở khách khác → `409 INVALID_STATUS_TRANSITION`; món đang ngưng dùng → `409 ASSET_NOT_AVAILABLE`.
+* Quá ngày trả mà chưa trả: món vẫn *Đang thuê* và vẫn bị khóa, tính như được trả hôm nay (`hôm nay + maintenance_buffer_days`).
+* `POST /api/v1/admin/assets/reservations/{id}/return` — `{ "returnDate": "2026-10-15", "condition": "OK|NEEDS_REPAIR", "note": "" }` → `PICKED_UP → RETURNED`. `returnDate` từ ngày nhận đến hôm nay, ngoài khoảng → `400`; `note` ≤ 200.
+  * **Tính lại** `end_date = returnDate`, `lock_end_date = returnDate + maintenance_buffer_days`: trả trễ thì khóa lâu hơn, trả sớm thì nhả sớm hơn.
+  * `NEEDS_REPAIR` → món `MAINTENANCE` thủ công (ngưng dùng), không giữ lịch được cho tới khi bật lại.
+  * Lượt kế tiếp bị ảnh hưởng (trùng thời gian khóa mới, hoặc món hỏng mà còn lượt sau) → vẫn lưu, cả studio nhận thông báo "Ảnh hưởng lịch thuê kế tiếp 🚨".
+* `GET /api/v1/admin/assets/handover` → `{ pending, toPickup, toReturn, overdueReturns }` tính theo hôm nay: chờ duyệt; `CONFIRMED` đang trong khoảng thuê; `PICKED_UP` trả hôm nay; `PICKED_UP` quá ngày trả. Hiện ở đầu trang Kho.
 
 ---
 

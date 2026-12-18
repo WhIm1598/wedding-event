@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, Clock, FileText, Heart, MapPin, Package, Users } from 'lucide-react';
+import { CalendarDays, Camera, Clock, FileText, Heart, MapPin, Package, Shirt, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -15,6 +15,8 @@ interface Props {
   /** Contracts whose wedding day is in the period (CR-15) */
   weddings: Contract[];
   onOpenContract: (id: string) => void;
+  /** "Trang phục & thiết bị" of a booking (CR-27) */
+  onOpenItems: (booking: Booking) => void;
   loading: boolean;
   error?: Error;
   onRetry: () => void;
@@ -38,7 +40,7 @@ const titleFor = (view: CalendarView, date: string): string => {
   return `Lịch trình ${view === 'week' ? 'tuần' : 'tháng'} ${formatDate(start)} – ${formatDate(end)}`;
 };
 
-export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenContract, loading, error, onRetry, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
+export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenContract, onOpenItems, loading, error, onRetry, onCreate, onStatusChange, onReject, savingId, canApprove, userId, staffId }: Props) {
   // Stable sort: a day starts with its weddings, then its bookings by time
   const rows = [...weddings.map((w) => ({ date: w.eventDate!, wedding: w })), ...bookings.map((b) => ({ date: b.date, booking: b }))].sort((a, b) => a.date.localeCompare(b.date));
   return (
@@ -78,6 +80,7 @@ export function ScheduleList({ view, selectedDate, bookings, weddings, onOpenCon
                   key={row.booking.id}
                   booking={row.booking}
                   onOpenContract={onOpenContract}
+                  onOpenItems={() => onOpenItems(row.booking)}
                   showDate={view !== 'day'}
                   saving={savingId === row.booking.id}
                   canApprove={canApprove}
@@ -114,6 +117,7 @@ function WeddingCard({ contract, showDate, onOpen }: { contract: Contract; showD
 interface CardProps {
   booking: Booking;
   onOpenContract: (id: string) => void;
+  onOpenItems: () => void;
   showDate: boolean;
   saving: boolean;
   onStatusChange: (status: BookingProgressStatus) => void;
@@ -123,7 +127,7 @@ interface CardProps {
   createdByMe: boolean;
 }
 
-function BookingCard({ booking, onOpenContract, showDate, saving, onStatusChange, onReject, canApprove, assignedToMe, createdByMe }: CardProps) {
+function BookingCard({ booking, onOpenContract, onOpenItems, showDate, saving, onStatusChange, onReject, canApprove, assignedToMe, createdByMe }: CardProps) {
   const t = splitTime12h(booking.time);
   const status = BOOKING_STATUS[booking.status];
   const pending = !canApprove && booking.status === 'UPCOMING';
@@ -168,6 +172,9 @@ function BookingCard({ booking, onOpenContract, showDate, saving, onStatusChange
               <FileText size={14} className="mr-1.5" /> {booking.contractNumber}
             </button>
           )}
+          <button onClick={onOpenItems} className="flex items-center text-rose-600 font-medium hover:underline">
+            <Shirt size={14} className="mr-1.5" /> Trang phục & thiết bị
+          </button>
         </div>
         {pending && <p className="mt-3 text-sm text-amber-700">Chờ duyệt</p>}
         {nextSteps.length > 0 && (

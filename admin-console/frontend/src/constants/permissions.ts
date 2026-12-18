@@ -19,8 +19,9 @@ const TOGGLES: Record<Permission, [group: string, label: string]> = {
   BOOKING_VIEW_ALL: ['Lịch hẹn', 'Xem lịch toàn studio'],
   BOOKING_CREATE: ['Lịch hẹn', 'Tạo lịch hẹn'],
   BOOKING_APPROVE: ['Lịch hẹn', 'Duyệt, từ chối, đổi trạng thái mọi lịch (cần Xem lịch toàn studio)'],
-  ASSET_CREATE: ['Kho', 'Thêm món'],
-  ASSET_RESERVE: ['Kho', 'Giữ lịch đồ'],
+  ASSET_CREATE: ['Kho', 'Thêm món, đánh dấu hỏng/đã sửa'],
+  ASSET_RESERVE: ['Kho', 'Giữ lịch đồ, giao và nhận trả'],
+  ASSET_APPROVE: ['Kho', 'Duyệt giữ lịch đồ'],
   STAFF_CREATE: ['Nhân sự', 'Thêm hồ sơ'],
   TASK_MANAGE: ['Nhân sự', 'Giao và quản lý công việc'],
   CUSTOMER_MANAGE: ['Khách hàng', 'Tạo, chuyển giai đoạn'],
@@ -42,7 +43,7 @@ export const PERMISSION_TEMPLATES: Record<TemplateId, { label: string; permissio
     permissions: [
       'CONTRACT_CREATE', 'CONTRACT_UPDATE', 'CONTRACT_PAYMENT', 'CONTRACT_DELIVER',
       'BOOKING_VIEW_ALL', 'BOOKING_CREATE', 'BOOKING_APPROVE',
-      'ASSET_CREATE', 'ASSET_RESERVE', 'TASK_MANAGE', 'CUSTOMER_MANAGE',
+      'ASSET_CREATE', 'ASSET_RESERVE', 'ASSET_APPROVE', 'TASK_MANAGE', 'CUSTOMER_MANAGE',
     ],
   },
   /** Same as Permission.STAFF_TEMPLATE in the backend */

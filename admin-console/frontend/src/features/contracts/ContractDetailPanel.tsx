@@ -13,6 +13,7 @@ import { todayISO } from '@/lib/date';
 import { formatDate, formatDateTime, formatVND, weddingCountdown } from '@/lib/format';
 import type { Contract, ContractDetail } from '@/types';
 import { CreateBookingModal } from '@/features/bookings/components/CreateBookingModal';
+import { ReservationsSection } from '@/features/assets/components/ReservationsSection';
 import { CancelContractModal } from './CancelContractModal';
 import { ContractExportModal } from './ContractExportModal';
 import { ContractFormModal } from './ContractFormModal';
@@ -46,8 +47,7 @@ export function ContractDetailPanel({ contractId, onClose, onChanged }: Props) {
 
   return (
     <>
-      {/* Escape belongs to the dialog on top while one is open */}
-      <SlideOver isOpen onClose={dialog ? () => {} : onClose} title={c ? `Hợp đồng ${c.contractNumber}` : 'Hợp đồng'} width="max-w-lg">
+      <SlideOver isOpen onClose={onClose} title={c ? `Hợp đồng ${c.contractNumber}` : 'Hợp đồng'} width="max-w-lg">
         {error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : !detail || !c ? (
@@ -94,7 +94,7 @@ export function ContractDetailPanel({ contractId, onClose, onChanged }: Props) {
 
             <div role="tabpanel" aria-label={TABS[tab]}>
               {tab === 'info' && <InfoTab detail={detail} />}
-              {tab === 'schedule' && <ScheduleTab detail={detail} onlyOwn={!can('BOOKING_VIEW_ALL')} onAdd={open && can('BOOKING_CREATE') ? () => setDialog('book') : undefined} />}
+              {tab === 'schedule' && <ScheduleTab detail={detail} open={open} onlyOwn={!can('BOOKING_VIEW_ALL')} onAdd={open && can('BOOKING_CREATE') ? () => setDialog('book') : undefined} />}
               {tab === 'payments' && <PaymentsTab detail={detail} onPay={open && c.remainingAmount > 0 && can('CONTRACT_PAYMENT') ? () => setDialog('pay') : undefined} />}
               {tab === 'history' && <HistoryTab detail={detail} />}
             </div>
@@ -159,8 +159,8 @@ function InfoTab({ detail }: { detail: ContractDetail }) {
   );
 }
 
-/** CR-15: the wedding day first, then the contract's sessions by date */
-function ScheduleTab({ detail, onlyOwn, onAdd }: { detail: ContractDetail; onlyOwn: boolean; onAdd?: () => void }) {
+/** CR-15: the wedding day first, then the contract's sessions by date; CR-27: the items held for it */
+function ScheduleTab({ detail, open, onlyOwn, onAdd }: { detail: ContractDetail; open: boolean; onlyOwn: boolean; onAdd?: () => void }) {
   const { contract: c, bookings } = detail;
   return (
     <div className="space-y-5 text-sm">
@@ -199,6 +199,8 @@ function ScheduleTab({ detail, onlyOwn, onAdd }: { detail: ContractDetail; onlyO
           ))}
         </ul>
       )}
+      {/* cancelling the contract frees its items: reload then */}
+      <ReservationsSection key={c.status} link={{ contractId: c.id }} day={c.eventDate ?? todayISO()} canAdd={open} />
     </div>
   );
 }

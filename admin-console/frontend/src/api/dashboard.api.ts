@@ -1,5 +1,6 @@
 import { env } from '@/config/env';
 import { http } from './http';
+import { mockAssets } from './assets.api';
 import { db, delay } from './mock/db';
 import type { DashboardStats, RevenuePoint } from '@/types';
 
@@ -8,8 +9,9 @@ export const dashboardApi = {
   getStats(): Promise<DashboardStats> {
     if (!env.useMock) return http.get('/admin/dashboard/stats');
 
-    const assetsTotal = db.assets.filter((a) => a.category !== 'CAMERA_EQUIPMENT').length || 1;
-    const inUse = db.assets.filter((a) => a.category !== 'CAMERA_EQUIPMENT' && a.status === 'IN_USE').length;
+    const costumes = mockAssets().filter((a) => a.category !== 'CAMERA_EQUIPMENT');
+    const assetsTotal = costumes.length || 1;
+    const inUse = costumes.filter((a) => a.status === 'IN_USE').length;
     return delay({
       monthlyRevenue: { amount: 245_000_000, trendPercentage: 12.5, isIncrease: true },
       activeContractsCount: { value: db.contracts.filter((c) => c.status === 'DEPOSITED' || c.status === 'IN_PROGRESS').length, trendPercentage: 5, isIncrease: true },

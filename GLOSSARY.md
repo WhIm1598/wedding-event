@@ -94,7 +94,7 @@ Trạng thái nhân viên đặt tay cho một Asset bị hỏng hoặc đang s�
 _Tên trong code_: `AssetStatus.MAINTENANCE` ("Bảo trì")
 
 **Rental** ("Thuê đồ"):
-Việc giữ một món đồ trong kho (váy, vest, thiết bị) cho một Booking, từ ngày nhận đến ngày trả. Hai Rental của cùng một món đồ không được chồng nhau, kể cả trong Maintenance Buffer.
+Việc giữ một món đồ trong kho (váy, vest, thiết bị) cho một Booking, một Contract hoặc một Customer thuê lẻ, từ ngày nhận đến ngày trả. Hai Rental của cùng một món đồ không được chồng nhau, kể cả trong Maintenance Buffer. Nhân viên chưa có quyền duyệt giữ lịch thì Rental "Chờ duyệt" nhưng vẫn giữ món đồ. Sau đó món được giao cho khách ("Đã giao") và khách trả lại ("Đã trả"); Maintenance Buffer tính từ ngày trả thật.
 _Tên trong code_: `AssetReservation`
 _Avoid_: Reservation
 
