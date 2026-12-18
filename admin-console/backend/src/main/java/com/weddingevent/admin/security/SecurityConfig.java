@@ -67,7 +67,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings").hasAuthority(Permission.BOOKING_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings/*/reject").hasAuthority(Permission.BOOKING_APPROVE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets").hasAuthority(Permission.ASSET_CREATE.name())
-                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/booking").hasAuthority(Permission.ASSET_RESERVE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/booking", "/api/v1/admin/assets/reservations/*/pickup",
+                                "/api/v1/admin/assets/reservations/*/return").hasAuthority(Permission.ASSET_RESERVE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/reservations/*/approve").hasAuthority(Permission.ASSET_APPROVE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/reservations/*/cancel")
+                                .hasAnyAuthority(Permission.ASSET_RESERVE.name(), Permission.ASSET_APPROVE.name())
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/assets/*/status").hasAuthority(Permission.ASSET_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/contracts").hasAuthority(Permission.CONTRACT_CREATE.name())
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/contracts/*").hasAuthority(Permission.CONTRACT_UPDATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/contracts/*/payments").hasAuthority(Permission.CONTRACT_PAYMENT.name())

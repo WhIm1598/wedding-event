@@ -24,6 +24,7 @@ public enum Permission {
     BOOKING_APPROVE,
     ASSET_CREATE,
     ASSET_RESERVE,
+    ASSET_APPROVE,
     STAFF_CREATE,
     TASK_MANAGE,
     CUSTOMER_MANAGE;

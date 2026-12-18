@@ -12,6 +12,7 @@ import type {
   ContractEvent,
   ContractItem,
   Lead,
+  Reservation,
   ServicePackage,
   StaffMember,
   StaffTask,
@@ -33,6 +34,19 @@ export const nextId = (prefix: string): string => `${prefix}-${++seq}`;
 
 /** recordedBy is served by GET /contracts/{id} only */
 type MockTransaction = Transaction & { recordedBy?: string | null };
+
+/** Status and next booking are derived from the reservations, like the backend (assets.api.ts) */
+export type MockAsset = Omit<Asset, 'status' | 'nextBookingDate'>;
+
+/** A seeded reservation; the display fields are copied in like the backend's joins */
+const held = (r: Pick<Reservation, 'id' | 'assetId' | 'startDate' | 'endDate' | 'status'> & Partial<Reservation>): Reservation => {
+  const asset = assets.find((a) => a.id === r.assetId)!;
+  return {
+    assetCode: asset.code, assetName: asset.name, bookingId: null, contractId: null, contractNumber: null, clientName: null,
+    lockEndDate: addDays(r.endDate, asset.maintenanceBufferDays), createdById: 'u-admin', pickedUpAt: null, pickedUpByName: null, returnNote: null,
+    ...r,
+  };
+};
 
 /** Without recipientId the whole studio sees it (FN-ADM-NOTI-01) */
 type MockNotification = AppNotification & { recipientId?: string };
@@ -66,6 +80,13 @@ export const toContractItem = (pkg: ServicePackage, unitPrice: number): Contract
   unitPrice,
 });
 
+const assets: MockAsset[] = [
+  { id: 'as-1', code: 'VAY-001', name: 'Vera Wang đuôi cá đính đá', category: 'DRESS', size: 'M', outOfService: false, maintenanceBufferDays: 3 },
+  { id: 'as-2', code: 'VST-002', name: 'Vest đen Hàn Quốc', category: 'SUIT', size: '42R', outOfService: false, maintenanceBufferDays: 1 },
+  { id: 'as-3', code: 'VAY-003', name: 'Soiree bồng bềnh công chúa', category: 'DRESS', size: 'S', outOfService: false, maintenanceBufferDays: 3 },
+  { id: 'as-4', code: 'MAY-004', name: 'Sony A7IV + Lens 35mm GM', category: 'CAMERA_EQUIPMENT', size: 'N/A', outOfService: false, maintenanceBufferDays: 0 },
+];
+
 export const db = {
   staff,
 
@@ -92,12 +113,17 @@ export const db = {
     { id: 'bk-105', date: addDays(today, 9), time: '07:30', clientName: 'Ngọc & Hoàng', type: 'Chụp Phóng sự cưới', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'CONFIRMED', assignedStaff: [ref('nv-01'), ref('nv-03')] },
   ] as Booking[],
 
-  assets: [
-    { id: 'as-1', code: 'VAY-001', name: 'Vera Wang đuôi cá đính đá', category: 'DRESS', size: 'M', status: 'AVAILABLE', nextBookingDate: addDays(today, 11), maintenanceBufferDays: 3 },
-    { id: 'as-2', code: 'VST-002', name: 'Vest đen Hàn Quốc', category: 'SUIT', size: '42R', status: 'IN_USE', nextBookingDate: null, maintenanceBufferDays: 1 },
-    { id: 'as-3', code: 'VAY-003', name: 'Soiree bồng bềnh công chúa', category: 'DRESS', size: 'S', status: 'MAINTENANCE', nextBookingDate: null, maintenanceBufferDays: 3 },
-    { id: 'as-4', code: 'MAY-004', name: 'Sony A7IV + Lens 35mm GM', category: 'CAMERA_EQUIPMENT', size: 'N/A', status: 'AVAILABLE', nextBookingDate: addDays(today, 14), maintenanceBufferDays: 0 },
-  ] as Asset[],
+  assets,
+
+  // Like the backend's demo data: one item out, one being cleaned, a legacy overlap for the warning, one to hand over, one to approve
+  reservations: [
+    held({ id: 'rs-1', assetId: 'as-2', startDate: addDays(today, -1), endDate: addDays(today, 1), status: 'PICKED_UP', bookingId: 'bk-101', contractId: 'hd-102', contractNumber: 'HD-102', clientName: 'Lan & Hoàng', pickedUpAt: minutesAgo(60 * 24), pickedUpByName: 'Hương Sale' }),
+    held({ id: 'rs-2', assetId: 'as-3', startDate: addDays(today, -3), endDate: addDays(today, -1), status: 'RETURNED', contractId: 'hd-103', contractNumber: 'HD-103', clientName: 'Trần Văn Huy' }),
+    held({ id: 'rs-3', assetId: 'as-1', startDate: addDays(today, 11), endDate: addDays(today, 12), status: 'CONFIRMED', bookingId: 'bk-106', contractId: 'hd-102', contractNumber: 'HD-102', clientName: 'Nguyễn Thị Lan' }),
+    held({ id: 'rs-4', assetId: 'as-1', startDate: addDays(today, 14), endDate: addDays(today, 15), status: 'CONFIRMED', contractId: 'hd-104', contractNumber: 'HD-104', clientName: 'Lê Hoàng C' }),
+    held({ id: 'rs-5', assetId: 'as-4', startDate: today, endDate: today, status: 'CONFIRMED', bookingId: 'bk-102', clientName: 'Mai & Huy' }),
+    held({ id: 'rs-6', assetId: 'as-4', startDate: addDays(today, 14), endDate: addDays(today, 14), status: 'PENDING', clientName: 'Quốc & Anh', createdById: 'u-staff' }),
+  ] as Reservation[],
 
   tasks: [
     { id: 't-1', staffId: 'nv-01', title: 'Chuẩn bị trang phục cho khách Lan & Hoàng', dueDate: today, completed: false },

@@ -8,10 +8,8 @@ import com.weddingevent.common.domain.enums.AssetCategory;
 import com.weddingevent.common.domain.enums.AssetStatus;
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.LeadStage;
-import com.weddingevent.common.domain.enums.ReservationStatus;
 import com.weddingevent.common.domain.enums.TransactionType;
 import com.weddingevent.common.repository.AssetRepository;
-import com.weddingevent.common.repository.AssetReservationRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.LeadRepository;
 import com.weddingevent.common.repository.PaymentTransactionRepository;
@@ -53,16 +51,16 @@ public class DashboardService {
     private final ContractRepository contracts;
     private final LeadRepository leads;
     private final AssetRepository assets;
-    private final AssetReservationRepository reservations;
+    private final AssetService assetService;
     private final Clock clock;
 
     public DashboardService(PaymentTransactionRepository transactions, ContractRepository contracts, LeadRepository leads,
-            AssetRepository assets, AssetReservationRepository reservations, Clock clock) {
+            AssetRepository assets, AssetService assetService, Clock clock) {
         this.transactions = transactions;
         this.contracts = contracts;
         this.leads = leads;
         this.assets = assets;
-        this.reservations = reservations;
+        this.assetService = assetService;
         this.clock = clock;
     }
 
@@ -114,9 +112,7 @@ public class DashboardService {
         if (costumes.isEmpty()) {
             return 0;
         }
-        Map<UUID, List<AssetReservation>> active = reservations
-                .findByStatusAndLockEndDateGreaterThanEqualOrderByStartDateAsc(ReservationStatus.CONFIRMED, day).stream()
-                .collect(Collectors.groupingBy(r -> r.getAsset().getId()));
+        Map<UUID, List<AssetReservation>> active = assetService.active(costumes, day);
         long inUse = costumes.stream()
                 .filter(a -> AssetService.effectiveStatus(a, active.getOrDefault(a.getId(), List.of()), day) == AssetStatus.IN_USE)
                 .count();

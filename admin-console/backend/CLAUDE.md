@@ -18,6 +18,7 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 | `settings/StudioLogo` | `apply(settings, dataUrl)` / `dataUrl(settings)`: the studio logo as a PNG/JPEG data URL ≤ 200 KB and ≤ 1024 px per side (header read with ImageIO) (`null`/`""` clears); used by settings, platform studios, the contract PDF and the public page |
 | `support/` | `DateRange` (day / Monday-based week / month, instant bounds) |
 | `notification/` | `NotificationService.notify(title, description)` — events the whole team should see; `notifyUsers(userIds, actorId, title, description)` — only those accounts, except whoever did it |
+| `asset/ReservationService` | Reservations of items (CR-27): reserve/approve/cancel/pickup/return; `releaseBooking(id)` / `releaseContract(id)` free what a cancelled booking or contract held. The lock rule itself is `AssetService.blocking(...)` / `lockedUntil(...)` |
 | `crm/CustomerStageSync` | `contractChanged(contract)` — call after any contract status change (payment, edit, delivery, cancellation) so the customer's stage follows (FN-ADM-CRM-03) |
 | `demo/` | `DemoDataSeeder` — seeds the empty dev/test database (profile flag `app.demo-data.enabled`). There is no default profile: run with `--spring.profiles.active=dev` |
 | `auth/AdminBootstrap` | Production's platform admin from env `ADMIN_EMAIL`/`ADMIN_PASSWORD` while no `ROLE_PLATFORM_ADMIN` exists; with `ADMIN_RESET_PASSWORD=true` it overwrites that platform admin's forgotten password instead (deploy: `deploy/README.md`) |

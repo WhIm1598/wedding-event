@@ -1,5 +1,6 @@
 package com.weddingevent.admin.booking;
 
+import com.weddingevent.admin.asset.ReservationService;
 import com.weddingevent.admin.notification.NotificationService;
 import com.weddingevent.admin.security.CurrentStudio;
 import com.weddingevent.admin.security.CurrentUser;
@@ -15,10 +16,8 @@ import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.BookingStatus;
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.Permission;
-import com.weddingevent.common.domain.enums.ReservationStatus;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
-import com.weddingevent.common.repository.AssetReservationRepository;
 import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.LeadRepository;
@@ -99,13 +98,13 @@ public class BookingService {
     private final ServicePackageRepository packages;
     private final ContractRepository contracts;
     private final LeadRepository leads;
-    private final AssetReservationRepository reservations;
+    private final ReservationService reservations;
     private final UserRepository users;
     private final NotificationService notifications;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, StaffRepository staff, ServicePackageRepository packages,
-            ContractRepository contracts, LeadRepository leads, AssetReservationRepository reservations, UserRepository users,
+            ContractRepository contracts, LeadRepository leads, ReservationService reservations, UserRepository users,
             NotificationService notifications, Clock clock) {
         this.bookings = bookings;
         this.staff = staff;
@@ -280,12 +279,13 @@ public class BookingService {
             cancel(b);
             notifyPeople(b, user, "Lịch hẹn đã hủy ❌", summary(b) + " Hợp đồng " + contract.getContractNumber() + " đã hủy.");
         }
+        reservations.releaseContract(contract.getId());
     }
 
-    /** Frees the assets held for the booking too */
+    /** Frees the items held for the booking and not picked up yet (CR-27) */
     private void cancel(Booking b) {
         b.moveTo(BookingStatus.CANCELLED);
-        reservations.findByBookingIdAndStatus(b.getId(), ReservationStatus.CONFIRMED).forEach(r -> r.setStatus(ReservationStatus.CANCELLED));
+        reservations.releaseBooking(b.getId());
     }
 
     private Booking lock(UUID id) {

@@ -370,4 +370,29 @@ class StudioIsolationApiTest extends IntegrationTest {
                 .content(json("{'email':'x-%s@b.vn','name':'X'}".formatted(UUID.randomUUID())))).andExpect(status().isNotFound());
         createStudio(platformToken(), "", "y@b.vn").andExpect(status().isBadRequest());
     }
+
+    /** CR-27: another studio's reservations and items can't be read, approved or handed over */
+    @Test
+    void aStudiosReservationsAreItsOwn() throws Exception {
+        StudioB b = studioB();
+        String admin = adminToken();
+        String code = "ISO-" + String.format("%06d", new java.util.Random().nextInt(1_000_000));
+        String asset = read(body(post("/api/v1/admin/assets").content(json(
+                "{'code':'%s','name':'Váy A','category':'DRESS','size':'M','maintenanceBufferDays':0}".formatted(code))), admin), "$.data.id");
+        LocalDate day = uniqueFutureDate();
+        String id = read(body(post("/api/v1/admin/assets/booking").content(json(
+                "{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s'}".formatted(code, day, day))), admin), "$.data.id");
+        String contract = read(body(get("/api/v1/admin/contracts"), admin), "$.data[0].id");
+
+        mvc.perform(authed(get("/api/v1/admin/assets/" + asset + "/reservations"), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(get("/api/v1/admin/assets/reservations?contractId=" + contract), b.token())).andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(authed(get("/api/v1/admin/assets/handover"), b.token())).andExpect(jsonPath("$.data.toPickup.length()").value(0));
+        for (String action : List.of("approve", "cancel", "pickup")) {
+            mvc.perform(authed(post("/api/v1/admin/assets/reservations/" + id + "/" + action), b.token()).content("{}")).andExpect(status().isNotFound());
+        }
+        mvc.perform(authed(patch("/api/v1/admin/assets/" + asset + "/status"), b.token()).content(json("{'status':'MAINTENANCE'}")))
+                .andExpect(status().isNotFound());
+        mvc.perform(authed(post("/api/v1/admin/assets/booking"), b.token()).content(json(
+                "{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s'}".formatted(code, day, day)))).andExpect(status().isNotFound());
+    }
 }

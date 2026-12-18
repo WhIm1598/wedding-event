@@ -25,6 +25,7 @@ export type Permission =
   | 'BOOKING_APPROVE'
   | 'ASSET_CREATE'
   | 'ASSET_RESERVE'
+  | 'ASSET_APPROVE'
   | 'STAFF_CREATE'
   | 'TASK_MANAGE'
   | 'CUSTOMER_MANAGE';
@@ -134,8 +135,71 @@ export interface Asset {
   category: AssetCategory;
   size: string;
   status: AssetStatus;
+  /** Marked broken by hand (CR-27), unlike MAINTENANCE from the cleaning days */
+  outOfService: boolean;
   nextBookingDate: string | null;
   maintenanceBufferDays: number;
+}
+
+// --- Reservations (FN-ADM-ASSET-03/04, CR-27) ---
+/** PENDING: made without ASSET_APPROVE, holds the item until approved or rejected */
+export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'PICKED_UP' | 'RETURNED' | 'CANCELLED';
+
+export interface Reservation {
+  id: string;
+  assetId: string;
+  assetCode: string;
+  assetName: string;
+  bookingId: string | null;
+  /** The contract, or the booking's contract */
+  contractId: string | null;
+  contractNumber: string | null;
+  clientName: string | null;
+  startDate: string;
+  /** The real return date once RETURNED */
+  endDate: string;
+  /** endDate + cleaning days */
+  lockEndDate: string;
+  status: ReservationStatus;
+  createdById: string | null;
+  pickedUpAt: string | null;
+  pickedUpByName: string | null;
+  returnNote: string | null;
+}
+
+/** At most one of bookingId, contractId, leadId */
+export interface ReserveRequest {
+  assetId: string;
+  rentalStartDate: string;
+  rentalEndDate: string;
+  bookingId?: string;
+  contractId?: string;
+  leadId?: string;
+}
+
+export interface AssetAvailability {
+  id: string;
+  code: string;
+  name: string;
+  size: string;
+  available: boolean;
+  /** null when not available = out of service */
+  busyUntil: string | null;
+  conflictReason: string | null;
+}
+
+export interface ReturnRequest {
+  returnDate: string;
+  condition: 'OK' | 'NEEDS_REPAIR';
+  note?: string;
+}
+
+/** What needs doing today */
+export interface Handover {
+  pending: Reservation[];
+  toPickup: Reservation[];
+  toReturn: Reservation[];
+  overdueReturns: Reservation[];
 }
 
 export interface AssetConflict {
@@ -145,7 +209,7 @@ export interface AssetConflict {
   message: string;
 }
 
-export type CreateAssetRequest = Omit<Asset, 'id' | 'status' | 'nextBookingDate'>;
+export type CreateAssetRequest = Omit<Asset, 'id' | 'status' | 'outOfService' | 'nextBookingDate'>;
 
 // --- Staff ---
 export type StaffWorkStatus = 'WORKING' | 'ON_LEAVE';

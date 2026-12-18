@@ -9,7 +9,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -30,6 +32,29 @@ public class AssetReservation extends StudioOwnedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "booking_id")
     private Booking booking;
+
+    /** At most one of booking, contract and lead is set (CR-27); null on old rows */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "contract_id")
+    private Contract contract;
+
+    /** A customer renting without a session or contract */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lead_id")
+    private Lead lead;
+
+    @Column(name = "created_by")
+    private UUID createdById;
+
+    @Column(name = "picked_up_at")
+    private Instant pickedUpAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "picked_up_by")
+    private User pickedUpBy;
+
+    @Column(name = "return_note")
+    private String returnNote;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;

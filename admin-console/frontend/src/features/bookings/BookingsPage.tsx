@@ -18,6 +18,8 @@ import { MonthCalendar } from './components/MonthCalendar';
 import { ScheduleList } from './components/ScheduleList';
 import { CreateBookingModal } from './components/CreateBookingModal';
 import { RejectBookingModal } from './components/RejectBookingModal';
+import { Modal } from '@/components/ui/Modal';
+import { ReservationsSection } from '@/features/assets/components/ReservationsSection';
 
 const VIEWS: Array<{ id: CalendarView; label: string }> = [
   { id: 'day', label: 'Ngày' },
@@ -54,6 +56,7 @@ export function BookingsPage() {
   };
 
   const [rejecting, setRejecting] = useState<Booking>();
+  const [itemsOf, setItemsOf] = useState<Booking>();
   const [savingId, setSavingId] = useState<string>();
   const changeStatus = async (booking: Booking, status: BookingProgressStatus) => {
     setSavingId(booking.id);
@@ -118,6 +121,7 @@ export function BookingsPage() {
           bookings={schedule.data ?? []}
           weddings={weddings.filter((c) => isWithin(c.eventDate!, range))}
           onOpenContract={setOpenContractId}
+          onOpenItems={setItemsOf}
           loading={schedule.loading}
           error={schedule.error}
           onRetry={reload}
@@ -133,6 +137,11 @@ export function BookingsPage() {
 
       {isCreateOpen && <CreateBookingModal defaultDate={selectedDate} onClose={() => setCreateOpen(false)} onCreated={reload} />}
       {openContractId && <ContractDetailPanel contractId={openContractId} onClose={() => setOpenContractId(undefined)} onChanged={reload} />}
+      {itemsOf && (
+        <Modal isOpen onClose={() => setItemsOf(undefined)} title={`${itemsOf.clientName} · ${itemsOf.type}`} width="max-w-lg">
+          <ReservationsSection link={{ bookingId: itemsOf.id }} day={itemsOf.date} canAdd={itemsOf.status !== 'CANCELLED' && itemsOf.status !== 'COMPLETED'} />
+        </Modal>
+      )}
       {rejecting && <RejectBookingModal booking={rejecting} onClose={() => setRejecting(undefined)} onDone={reload} />}
     </div>
   );

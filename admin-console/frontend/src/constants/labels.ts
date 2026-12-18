@@ -1,5 +1,5 @@
 import type { BadgeVariant } from '@/components/ui/Badge';
-import type { AssetCategory, AssetStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus } from '@/types';
+import type { AssetCategory, AssetStatus, ReservationStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus } from '@/types';
 
 type LabelMap<K extends string> = Record<K, { label: string; variant: BadgeVariant }>;
 
@@ -37,6 +37,14 @@ export const ASSET_STATUS: LabelMap<AssetStatus> = {
   AVAILABLE: { label: 'Sẵn sàng', variant: 'success' },
   IN_USE: { label: 'Đang thuê', variant: 'brand' },
   MAINTENANCE: { label: 'Bảo trì', variant: 'warning' },
+};
+
+export const RESERVATION_STATUS: LabelMap<ReservationStatus> = {
+  PENDING: { label: 'Chờ duyệt', variant: 'warning' },
+  CONFIRMED: { label: 'Đã giữ', variant: 'info' },
+  PICKED_UP: { label: 'Đã giao', variant: 'brand' },
+  RETURNED: { label: 'Đã trả', variant: 'success' },
+  CANCELLED: { label: 'Đã hủy', variant: 'danger' },
 };
 
 export const ASSET_CATEGORY: Record<AssetCategory, string> = {

@@ -86,8 +86,10 @@ class PermissionApiTest extends IntegrationTest {
             case FINANCE_VIEW -> List.of(get(api + "/financials/transactions"), get(api + "/financials/summary"));
             case FINANCE_CREATE -> List.of(post(api + "/financials/transactions"));
             case BOOKING_CREATE -> List.of(post(api + "/bookings"));
-            case ASSET_CREATE -> List.of(post(api + "/assets"));
-            case ASSET_RESERVE -> List.of(post(api + "/assets/booking"));
+            case ASSET_CREATE -> List.of(post(api + "/assets"), patch(api + "/assets/" + id + "/status"));
+            case ASSET_RESERVE -> List.of(post(api + "/assets/booking"), post(api + "/assets/reservations/" + id + "/pickup"),
+                    post(api + "/assets/reservations/" + id + "/return"));
+            case ASSET_APPROVE -> List.of(post(api + "/assets/reservations/" + id + "/approve"));
             case STAFF_CREATE -> List.of(post(api + "/staff"));
             case TASK_MANAGE -> List.of(get(api + "/staff/" + id + "/tasks"), post(api + "/staff/" + id + "/tasks"),
                     patch(api + "/staff/tasks/" + id), delete(api + "/staff/tasks/" + id));
@@ -113,6 +115,23 @@ class PermissionApiTest extends IntegrationTest {
             assertThat(mvc.perform(authed(call, onlyThis).content("{}")).andReturn().getResponse().getStatus())
                     .isIn(200, 400, 404);
         }
+    }
+
+    /** CR-27: whoever only approves can still reject someone else's reservation, and nothing more on items */
+    @Test
+    void anApproverWithoutReservingCanRejectButNotReserve() throws Exception {
+        String approver = account(Set.of(Permission.ASSET_APPROVE)).token();
+        String admin = adminToken();
+        String code = "APR-" + String.format("%06d", new java.util.Random().nextInt(1_000_000));
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                "{'code':'%s','name':'Váy Duyệt','category':'DRESS','size':'M','maintenanceBufferDays':0}".formatted(code)))).andExpect(status().isCreated());
+        String reserve = json("{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s'}".formatted(code, uniqueFutureDate(), uniqueFutureDate()));
+        String id = read(body(post("/api/v1/admin/assets/booking").content(reserve), admin), "$.data.id");
+
+        mvc.perform(authed(post("/api/v1/admin/assets/booking"), approver).content(reserve)).andExpect(status().isForbidden());
+        mvc.perform(authed(post("/api/v1/admin/assets/reservations/" + id + "/pickup"), approver)).andExpect(status().isForbidden());
+        mvc.perform(authed(post("/api/v1/admin/assets/reservations/" + id + "/cancel"), approver).content(json("{'reason':'Trùng lookbook'}")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
     }
 
     @Test
