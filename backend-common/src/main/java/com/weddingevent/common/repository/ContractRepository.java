@@ -24,17 +24,8 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     boolean existsByLeadIdAndStatusNot(UUID leadId, ContractStatus status);
 
-    record LeadEventDate(UUID leadId, LocalDate eventDate) {}
-
-    /** Per customer: their next wedding date from {@code today} on, else the latest past one; cancelled contracts don't count */
-    @Query("""
-            select new com.weddingevent.common.repository.ContractRepository$LeadEventDate(c.lead.id,
-                coalesce(min(case when c.eventDate >= :today then c.eventDate end), max(c.eventDate)))
-            from Contract c
-            where c.lead.id in :leadIds and c.eventDate is not null
-              and c.status <> com.weddingevent.common.domain.enums.ContractStatus.CANCELLED
-            group by c.lead.id""")
-    List<LeadEventDate> findEventDates(@Param("leadIds") Collection<UUID> leadIds, @Param("today") LocalDate today);
+    /** CR-25: the contracts of these customers, newest first */
+    List<Contract> findByLeadIdInOrderByCreatedAtDesc(Collection<UUID> leadIds);
 
     /** A package used by a contract can only be switched off (FN-ADM-PKG-01) */
     @Query("select count(c) > 0 from Contract c join c.items i where i.servicePackage.id = :servicePackageId")

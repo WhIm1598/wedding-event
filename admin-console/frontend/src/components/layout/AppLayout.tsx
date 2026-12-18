@@ -7,7 +7,8 @@ import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
 import { useAuth } from '@/contexts/AuthContext';
 
 export interface LayoutContext {
-  openCreateContract: () => void;
+  /** customer: filled in, from a customer's profile (CR-25) */
+  openCreateContract: (customer?: { name: string; phone: string }) => void;
   /** bumps after a contract is created so pages can reload */
   contractsVersion: number;
 }
@@ -18,9 +19,16 @@ export function AppLayout() {
   const { user, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isContractOpen, setIsContractOpen] = useState(false);
+  const [contractCustomer, setContractCustomer] = useState<{ name: string; phone: string }>();
   const [contractsVersion, setContractsVersion] = useState(0);
 
-  const context: LayoutContext = { openCreateContract: () => setIsContractOpen(true), contractsVersion };
+  const context: LayoutContext = {
+    openCreateContract: (customer) => {
+      setContractCustomer(customer);
+      setIsContractOpen(true);
+    },
+    contractsVersion,
+  };
 
   // Every other API call answers 403 PASSWORD_CHANGE_REQUIRED until the temporary password is changed
   if (user?.mustChangePassword) {
@@ -40,7 +48,7 @@ export function AppLayout() {
       <Sidebar isMobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <Header onOpenMenu={() => setIsMobileMenuOpen(true)} onCreateContract={context.openCreateContract} />
+        <Header onOpenMenu={() => setIsMobileMenuOpen(true)} onCreateContract={() => context.openCreateContract()} />
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50/50">
           <div className="max-w-6xl mx-auto h-full">
             <Outlet context={context} />
@@ -49,7 +57,9 @@ export function AppLayout() {
       </main>
 
       <ContractFormModal
+        key={contractCustomer?.phone}
         isOpen={isContractOpen}
+        customer={contractCustomer}
         onClose={() => setIsContractOpen(false)}
         onSaved={() => setContractsVersion((v) => v + 1)}
       />

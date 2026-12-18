@@ -1,14 +1,23 @@
 import { useState, type DragEvent } from 'react';
-import { Phone } from 'lucide-react';
+import { Phone, UserRound } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { LEAD_STAGES, LOST_STAGE } from '@/constants/labels';
 import { formatDate, weddingCountdown } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { Lead, LeadStage } from '@/types';
+import { paidLabel } from './CustomerDetailPanel';
+
+interface Props {
+  leads: Lead[];
+  showLost: boolean;
+  onMove?: (leadId: string, stage: LeadStage) => void;
+  onOpen: (lead: Lead) => void;
+  onOpenContract: (contractId: string) => void;
+}
 
 /** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01); read-only without onMove; showLost adds the "Đã mất" column */
-export function LeadKanban({ leads, showLost, onMove }: { leads: Lead[]; showLost: boolean; onMove?: (leadId: string, stage: LeadStage) => void }) {
+export function LeadKanban({ leads, showLost, onMove, onOpen, onOpenContract }: Props) {
   const [dragOver, setDragOver] = useState<LeadStage | null>(null);
 
   const handleDrop = (e: DragEvent, stage: LeadStage) => {
@@ -50,7 +59,8 @@ export function LeadKanban({ leads, showLost, onMove }: { leads: Lead[]; showLos
                       key={lead.id}
                       draggable={!!onMove}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}
-                      className={cn('p-4 hover:border-rose-300 hover:shadow-md transition-all group', onMove && 'cursor-grab active:cursor-grabbing')}
+                      onClick={() => onOpen(lead)}
+                      className={cn('p-4 hover:border-rose-300 hover:shadow-md transition-all group cursor-pointer', onMove && 'active:cursor-grabbing')}
                     >
                       <div className="flex justify-between items-start mb-2 gap-2">
                         <p className="font-bold text-sm text-slate-900 group-hover:text-rose-600 transition-colors">{lead.name}</p>
@@ -60,13 +70,30 @@ export function LeadKanban({ leads, showLost, onMove }: { leads: Lead[]; showLos
                         <Phone size={12} className="mr-1" /> {lead.phone}
                         {lead.hasZalo && <span className="ml-2 bg-blue-100 text-blue-700 text-[10px] px-1.5 rounded font-bold">ZALO</span>}
                       </p>
+                      {lead.contract && (
+                        <p className="text-xs text-slate-500 mt-1">
+                          <button
+                            className="font-medium text-rose-600 hover:underline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenContract(lead.contract!.id);
+                            }}
+                          >
+                            {lead.contract.contractNumber}
+                          </button>
+                          {lead.contractCount > 1 && ` +${lead.contractCount - 1}`} • {paidLabel(lead.contract)}
+                        </p>
+                      )}
                       {lead.eventDate && (
                         <p className="text-xs text-slate-500 mt-1">
                           Cưới {formatDate(lead.eventDate)} • <span className="font-medium text-rose-600">{weddingCountdown(lead.eventDate)}</span>
                         </p>
                       )}
-                      <div className="mt-3 pt-3 border-t border-slate-100">
-                        <Badge>{lead.interest}</Badge>
+                      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        {lead.interest ? <Badge>{lead.interest}</Badge> : <span />}
+                        <span className={cn('text-xs flex items-center gap-1 truncate', lead.assigneeName ? 'text-slate-600' : 'text-slate-400 italic')}>
+                          <UserRound size={12} className="shrink-0" /> {lead.assigneeName ?? 'Chưa giao'}
+                        </span>
                       </div>
                     </Card>
                   ))

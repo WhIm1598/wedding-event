@@ -1,5 +1,5 @@
 import type { BadgeVariant } from '@/components/ui/Badge';
-import type { AssetCategory, AssetStatus, ReservationStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus } from '@/types';
+import type { ContactChannel, AssetCategory, AssetStatus, ReservationStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus } from '@/types';
 
 type LabelMap<K extends string> = Record<K, { label: string; variant: BadgeVariant }>;
 
@@ -73,6 +73,13 @@ export const LEAD_STAGES: Array<{ id: LeadStage; label: string }> = [
   { id: 'AWAITING_DEPOSIT', label: 'Chờ cọc' },
   { id: 'IN_PROGRESS', label: 'Đang thực hiện' },
   { id: 'COMPLETED', label: 'Đã hoàn thành' },
+];
+/** How a customer was contacted (FN-ADM-CRM-02) */
+export const CONTACT_CHANNELS: Array<{ id: ContactChannel; label: string }> = [
+  { id: 'CALL', label: 'Gọi điện' },
+  { id: 'ZALO', label: 'Zalo' },
+  { id: 'MEETING', label: 'Gặp trực tiếp' },
+  { id: 'NOTE', label: 'Ghi chú' },
 ];
 /** Shown on the board only when asked for (§1.6) */
 export const LOST_STAGE: (typeof LEAD_STAGES)[number] = { id: 'LOST', label: 'Đã mất' };

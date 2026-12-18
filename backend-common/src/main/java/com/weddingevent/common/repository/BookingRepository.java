@@ -32,6 +32,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @EntityGraph(attributePaths = {"staff", "servicePackage", "contract"})
     List<Booking> findByContractIdOrderByEventDateAscEventTimeAsc(UUID contractId);
 
+    /** CR-25: the customer's bookings, directly or through one of their contracts */
+    @Query("select b from Booking b left join b.contract c where b.lead.id = :leadId or c.lead.id = :leadId order by b.eventDate, b.eventTime")
+    List<Booking> findOfLead(@Param("leadId") UUID leadId);
+
     /** Row lock, so approving and rejecting at the same time can't both succeed (FN-ADM-CAL-05) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")

@@ -12,6 +12,8 @@ import type {
   ContractEvent,
   ContractItem,
   Lead,
+  LeadActivity,
+  LeadStage,
   Reservation,
   ServicePackage,
   StaffMember,
@@ -138,12 +140,17 @@ export const db = {
   ] as Contract[],
 
   leads: [
-    { id: 'ld-1', name: 'Minh & Châu', phone: '0933111222', hasZalo: true, interest: 'Gói Lễ Ăn Hỏi', stage: 'NEW_LEAD', createdAt: today },
-    { id: 'ld-2', name: 'Quốc & Anh', phone: '0977888999', hasZalo: true, interest: 'Gói Kim Cương', stage: 'IN_CONSULTATION', createdAt: addDays(today, -3) },
-    { id: 'ld-3', name: 'Thảo & Đạt', phone: '0988111333', hasZalo: false, interest: 'Gói Tiêu Chuẩn', stage: 'AWAITING_DEPOSIT', createdAt: addDays(today, -4) },
-    { id: 'ld-4', name: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, interest: 'Gói Kim Cương', stage: 'IN_PROGRESS', createdAt: addDays(today, -25) },
-    { id: 'ld-5', name: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, interest: 'Gói Lễ Ăn Hỏi', stage: 'COMPLETED', createdAt: addDays(today, -50) },
-  ] as Lead[],
+    { id: 'ld-1', name: 'Minh & Châu', phone: '0933111222', hasZalo: true, interest: 'Gói Lễ Ăn Hỏi', stage: 'NEW_LEAD', createdAt: today, assigneeId: null },
+    { id: 'ld-2', name: 'Quốc & Anh', phone: '0977888999', hasZalo: true, interest: 'Gói Kim Cương', stage: 'IN_CONSULTATION', createdAt: addDays(today, -3), assigneeId: 'nv-02' },
+    { id: 'ld-3', name: 'Thảo & Đạt', phone: '0988111333', hasZalo: false, interest: 'Gói Tiêu Chuẩn', stage: 'AWAITING_DEPOSIT', createdAt: addDays(today, -4), assigneeId: 'nv-02' },
+    { id: 'ld-4', name: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, interest: 'Gói Kim Cương', stage: 'IN_PROGRESS', createdAt: addDays(today, -25), assigneeId: 'nv-01' },
+    { id: 'ld-5', name: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, interest: 'Gói Lễ Ăn Hỏi', stage: 'COMPLETED', createdAt: addDays(today, -50), assigneeId: 'nv-03' },
+  ] as MockLead[],
+  /** CR-25: the customers' timelines, oldest first */
+  leadActivities: [
+    { id: 'la-1', leadId: 'ld-2', channel: 'SYSTEM', content: 'Tạo khách, nhu cầu: Gói Kim Cương', actorName: 'Hương Sale', createdAt: addDays(today, -3) + 'T09:00:00' },
+    { id: 'la-2', leadId: 'ld-2', channel: 'CALL', content: 'Khách hẹn thứ 7 qua xem váy', actorName: 'Hương Sale', createdAt: addDays(today, -2) + 'T15:30:00' },
+  ] as Array<LeadActivity & { leadId: string }>,
 
   transactions: [
     { id: 'trx-1', code: 'TRX-001', transactionDate: today, description: 'Thanh toán cọc hợp đồng Lê Hoàng C', type: 'INCOME', amount: 2_500_000, category: 'Doanh thu HĐ', contractId: 'hd-104', recordedBy: 'Quản Lý Studio' },
@@ -188,15 +195,16 @@ export const db = {
 export function syncCustomerStage(contract: Contract): void {
   const lead = db.leads.find((l) => l.phone === contract.phone);
   if (!lead || contract.status === 'DRAFT') return;
+  const why = `hợp đồng ${contract.contractNumber}`;
   if (contract.status === 'CANCELLED') {
     const others = db.contracts.filter((c) => c.phone === lead.phone && c.status !== 'CANCELLED');
-    if (others.every((c) => c.status === 'COMPLETED')) lead.stage = others.length ? 'COMPLETED' : 'LOST';
+    if (others.every((c) => c.status === 'COMPLETED')) moveMockLead(lead, others.length ? 'COMPLETED' : 'LOST', why, null);
     return;
   }
-  if (lead.stage === 'LOST' || lead.stage === 'NEW_LEAD' || lead.stage === 'IN_CONSULTATION' || lead.stage === 'AWAITING_DEPOSIT') lead.stage = 'IN_PROGRESS';
+  if (lead.stage === 'LOST' || lead.stage === 'NEW_LEAD' || lead.stage === 'IN_CONSULTATION' || lead.stage === 'AWAITING_DEPOSIT') moveMockLead(lead, 'IN_PROGRESS', why, null);
   // an abandoned draft isn't effective, so it doesn't keep the customer "in progress"
   const open = db.contracts.some((c) => c.phone === lead.phone && (c.status === 'DEPOSITED' || c.status === 'IN_PROGRESS'));
-  if (contract.status === 'COMPLETED' && lead.stage === 'IN_PROGRESS' && !open) lead.stage = 'COMPLETED';
+  if (contract.status === 'COMPLETED' && lead.stage === 'IN_PROGRESS' && !open) moveMockLead(lead, 'COMPLETED', why, null);
 }
 
 /** Mock of Contract.applyPayment (spec §1.6): first payment → DEPOSITED; COMPLETED needs paid in full AND delivered */
@@ -209,6 +217,25 @@ export function applyMockPayment(contract: Contract, amount: number): void {
   if (contract.status === 'DEPOSITED' && started) contract.status = 'IN_PROGRESS';
   if (contract.remainingAmount === 0 && contract.deliveredAt) contract.status = 'COMPLETED';
   syncCustomerStage(contract);
+}
+
+/** What the mock stores of a customer; the rest of Lead is derived like the backend does (crm.api.ts) */
+export type MockLead = Pick<Lead, 'id' | 'name' | 'phone' | 'hasZalo' | 'interest' | 'stage' | 'createdAt' | 'assigneeId'>;
+
+const STAGE_NAMES: Record<LeadStage, string> = {
+  NEW_LEAD: 'Mới hỏi', IN_CONSULTATION: 'Đang tư vấn', AWAITING_DEPOSIT: 'Chờ cọc', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Đã hoàn thành', LOST: 'Đã mất',
+};
+
+/** Mock of the backend's LeadTimeline */
+export function addLeadActivity(leadId: string, channel: LeadActivity['channel'], content: string, actorName: string | null): void {
+  db.leadActivities.push({ id: nextId('la'), leadId, channel, content, actorName, createdAt: new Date().toISOString() });
+}
+
+/** Moves the customer and notes it, like LeadTimeline.moveTo; why = null for a move by hand */
+export function moveMockLead(lead: MockLead, stage: LeadStage, why: string | null, actorName: string | null): void {
+  if (lead.stage === stage) return;
+  addLeadActivity(lead.id, 'SYSTEM', `Chuyển giai đoạn: ${STAGE_NAMES[lead.stage]} → ${STAGE_NAMES[stage]}${why ? ` (${why})` : ''}`, actorName);
+  lead.stage = stage;
 }
 
 /** Mock of the backend's ContractHistory; actorName null = the customer */

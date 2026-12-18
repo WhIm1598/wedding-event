@@ -2444,6 +2444,156 @@ paths:
                 code: INVALID_STATUS_TRANSITION
                 message: Khách hàng chưa có hợp đồng, hãy tạo hợp đồng trước khi chuyển sang giai đoạn này
 
+  /api/v1/admin/crm/customers/{id}:
+    get:
+      tags: [crm]
+      operationId: getCustomerProfile
+      summary: The customer's profile
+      description: |
+        v1.2.11 (CR-25). The pipeline item plus every contract (cancelled too, newest first), the bookings linked to the
+        customer or to one of their contracts (without `BOOKING_VIEW_ALL` only those assigned to or created by the caller),
+        and the timeline, newest first.
+      x-spec-function: FN-ADM-CRM-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      parameters:
+        - { name: id, in: path, required: true, description: Lead id., schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/CustomerProfileDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [crm]
+      operationId: updateCustomer
+      summary: Edit the customer's name, phone, Zalo and interest
+      description: v1.2.11 (CR-25). Same checks as creating. Signed contracts keep their own copy.
+      x-spec-function: FN-ADM-CRM-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CUSTOMER_MANAGE
+      parameters:
+        - { name: id, in: path, required: true, description: Lead id., schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLeadRequest'
+      responses:
+        '200':
+          description: The customer.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/LeadDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/crm/customers/{id}/assignee:
+    patch:
+      tags: [crm]
+      operationId: assignCustomer
+      summary: Hand the customer to someone
+      description: |
+        v1.2.11 (CR-25). `assigneeId` = a staff profile, or null for nobody; unknown → `404`. The account linked to the
+        new assignee (unless it is the caller) gets "Bạn được giao khách 👤" with the phone, interest and wedding date.
+      x-spec-function: FN-ADM-CRM-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CUSTOMER_ASSIGN
+      parameters:
+        - { name: id, in: path, required: true, description: Lead id., schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assigneeId:
+                  type: [string, 'null']
+                  format: uuid
+      responses:
+        '200':
+          description: The customer.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/LeadDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/crm/customers/{id}/activities:
+    post:
+      tags: [crm]
+      operationId: addCustomerActivity
+      summary: Note a contact with the customer
+      x-spec-function: FN-ADM-CRM-02
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: CUSTOMER_MANAGE
+      parameters:
+        - { name: id, in: path, required: true, description: Lead id., schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, content]
+              properties:
+                channel:
+                  type: string
+                  enum: [CALL, ZALO, MEETING, NOTE]
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '201':
+          description: The new timeline line.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/LeadActivityDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   # ---------------------------------------------------------------- contracts
   /api/v1/admin/contracts:
     get:
@@ -3660,7 +3810,7 @@ components:
       enum: [DASHBOARD_VIEW, PACKAGE_CREATE, PACKAGE_UPDATE, PACKAGE_TOGGLE, PACKAGE_DELETE, CONTRACT_CREATE, CONTRACT_UPDATE,
         CONTRACT_PAYMENT, CONTRACT_DELIVER, CONTRACT_CANCEL,
         FINANCE_VIEW, FINANCE_CREATE, BOOKING_VIEW_ALL, BOOKING_CREATE, BOOKING_APPROVE, ASSET_CREATE, ASSET_RESERVE, ASSET_APPROVE,
-        STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE]
+        STAFF_CREATE, TASK_MANAGE, CUSTOMER_MANAGE, CUSTOMER_ASSIGN]
     AuthUserDto:
       type: object
       required: [id, name, email, role, mustChangePassword, staffId, permissions]
@@ -4550,7 +4700,7 @@ components:
     # ------------------------------------------------------------ crm
     LeadDto:
       type: object
-      required: [id, name, phone, hasZalo, interest, stage, createdAt, eventDate]
+      required: [id, name, phone, hasZalo, interest, stage, createdAt, eventDate, assigneeId, assigneeName, contract, contractCount]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -4571,7 +4721,74 @@ components:
         eventDate:
           type: [string, 'null']
           format: date
-          description: From the customer's contracts, the next wedding date, else the latest past one; null when no contract has a date.
+          description: From the main contract, the next wedding date, else the latest past one; null when no contract has a date.
+        assigneeId:
+          type: [string, 'null']
+          format: uuid
+          description: v1.2.11 (CR-25). Staff profile looking after the customer; the creator's own on create.
+        assigneeName:
+          type: [string, 'null']
+        contract:
+          description: v1.2.11. The contract giving `eventDate`, else the newest; cancelled ones don't count.
+          oneOf:
+            - $ref: '#/components/schemas/ContractRefDto'
+            - type: 'null'
+        contractCount:
+          type: integer
+          description: Contracts not cancelled.
+    ContractRefDto:
+      type: object
+      required: [id, contractNumber, status, totalAmount, paidAmount, eventDate]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        contractNumber:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, DEPOSITED, IN_PROGRESS, COMPLETED, CANCELLED]
+        totalAmount:
+          type: integer
+        paidAmount:
+          type: integer
+        eventDate:
+          type: [string, 'null']
+          format: date
+    LeadActivityDto:
+      type: object
+      required: [id, channel, content, actorName, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        channel:
+          type: string
+          enum: [CALL, ZALO, MEETING, NOTE, SYSTEM]
+          description: SYSTEM = written by the app (created, stage moved, handed over).
+        content:
+          type: string
+        actorName:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+    CustomerProfileDto:
+      allOf:
+        - $ref: '#/components/schemas/LeadDto'
+        - type: object
+          required: [contracts, bookings, activities]
+          properties:
+            contracts:
+              type: array
+              items:
+                $ref: '#/components/schemas/ContractRefDto'
+            bookings:
+              type: array
+              items:
+                $ref: '#/components/schemas/BookingDto'
+            activities:
+              type: array
+              items:
+                $ref: '#/components/schemas/LeadActivityDto'
     CreateLeadRequest:
       type: object
       required: [name, phone]

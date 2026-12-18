@@ -22,7 +22,7 @@ export function DashboardPage() {
 
         <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0">
           {can('CONTRACT_CREATE') && (
-            <button onClick={openCreateContract} className="shrink-0 flex items-center px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-sm font-bold transition-colors">
+            <button onClick={() => openCreateContract()} className="shrink-0 flex items-center px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-sm font-bold transition-colors">
               <Plus size={16} className="mr-2" /> Tạo Hợp Đồng
             </button>
           )}

@@ -24,6 +24,14 @@ _Avoid_: Lead, khách tiềm năng (khi nói về bản ghi)
 Vị trí của Customer trong pipeline bán hàng: Mới hỏi → Đang tư vấn → Chờ cọc → Đang thực hiện → Đã hoàn thành. Customer ở "Đang thực hiện" khi có ít nhất một Contract đang có hiệu lực, và ở "Đã hoàn thành" khi mọi Contract của họ đều đã là Completed Contract. Customer không chốt, hoặc mọi Contract đều bị hủy, thì "Đã mất" và không hiện trong pipeline.
 _Tên trong code_: `LeadStage`
 
+**Assignee** ("Người phụ trách"):
+Nhân sự đang chăm một Customer. Người tạo Customer phụ trách trước; người có quyền giao khách đổi sang người khác, ví dụ Sale giao cho Leader khi khách đã chốt, và người nhận được báo.
+_Tên trong code_: `Lead.assignee` (một `StaffMember`)
+
+**Customer Activity** ("Ghi chú liên hệ", "Dòng thời gian"):
+Một dòng trong lịch sử của Customer: lần gọi, nhắn Zalo, gặp, ghi chú, hoặc dòng hệ thống tự ghi khi tạo khách, chuyển giai đoạn, đổi người phụ trách.
+_Tên trong code_: `LeadActivity`
+
 **Contract** ("Hợp đồng"):
 Thoả thuận dịch vụ giữa studio và một Customer cho một hay nhiều Service Package, có tổng giá trị và lịch thanh toán. Có hiệu lực từ khi nhận Deposit. Một Contract gồm nhiều Booking.
 

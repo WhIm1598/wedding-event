@@ -165,12 +165,12 @@ public class DemoDataSeeder implements ApplicationRunner {
         reservation(vay001, today.plusDays(11), today.plusDays(12));
         reservation(vay001, today.plusDays(14), today.plusDays(15));                 // legacy overlap -> conflict banner
 
-        lead("Minh & Châu", "0933111222", true, "Gói Lễ Ăn Hỏi", LeadStage.NEW_LEAD);
-        lead("Quốc & Anh", "0977888999", true, "Gói Kim Cương", LeadStage.IN_CONSULTATION);
-        lead("Thảo & Đạt", "0988111333", false, "Gói Tiêu Chuẩn", LeadStage.AWAITING_DEPOSIT);
-        Lead lan = lead("Nguyễn Thị Lan", "0901112222", true, "Gói Kim Cương", LeadStage.IN_PROGRESS);
-        Lead huy = lead("Trần Văn Huy", "0988889999", true, "Gói Lễ Ăn Hỏi", LeadStage.COMPLETED);
-        Lead hoangC = lead("Lê Hoàng C", "0911223344", false, "Gói Tiêu Chuẩn", LeadStage.IN_PROGRESS);
+        lead("Minh & Châu", "0933111222", true, "Gói Lễ Ăn Hỏi", LeadStage.NEW_LEAD, null);
+        lead("Quốc & Anh", "0977888999", true, "Gói Kim Cương", LeadStage.IN_CONSULTATION, huong);
+        lead("Thảo & Đạt", "0988111333", false, "Gói Tiêu Chuẩn", LeadStage.AWAITING_DEPOSIT, huong);
+        Lead lan = lead("Nguyễn Thị Lan", "0901112222", true, "Gói Kim Cương", LeadStage.IN_PROGRESS, tuan);
+        Lead huy = lead("Trần Văn Huy", "0988889999", true, "Gói Lễ Ăn Hỏi", LeadStage.COMPLETED, minh);
+        Lead hoangC = lead("Lê Hoàng C", "0911223344", false, "Gói Tiêu Chuẩn", LeadStage.IN_PROGRESS, tuan);
 
         Contract hd102 = contract(lan, diamond, today.minusDays(20), today.plusDays(23), ContractStatus.IN_PROGRESS);
         // Delivered before the final payment, so that payment completes it (§1.6: paid in full AND delivered)
@@ -278,8 +278,9 @@ public class DemoDataSeeder implements ApplicationRunner {
         reservations.save(r);
     }
 
-    private Lead lead(String name, String phone, boolean zalo, String interest, LeadStage stage) {
+    private Lead lead(String name, String phone, boolean zalo, String interest, LeadStage stage, StaffMember assignee) {
         Lead l = new Lead();
+        l.setAssignee(assignee);
         l.setName(name);
         l.setPhone(phone);
         l.setHasZalo(zalo);

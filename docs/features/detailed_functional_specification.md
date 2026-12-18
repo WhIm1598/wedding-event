@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.10  
+**Phiên bản:** 1.2.11  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -31,6 +31,7 @@
 | 1.2.8 | **Lịch trình của hợp đồng** (CR-15): `bookings[]` trong chi tiết hợp đồng (FN-ADM-CONTR-02), `contractNumber` của lịch hẹn và mốc ngày cưới trên lịch (FN-ADM-CAL-01). Không đổi cấu trúc DB. |
 | 1.2.9 | **Lịch sử dụng đồ** (CR-27): giữ lịch gắn với lịch hẹn, hợp đồng hoặc khách; chờ duyệt và quyền mới `ASSET_APPROVE` (§1.5); tra cứu đồ trống, lịch từng món (FN-ADM-ASSET-03); giao và nhận trả (FN-ADM-ASSET-04); đánh dấu món hỏng/đã sửa (FN-ADM-ASSET-02). `ReservationStatus` thêm `PENDING`, `PICKED_UP`, `RETURNED` (§1.6). Migration V26. |
 | 1.2.10 | **Khách theo dõi lịch trình và thanh toán** (CR-18): trang hợp đồng công khai (FN-PUB-CONTR-01) thêm `sessions[]` (các buổi chưa hủy, không có tên nhân sự), đếm ngược ngày cưới và trạng thái từng đợt thanh toán. Không đổi dữ liệu. |
+| 1.2.11 | **Người phụ trách khách và hồ sơ khách** (CR-25): khách có `assignee` (nhân sự), quyền mới `CUSTOMER_ASSIGN` (§1.5); thẻ Kanban hiện người phụ trách và hợp đồng chính (FN-ADM-CRM-01); hồ sơ khách, sửa khách, ghi chú liên hệ và dòng thời gian (FN-ADM-CRM-02 ✅, trừ xóa khách). Migration V27. |
 
 ---
 
@@ -156,7 +157,8 @@ Quyền được thực thi ở **2 lớp**: (1) theo URL trong `SecurityFilterC
 | `ASSET_APPROVE` | Duyệt, từ chối, hủy giữ lịch đồ của bất kỳ ai *(v1.2.9)* | ✔ | ✖ |
 | `STAFF_CREATE` | Thêm hồ sơ nhân sự | ✖ | ✖ |
 | `TASK_MANAGE` | Xem, giao, đánh dấu, xóa công việc của nhân sự | ✔ | ✖ |
-| `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn | ✔ | ✔ |
+| `CUSTOMER_MANAGE` | CRM: tạo khách, chuyển giai đoạn, sửa thông tin khách, ghi chú liên hệ *(v1.2.11)* | ✔ | ✔ |
+| `CUSTOMER_ASSIGN` | Đổi người phụ trách khách, giao khách cho người khác *(v1.2.11)* | ✔ | ✖ |
 
 * **Mọi tài khoản studio:** xem gói dịch vụ, kho, danh sách nhân sự, CRM; hợp đồng (xem danh sách và chi tiết kèm phiếu thu, xem trước, tải PDF, chia sẻ Zalo); thông báo, tìm kiếm; xem cài đặt studio; đổi mật khẩu của mình.
 * **Chỉ Quản lý, không trao được:** quản lý tài khoản và quyền (FN-ADM-USER-01), sửa cài đặt studio (FN-ADM-SET-01), Zalo OA (FN-ADM-SET-02). Ai trao được quyền thì có thể tự cấp cho mình mọi quyền.
@@ -903,17 +905,19 @@ flowchart LR
   4. `IN_PROGRESS`: Hợp đồng đang thực hiện (đang chụp, sửa ảnh).
   5. `COMPLETED`: Đã bàn giao toàn bộ sản phẩm và tất toán.
   * Không trả khách `LOST` (xem §1.6) trừ khi `?includeLost=true`.
-* **Item:** `{ id, name, phone, hasZalo, interest, stage, createdAt, eventDate }`. `eventDate` *(v1.2.5)* = ngày cưới sắp tới gần nhất trong các hợp đồng chưa hủy của khách, không còn thì ngày đã qua gần nhất, `null` nếu không có. *(v1.1)* thêm `contractId|null`.
-* **Tạo khách:** `POST /api/v1/admin/crm/customers` — `{ "name", "phone", "hasZalo", "interest" }`; `name` 1–100, `phone` §1.1, `interest` ≤ 200. Mặc định `stage = NEW_LEAD`. *(v1.1)* SĐT đã thuộc một khách chưa `COMPLETED/LOST` → trả `409 CONFLICT` kèm `data.existingId` để UI mở khách cũ thay vì tạo trùng.
+* **Item:** `{ id, name, phone, hasZalo, interest, stage, createdAt, eventDate, assigneeId, assigneeName, contract, contractCount }`. `eventDate` *(v1.2.5)* = ngày cưới sắp tới gần nhất trong các hợp đồng chưa hủy của khách, không còn thì ngày đã qua gần nhất, `null` nếu không có. *(v1.2.11, CR-25)* `assigneeId`/`assigneeName`: nhân sự phụ trách, `null` = chưa giao. `contract` = hợp đồng chính `{ id, contractNumber, status, totalAmount, paidAmount, eventDate }` (hợp đồng cho ra `eventDate`; không có ngày thì hợp đồng mới nhất; không tính hợp đồng đã hủy; `null` nếu không có), `contractCount` = số hợp đồng chưa hủy. Thẻ hiện tên người phụ trách, mã HĐ (bấm mở chi tiết hợp đồng), "Đã trả N%" hoặc "Đã trả đủ" và đếm ngược. Bộ lọc trên trang: tất cả / "Khách của tôi" (người phụ trách = hồ sơ nhân sự của tài khoản) / chưa giao / từng nhân sự. Mọi tài khoản thấy toàn bộ pipeline (chủ dự án chốt 18/12/2026).
+* **Tạo khách:** `POST /api/v1/admin/crm/customers` — `{ "name", "phone", "hasZalo", "interest" }`; `name` 1–100, `phone` §1.1, `interest` ≤ 200. Mặc định `stage = NEW_LEAD`; *(v1.2.11)* người phụ trách = hồ sơ nhân sự của người tạo (`null` nếu tài khoản không gắn hồ sơ). *(v1.1)* SĐT đã thuộc một khách chưa `COMPLETED/LOST` → trả `409 CONFLICT` kèm `data.existingId` để UI mở khách cũ thay vì tạo trùng.
 * **Cập nhật giai đoạn:** `PATCH /api/v1/admin/crm/customers/{id}/stage` với body `{ "stage": "AWAITING_DEPOSIT" }` — theo quy tắc §1.6: chuyển sang `IN_PROGRESS`/`COMPLETED` khi khách chưa có hợp đồng nào (không tính hợp đồng `CANCELLED`) → `409 INVALID_STATUS_TRANSITION`.
 * **Danh sách dạng bảng** *(v1.1)*: `GET /api/v1/admin/crm/customers?page&size&stage&q` — phân trang (§1.2).
 
-#### `FN-ADM-CRM-02: Hồ sơ khách hàng (Slide-over) & Lịch sử liên hệ` 🆕
-* `GET /api/v1/admin/crm/customers/{id}` → `{ ...lead, contracts: [...], bookings: [...], payments: { total, paid, remaining, paymentStatus }, activities: [...] }`.
-* `PUT /api/v1/admin/crm/customers/{id}` — sửa `name`, `phone`, `hasZalo`, `interest`.
-* `DELETE /api/v1/admin/crm/customers/{id}` (`ROLE_ADMIN`) — chỉ khi chưa có hợp đồng, nếu không `409 LEAD_HAS_CONTRACT`.
-* `POST /api/v1/admin/crm/customers/{id}/activities` — ghi chú liên hệ `{ "channel": "CALL|ZALO|MEETING|NOTE", "content": "Khách hẹn thứ 7 qua xem váy" }`; lưu người ghi và thời điểm. Bảng `lead_activities`.
-* Chuyển giai đoạn và các sự kiện hợp đồng/thu tiền tự sinh activity hệ thống để có dòng thời gian đầy đủ.
+#### `FN-ADM-CRM-02: Hồ sơ khách hàng (Slide-over) & Lịch sử liên hệ` ✅ *(v1.2.11, CR-25; xóa khách vẫn v1.1)*
+* `GET /api/v1/admin/crm/customers/{id}` → `{ ...item FN-ADM-CRM-01, contracts: [...], bookings: [...], activities: [...] }`. `contracts[]` như `contract` của item, mọi hợp đồng kể cả đã hủy, mới nhất trước. `bookings[]`: lịch hẹn gắn khách (`leadId`) hoặc gắn một hợp đồng của khách, theo ngày giờ, phần tử như FN-ADM-CAL-01; không có `BOOKING_VIEW_ALL` thì chỉ lịch được phân công hoặc do mình tạo (như FN-ADM-CONTR-02). `activities[]` = `{ id, channel, content, actorName, createdAt }`, mới nhất trước. Không có tổng thanh toán riêng: mỗi hợp đồng đã có `totalAmount`, `paidAmount`.
+* `PUT /api/v1/admin/crm/customers/{id}` (`CUSTOMER_MANAGE`) — `{ name, phone, hasZalo, interest }`, kiểm tra như khi tạo. Không đổi hợp đồng đã ký.
+* `PATCH /api/v1/admin/crm/customers/{id}/assignee` (`CUSTOMER_ASSIGN`) — `{ "assigneeId": "uuid" | null }`; nhân sự không có → `404`. Người được giao (tài khoản gắn hồ sơ đó, trừ chính người giao) nhận thông báo riêng "Bạn được giao khách 👤" kèm SĐT, nhu cầu và ngày cưới. Đây là bước "giao khách cho team" (Sale → Leader): làm được ở mọi giai đoạn.
+* *(v1.1)* `DELETE /api/v1/admin/crm/customers/{id}` (`ROLE_ADMIN`) — chỉ khi chưa có hợp đồng, nếu không `409 LEAD_HAS_CONTRACT`.
+* `POST /api/v1/admin/crm/customers/{id}/activities` (`CUSTOMER_MANAGE`) — ghi chú liên hệ `{ "channel": "CALL|ZALO|MEETING|NOTE", "content": "Khách hẹn thứ 7 qua xem váy" }`, `content` 1–500 ký tự; lưu người ghi và thời điểm. Bảng `lead_activities` (V27).
+* Hệ thống tự ghi activity `SYSTEM` khi tạo khách, chuyển giai đoạn (kéo tay hoặc tự đồng bộ từ hợp đồng, §FN-ADM-CRM-03) và đổi người phụ trách. Sự kiện của từng hợp đồng nằm ở lịch sử hợp đồng (FN-ADM-CONTR-02), không chép sang đây.
+* Giao diện: bấm vào thẻ khách mở bảng trượt: thông tin (sửa được), người phụ trách ("Giao cho"), hợp đồng (bấm mở chi tiết), lịch hẹn, ô ghi chú liên hệ và dòng thời gian. Nút "Tạo hợp đồng" (điền sẵn tên và SĐT; hợp đồng gắn khách theo SĐT như hiện nay) và "Đặt lịch" (điền sẵn khách, gửi `leadId`).
 
 #### `FN-ADM-CRM-03: Hành trình khách hàng liền mạch (Customer Journey)` 🆕
 Liên kết các bước bằng khóa ngoại thay vì so khớp số điện thoại:

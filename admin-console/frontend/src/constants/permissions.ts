@@ -24,7 +24,8 @@ const TOGGLES: Record<Permission, [group: string, label: string]> = {
   ASSET_APPROVE: ['Kho', 'Duyệt giữ lịch đồ'],
   STAFF_CREATE: ['Nhân sự', 'Thêm hồ sơ'],
   TASK_MANAGE: ['Nhân sự', 'Giao và quản lý công việc'],
-  CUSTOMER_MANAGE: ['Khách hàng', 'Tạo, chuyển giai đoạn'],
+  CUSTOMER_MANAGE: ['Khách hàng', 'Tạo, sửa, chuyển giai đoạn, ghi chú liên hệ'],
+  CUSTOMER_ASSIGN: ['Khách hàng', 'Giao khách, đổi người phụ trách'],
 };
 
 export const ALL_PERMISSIONS = Object.keys(TOGGLES) as Permission[];
@@ -43,7 +44,7 @@ export const PERMISSION_TEMPLATES: Record<TemplateId, { label: string; permissio
     permissions: [
       'CONTRACT_CREATE', 'CONTRACT_UPDATE', 'CONTRACT_PAYMENT', 'CONTRACT_DELIVER',
       'BOOKING_VIEW_ALL', 'BOOKING_CREATE', 'BOOKING_APPROVE',
-      'ASSET_CREATE', 'ASSET_RESERVE', 'ASSET_APPROVE', 'TASK_MANAGE', 'CUSTOMER_MANAGE',
+      'ASSET_CREATE', 'ASSET_RESERVE', 'ASSET_APPROVE', 'TASK_MANAGE', 'CUSTOMER_MANAGE', 'CUSTOMER_ASSIGN',
     ],
   },
   /** Same as Permission.STAFF_TEMPLATE in the backend */
