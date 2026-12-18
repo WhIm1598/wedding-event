@@ -16,7 +16,7 @@ Quản trị nền tảng (người cung cấp sản phẩm)  →  màn /platfor
  ├── Studio B ── Quản lý B ── Nhân viên B1…       → dữ liệu riêng của B
  └── …
 Ngoài web admin:
- - Khách cưới mở link hợp đồng từ Zalo (/c/…), không cần đăng nhập
+ - Khách cưới mở link hợp đồng từ Zalo (/c/…), không cần đăng nhập: xem hợp đồng, đồng ý, các buổi đã xếp, đếm ngược ngày cưới và đã trả tới đợt nào
  - App mobile WedPlanner hiện gói dịch vụ của mọi studio đang hoạt động
 ```
 

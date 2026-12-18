@@ -9,8 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.weddingevent.common.domain.Booking;
 import com.weddingevent.common.domain.Contract;
 import com.weddingevent.common.domain.StudioSettings;
+import com.weddingevent.common.domain.enums.BookingStatus;
+import com.weddingevent.common.repository.BookingRepository;
 import com.weddingevent.common.repository.ContractRepository;
 import com.weddingevent.common.repository.StudioSettingsRepository;
 import java.net.URLDecoder;
@@ -33,6 +36,9 @@ class ContractShareApiTest extends IntegrationTest {
 
     @Autowired
     ContractRepository contracts;
+
+    @Autowired
+    BookingRepository bookings;
 
     /** A connected OA without a cached access token */
     @BeforeEach
@@ -240,6 +246,34 @@ class ContractShareApiTest extends IntegrationTest {
         mvc.perform(get("/api/v1/public/contracts/" + token + "/pdf"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+    }
+
+    /** CR-18: the customer follows the sessions of the contract, without the studio's staff */
+    @Test
+    void thePublicPageListsTheSessionsButNotWhoWorksThem() throws Exception {
+        String admin = adminToken();
+        String id = createContract(admin, uniquePhone(), 20_000_000, 0);
+        String kept = createContractBooking(admin, id);
+        Booking cancelled = new Booking();
+        cancelled.setCustomerName("Phạm Thu Hà");
+        cancelled.setType("Thử Váy / Vest");
+        cancelled.setEventDate(uniqueFutureDate());
+        cancelled.setEventTime(java.time.LocalTime.of(15, 0));
+        cancelled.setStatus(BookingStatus.CANCELLED);
+        inDemoStudio(() -> {
+            cancelled.setContract(contracts.findById(UUID.fromString(id)).orElseThrow());
+            return bookings.save(cancelled);
+        });
+        String token = tokenOf(sharedUrl(id));
+
+        String body = publicGet(token).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<String> types = JsonPath.read(body, "$.data.sessions[*].type");
+        assertThat(types).containsExactly("Chụp Pre-wedding");
+        assertThat(read(body, "$.data.sessions[0].time")).isEqualTo("09:00");
+        assertThat(read(body, "$.data.sessions[0].status")).isEqualTo("CONFIRMED");
+        assertThat(read(body, "$.data.sessions[0].date")).isNotBlank();
+        assertThat(body).doesNotContain(kept).doesNotContain("staff");
     }
 
     @Test

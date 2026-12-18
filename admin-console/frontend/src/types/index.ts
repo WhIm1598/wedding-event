@@ -498,6 +498,16 @@ export interface PublicContract {
   eventDate: string | null;
   status: ContractStatus;
   acceptedAt: string | null;
+  /** CR-18: sessions not cancelled, by date and time; no staff */
+  sessions: PublicSession[];
+}
+
+export interface PublicSession {
+  date: string;
+  time: string;
+  type: string;
+  address: string | null;
+  status: BookingStatus;
 }
 
 // --- Platform: studios (FN-PLT-01..03, ADR-0001) ---

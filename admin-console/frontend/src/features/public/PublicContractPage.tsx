@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, Download, FileText } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Download, FileText, MapPin } from 'lucide-react';
 import { publicContractsApi } from '@/api/contracts.api';
 import { ApiError, errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
@@ -9,10 +9,17 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/States';
-import { CONTRACT_STATUS } from '@/constants/labels';
-import { formatDate, formatVND } from '@/lib/format';
+import { BOOKING_STATUS, CONTRACT_STATUS } from '@/constants/labels';
+import { formatDate, formatVND, weddingCountdown } from '@/lib/format';
 
-/** FN-PUB-CONTR-01: what the Zalo link opens on the customer's phone. No login; the token in the URL is the credential. */
+/** Paid amounts fill the installments in order (no due dates until FN-ADM-FIN-02) */
+function installmentState(paid: number, before: number, amount: number) {
+  if (paid >= before + amount) return { label: 'Đã trả', variant: 'success' as const };
+  if (paid > before) return { label: 'Trả một phần', variant: 'warning' as const };
+  return { label: 'Chưa trả', variant: 'default' as const };
+}
+
+/** FN-PUB-CONTR-01 + CR-18: what the Zalo link opens on the customer's phone. No login; the token in the URL is the credential. */
 export function PublicContractPage() {
   const { token = '' } = useParams();
   const showToast = useToast();
@@ -80,9 +87,38 @@ export function PublicContractPage() {
             <dd className="text-slate-900">{data.customerName}</dd>
             <dt className="text-slate-500">Số điện thoại</dt>
             <dd className="text-slate-900">{data.phone}</dd>
-            <dt className="text-slate-500">Ngày sự kiện</dt>
-            <dd className="text-slate-900">{formatDate(data.eventDate)}</dd>
+            <dt className="text-slate-500">Ngày cưới</dt>
+            <dd className="text-slate-900">
+              {formatDate(data.eventDate)}
+              {data.eventDate && <span className="ml-2 font-medium text-rose-600">{weddingCountdown(data.eventDate)}</span>}
+            </dd>
           </dl>
+        </Card>
+
+        <Card className="p-5 space-y-3">
+          <h2 className="font-semibold text-slate-900">Lịch trình</h2>
+          {data.sessions.length === 0 ? (
+            <p className="text-sm text-slate-500">Studio chưa xếp buổi nào. Lịch sẽ hiện ở đây khi được xếp.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.sessions.map((s, index) => (
+                <li key={index} className="py-2 flex items-start justify-between gap-3">
+                  <div className="text-sm space-y-0.5 min-w-0">
+                    <p className="font-medium text-slate-900">{s.type}</p>
+                    <p className="flex items-center gap-1 text-slate-600">
+                      <CalendarDays size={14} className="shrink-0" /> {formatDate(s.date)} · {s.time}
+                    </p>
+                    {s.address && (
+                      <p className="flex items-center gap-1 text-slate-600">
+                        <MapPin size={14} className="shrink-0" /> <span className="break-words">{s.address}</span>
+                      </p>
+                    )}
+                  </div>
+                  <Badge variant={BOOKING_STATUS[s.status].variant}>{BOOKING_STATUS[s.status].label}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card className="p-5 space-y-3">
@@ -110,14 +146,21 @@ export function PublicContractPage() {
           <h2 className="font-semibold text-slate-900">Thanh toán</h2>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-slate-100">
-              {data.installments.map((i) => (
-                <tr key={i.label}>
-                  <td className="py-2 pr-2 text-slate-600">
-                    {i.label} ({i.percent}%)
-                  </td>
-                  <td className="py-2 text-right font-medium text-slate-900 whitespace-nowrap">{formatVND(i.amount)}</td>
-                </tr>
-              ))}
+              {data.installments.map((i, index) => {
+                const before = data.installments.slice(0, index).reduce((sum, x) => sum + x.amount, 0);
+                const state = installmentState(data.paidAmount, before, i.amount);
+                return (
+                  <tr key={i.label}>
+                    <td className="py-2 pr-2 text-slate-600">
+                      {i.label} ({i.percent}%)
+                      <div className="mt-0.5">
+                        <Badge variant={state.variant}>{state.label}</Badge>
+                      </div>
+                    </td>
+                    <td className="py-2 text-right font-medium text-slate-900 whitespace-nowrap align-top">{formatVND(i.amount)}</td>
+                  </tr>
+                );
+              })}
               <tr>
                 <td className="py-2 text-slate-600">Tổng giá trị</td>
                 <td className="py-2 text-right font-bold text-slate-900">{formatVND(data.totalAmount)}</td>

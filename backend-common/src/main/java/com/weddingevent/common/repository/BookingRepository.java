@@ -60,7 +60,6 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     boolean existsByServicePackageId(UUID servicePackageId);
 
     /** The contract's first appointment, shown as the event date on the public contract page (FN-PUB-CONTR-01) */
-    Optional<Booking> findFirstByContractIdAndStatusNotOrderByEventDateAsc(UUID contractId, BookingStatus status);
 
     interface StaffBookingCount {
         UUID getStaffId();

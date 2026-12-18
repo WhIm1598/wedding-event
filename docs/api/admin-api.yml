@@ -3882,7 +3882,7 @@ components:
           maxLength: 50
     PublicContractDto:
       type: object
-      required: [contractNumber, studio, customerName, phone, items, totalAmount, paidAmount, remainingAmount, installments, status]
+      required: [contractNumber, studio, customerName, phone, items, totalAmount, paidAmount, remainingAmount, installments, status, sessions]
       properties:
         contractNumber:
           type: string
@@ -3945,6 +3945,27 @@ components:
         acceptedAt:
           type: [string, 'null']
           format: date-time
+        sessions:
+          type: array
+          description: v1.2.10 (CR-18). The contract's sessions except cancelled ones, by date and time. No staff names.
+          items:
+            type: object
+            required: [date, time, type, address, status]
+            properties:
+              date:
+                type: string
+                format: date
+              time:
+                type: string
+                pattern: '^\d{2}:\d{2}$'
+              type:
+                type: string
+                description: e.g. "Chụp Pre-wedding".
+              address:
+                type: [string, 'null']
+              status:
+                type: string
+                enum: [UPCOMING, CONFIRMED, IN_PROGRESS, COMPLETED]
 
     # ------------------------------------------------------------ users
     UserAccountDto:
