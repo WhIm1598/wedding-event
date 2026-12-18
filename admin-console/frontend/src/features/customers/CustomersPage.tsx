@@ -85,6 +85,7 @@ export function CustomersPage() {
   );
 
   const active = viewType === 'kanban' ? leads : contracts;
+  const firstLoad = active.loading && !active.data;
 
   return (
     <div className="space-y-6 h-full flex flex-col">
@@ -116,10 +117,11 @@ export function CustomersPage() {
         }
       />
 
-      {active.loading && <Spinner />}
+      {/* A reload keeps the board on screen; the spinner only covers the first load */}
+      {firstLoad && <Spinner />}
       {active.error && <ErrorState error={active.error} onRetry={active.reload} />}
 
-      {!active.loading &&
+      {!firstLoad &&
         !active.error &&
         (viewType === 'kanban' ? (
           <>
