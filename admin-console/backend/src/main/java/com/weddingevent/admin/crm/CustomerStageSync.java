@@ -25,9 +25,11 @@ public class CustomerStageSync {
     private static final EnumSet<ContractStatus> NOT_FINISHED = EnumSet.of(ContractStatus.DRAFT, ContractStatus.DEPOSITED, ContractStatus.IN_PROGRESS);
 
     private final ContractRepository contracts;
+    private final LeadTimeline timeline;
 
-    public CustomerStageSync(ContractRepository contracts) {
+    public CustomerStageSync(ContractRepository contracts, LeadTimeline timeline) {
         this.contracts = contracts;
+        this.timeline = timeline;
     }
 
     /** Call after the contract's status may have changed, inside the same transaction. */
@@ -36,20 +38,21 @@ public class CustomerStageSync {
         if (lead == null || contract.getStatus() == ContractStatus.DRAFT) {
             return;
         }
+        String why = "hợp đồng " + contract.getContractNumber();
         // Hibernate flushes the contract before these queries (auto flush), so they see its new status
         if (contract.getStatus() == ContractStatus.CANCELLED) {
             if (!contracts.existsByLeadIdAndStatusIn(lead.getId(), NOT_FINISHED)) {
-                lead.setStage(contracts.existsByLeadIdAndStatusIn(lead.getId(), EnumSet.of(ContractStatus.COMPLETED))
-                        ? LeadStage.COMPLETED : LeadStage.LOST);
+                timeline.moveTo(lead, contracts.existsByLeadIdAndStatusIn(lead.getId(), EnumSet.of(ContractStatus.COMPLETED))
+                        ? LeadStage.COMPLETED : LeadStage.LOST, why);
             }
             return;
         }
         if (BEFORE_CONTRACT.contains(lead.getStage())) {
-            lead.setStage(LeadStage.IN_PROGRESS);
+            timeline.moveTo(lead, LeadStage.IN_PROGRESS, why);
         }
         if (contract.getStatus() == ContractStatus.COMPLETED && lead.getStage() == LeadStage.IN_PROGRESS
                 && !contracts.existsByLeadIdAndStatusIn(lead.getId(), OPEN)) {
-            lead.setStage(LeadStage.COMPLETED);
+            timeline.moveTo(lead, LeadStage.COMPLETED, why);
         }
     }
 }

@@ -354,7 +354,7 @@ Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới l�
     - Nút theo giai đoạn: "Tạo hợp đồng" (điền sẵn khách), "Đặt lịch".
   - **Giao khách cho team:** khi chuyển khách sang "Đang thực hiện", chọn Leader nhận. Leader nhận thông báo kèm địa điểm và yêu cầu của khách. Đây là đúng quy trình người gửi mô tả ở YC 10.
 - **Độ lớn:** M.
-- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: nhân viên thấy toàn bộ pipeline, có lọc "Khách của tôi".
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: nhân viên thấy toàn bộ pipeline, có lọc "Khách của tôi". Làm xong 18/12/2026 (đặc tả v1.2.11, migration V27). Người phụ trách là một hồ sơ nhân sự; đổi người phụ trách là quyền mới "Giao khách" (có trong mẫu Leader). "Giao khách cho team" là ô "Người phụ trách" trong hồ sơ khách, dùng được ở mọi giai đoạn, không bật hộp chọn khi kéo thẻ sang "Đang thực hiện" (giai đoạn này thường tự đổi khi nhận cọc, không ai kéo). Thông báo cho người nhận có SĐT, nhu cầu và ngày cưới; khách chưa có trường địa điểm nên chưa gửi được. Dòng thời gian của khách không chép lại các sự kiện của hợp đồng (đã có ở lịch sử hợp đồng). Chưa làm xóa khách.
 
 ### CR-26. Lỗi: lịch nhân viên tạo không hiện trên lịch của họ
 

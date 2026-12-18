@@ -3,12 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { Kanban, List, Plus } from 'lucide-react';
 import { contractsApi } from '@/api/contracts.api';
 import { crmApi } from '@/api/crm.api';
+import { staffApi } from '@/api/staff.api';
 import { errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { cn } from '@/lib/cn';
@@ -19,12 +21,13 @@ import type { Contract, LeadStage } from '@/types';
 import { LeadKanban } from './components/LeadKanban';
 import { ContractTable } from './components/ContractTable';
 import { CreateLeadModal } from './components/CreateLeadModal';
+import { CustomerDetailPanel } from './components/CustomerDetailPanel';
 
 type ViewType = 'kanban' | 'table';
 
 export function CustomersPage() {
-  const { contractsVersion } = useLayout();
-  const { can } = useAuth();
+  const { contractsVersion, openCreateContract } = useLayout();
+  const { can, user } = useAuth();
   const showToast = useToast();
   const [params, setParams] = useSearchParams();
   const viewType: ViewType = params.get('view') === 'kanban' ? 'kanban' : 'table';
@@ -34,6 +37,10 @@ export function CustomersPage() {
 
   const [showLost, setShowLost] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openLeadId, setOpenLeadId] = useState<string | null>(null);
+  // '' = everyone, 'mine', 'none' (not handed to anyone) or a staff id (CR-25)
+  const [owner, setOwner] = useState('');
+  const { data: staff = [] } = useAsync(() => staffApi.list());
   const leads = useAsync(() => crmApi.getPipeline(showLost), [contractsVersion, showLost]);
   const contracts = useAsync(() => contractsApi.list(), [contractsVersion]);
 
@@ -72,7 +79,13 @@ export function CustomersPage() {
     (c) => !weddingSoon || (c.status !== 'CANCELLED' && c.eventDate && isWithin(c.eventDate, [todayISO(), addDays(todayISO(), 30)])),
   );
 
+  const mine = user?.staffId ?? null;
+  const shownLeads = (leads.data ?? []).filter((l) =>
+    owner === '' ? true : owner === 'none' ? !l.assigneeId : l.assigneeId === (owner === 'mine' ? mine : owner),
+  );
+
   const active = viewType === 'kanban' ? leads : contracts;
+  const firstLoad = active.loading && !active.data;
 
   return (
     <div className="space-y-6 h-full flex flex-col">
@@ -104,18 +117,37 @@ export function CustomersPage() {
         }
       />
 
-      {active.loading && <Spinner />}
+      {/* A reload keeps the board on screen; the spinner only covers the first load */}
+      {firstLoad && <Spinner />}
       {active.error && <ErrorState error={active.error} onRetry={active.reload} />}
 
-      {!active.loading &&
+      {!firstLoad &&
         !active.error &&
         (viewType === 'kanban' ? (
           <>
-            <label className="self-start flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-              <input type="checkbox" checked={showLost} onChange={(e) => setShowLost(e.target.checked)} className="accent-rose-600" />
-              Hiện khách đã mất
-            </label>
-            <LeadKanban leads={leads.data ?? []} showLost={showLost} onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined} />
+            <div className="flex flex-wrap items-center gap-4">
+              <Select aria-label="Người phụ trách" value={owner} onChange={(e) => setOwner(e.target.value)} className="w-56 text-sm">
+                <option value="">Tất cả khách</option>
+                {mine && <option value="mine">Khách của tôi</option>}
+                <option value="none">Chưa giao</option>
+                {staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" checked={showLost} onChange={(e) => setShowLost(e.target.checked)} className="accent-rose-600" />
+                Hiện khách đã mất
+              </label>
+            </div>
+            <LeadKanban
+              leads={shownLeads}
+              showLost={showLost}
+              onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined}
+              onOpen={(l) => setOpenLeadId(l.id)}
+              onOpenContract={setOpenId}
+            />
           </>
         ) : (
           <>
@@ -142,6 +174,16 @@ export function CustomersPage() {
           setParams({ view: 'kanban' });
         }}
       />
+      {openLeadId && (
+        <CustomerDetailPanel
+          key={openLeadId + contractsVersion}
+          leadId={openLeadId}
+          onClose={() => setOpenLeadId(null)}
+          onChanged={leads.reload}
+          onOpenContract={setOpenId}
+          onCreateContract={openCreateContract}
+        />
+      )}
       {openId && <ContractDetailPanel contractId={openId} onClose={() => setOpenId(null)} onChanged={replace} />}
       <ContractExportModal contract={exporting} onClose={() => setExporting(null)} />
     </div>

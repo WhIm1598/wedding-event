@@ -20,12 +20,13 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 | `notification/` | `NotificationService.notify(title, description)` — events the whole team should see; `notifyUsers(userIds, actorId, title, description)` — only those accounts, except whoever did it |
 | `asset/ReservationService` | Reservations of items (CR-27): reserve/approve/cancel/pickup/return; `releaseBooking(id)` / `releaseContract(id)` free what a cancelled booking or contract held. The lock rule itself is `AssetService.blocking(...)` / `lockedUntil(...)` |
 | `crm/CustomerStageSync` | `contractChanged(contract)` — call after any contract status change (payment, edit, delivery, cancellation) so the customer's stage follows (FN-ADM-CRM-03) |
+| `crm/LeadTimeline` | `add(lead, channel, text)` / `moveTo(lead, stage, why)` — the customer's timeline (CR-25); change a customer's stage only through `moveTo` so it is written down. `crm/CustomerService` holds the pipeline, profile and hand-over |
 | `demo/` | `DemoDataSeeder` — seeds the empty dev/test database (profile flag `app.demo-data.enabled`). There is no default profile: run with `--spring.profiles.active=dev` |
 | `auth/AdminBootstrap` | Production's platform admin from env `ADMIN_EMAIL`/`ADMIN_PASSWORD` while no `ROLE_PLATFORM_ADMIN` exists; with `ADMIN_RESET_PASSWORD=true` it overwrites that platform admin's forgotten password instead (deploy: `deploy/README.md`) |
 
 Inside a module package: `XxxController` + `XxxService` holding the request/response **records** as nested types
 (e.g. `BookingService.CreateBookingRequest`, `BookingService.BookingDto` with a static `of(entity)`).
-Tiny CRUD modules (crm, packages, settings) may use repositories directly from the controller.
+Tiny CRUD modules (packages, settings) may use repositories directly from the controller.
 
 ## Recipe: new endpoint (test-first)
 0. **Tests first (TDD, JUnit 5):** turn every rule of the spec function into a named test — see step 6 for what to cover —

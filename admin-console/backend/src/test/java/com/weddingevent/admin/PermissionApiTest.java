@@ -93,7 +93,9 @@ class PermissionApiTest extends IntegrationTest {
             case STAFF_CREATE -> List.of(post(api + "/staff"));
             case TASK_MANAGE -> List.of(get(api + "/staff/" + id + "/tasks"), post(api + "/staff/" + id + "/tasks"),
                     patch(api + "/staff/tasks/" + id), delete(api + "/staff/tasks/" + id));
-            case CUSTOMER_MANAGE -> List.of(post(api + "/crm/customers"), patch(api + "/crm/customers/" + id + "/stage"));
+            case CUSTOMER_MANAGE -> List.of(post(api + "/crm/customers"), patch(api + "/crm/customers/" + id + "/stage"),
+                    put(api + "/crm/customers/" + id), post(api + "/crm/customers/" + id + "/activities"));
+            case CUSTOMER_ASSIGN -> List.of(patch(api + "/crm/customers/" + id + "/assignee"));
             case BOOKING_APPROVE -> List.of(post(api + "/bookings/" + id + "/reject"));
             // Changes what a call returns, not whether it is allowed
             case BOOKING_VIEW_ALL -> List.of();

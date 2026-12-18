@@ -145,8 +145,18 @@ public class BookingService {
     /** CR-15: every session of the contract, limited like {@link #calendar} without BOOKING_VIEW_ALL */
     @Transactional(readOnly = true)
     public List<BookingDto> ofContract(UUID contractId, CurrentUser user) {
+        return visible(bookings.findByContractIdOrderByEventDateAscEventTimeAsc(contractId), user);
+    }
+
+    /** CR-25: the customer's bookings, directly or through their contracts, as the caller may see them */
+    @Transactional(readOnly = true)
+    public List<BookingDto> ofCustomer(UUID leadId, CurrentUser user) {
+        return visible(bookings.findOfLead(leadId), user);
+    }
+
+    private static List<BookingDto> visible(List<Booking> found, CurrentUser user) {
         boolean seesAll = CurrentUser.can(Permission.BOOKING_VIEW_ALL);
-        return bookings.findByContractIdOrderByEventDateAscEventTimeAsc(contractId).stream()
+        return found.stream()
                 .filter(b -> seesAll || user.id().equals(b.getCreatedById()) || isAssigned(b, user))
                 .map(BookingDto::of)
                 .toList();

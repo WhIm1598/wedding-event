@@ -17,6 +17,8 @@ interface Props {
   onClose: () => void;
   /** Edit this contract instead of creating one (CR-21) */
   editing?: ContractDetail;
+  /** A new contract for this customer (CR-25); it links to them by phone */
+  customer?: { name: string; phone: string };
   onSaved: (contract: Contract) => void;
 }
 
@@ -31,7 +33,7 @@ const Label = ({ children, required }: { children: string; required?: boolean })
   </label>
 );
 
-export function ContractFormModal({ isOpen, onClose, editing, onSaved }: Props) {
+export function ContractFormModal({ isOpen, onClose, editing, customer, onSaved }: Props) {
   const contract = editing?.contract;
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
@@ -110,11 +112,11 @@ export function ContractFormModal({ isOpen, onClose, editing, onSaved }: Props) 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label required>Họ tên cô dâu / chú rể</Label>
-              <Input name="customerName" defaultValue={contract?.customerName} maxLength={100} className="text-sm" aria-label="Họ tên" required />
+              <Input name="customerName" defaultValue={contract?.customerName ?? customer?.name} maxLength={100} className="text-sm" aria-label="Họ tên" required />
             </div>
             <div>
               <Label required>Số Zalo / Điện thoại</Label>
-              <Input name="phone" defaultValue={contract?.phone} type="tel" aria-label="Số điện thoại" pattern="0[35789][0-9]{8}" className="text-sm" required />
+              <Input name="phone" defaultValue={contract?.phone ?? customer?.phone} type="tel" aria-label="Số điện thoại" pattern="0[35789][0-9]{8}" className="text-sm" required />
             </div>
             <div className="col-span-2">
               <Label required>Địa chỉ</Label>

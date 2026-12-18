@@ -28,7 +28,8 @@ export type Permission =
   | 'ASSET_APPROVE'
   | 'STAFF_CREATE'
   | 'TASK_MANAGE'
-  | 'CUSTOMER_MANAGE';
+  | 'CUSTOMER_MANAGE'
+  | 'CUSTOMER_ASSIGN';
 
 export interface AuthUser {
   id: string;
@@ -249,8 +250,43 @@ export interface Lead {
   interest: string;
   stage: LeadStage;
   createdAt: string;
-  /** From the customer's contracts: the next wedding date, else the latest past one */
-  eventDate?: string | null;
+  /** From the main contract: the next wedding date, else the latest past one */
+  eventDate: string | null;
+  /** CR-25: staff profile looking after the customer; null = not handed to anyone */
+  assigneeId: string | null;
+  assigneeName: string | null;
+  /** The contract giving eventDate, else the newest; cancelled ones don't count */
+  contract: ContractRef | null;
+  contractCount: number;
+}
+
+export interface ContractRef {
+  id: string;
+  contractNumber: string;
+  status: ContractStatus;
+  totalAmount: number;
+  paidAmount: number;
+  eventDate: string | null;
+}
+
+export type ContactChannel = 'CALL' | 'ZALO' | 'MEETING' | 'NOTE';
+
+export interface LeadActivity {
+  id: string;
+  /** SYSTEM = written by the app (created, stage moved, handed over) */
+  channel: ContactChannel | 'SYSTEM';
+  content: string;
+  actorName: string | null;
+  createdAt: string;
+}
+
+/** GET /admin/crm/customers/{id} (FN-ADM-CRM-02) */
+export interface CustomerProfile extends Lead {
+  /** Every contract, cancelled ones too, newest first */
+  contracts: ContractRef[];
+  bookings: Booking[];
+  /** Newest first */
+  activities: LeadActivity[];
 }
 
 export type CreateLeadRequest = Pick<Lead, 'name' | 'phone' | 'hasZalo' | 'interest'>;

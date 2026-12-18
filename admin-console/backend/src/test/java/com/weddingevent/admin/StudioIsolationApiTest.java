@@ -371,6 +371,24 @@ class StudioIsolationApiTest extends IntegrationTest {
         createStudio(platformToken(), "", "y@b.vn").andExpect(status().isBadRequest());
     }
 
+    /** CR-25: another studio's customer can't be read, edited, noted or handed over, nor given to its staff */
+    @Test
+    void aStudiosCustomerProfilesAreItsOwn() throws Exception {
+        StudioB b = studioB();
+        String lead = createLead(adminToken(), uniquePhone());
+        String base = "/api/v1/admin/crm/customers/" + lead;
+
+        mvc.perform(authed(get(base), b.token())).andExpect(status().isNotFound());
+        mvc.perform(authed(put(base), b.token()).content(json("{'name':'X','phone':'0901234567'}"))).andExpect(status().isNotFound());
+        mvc.perform(authed(post(base + "/activities"), b.token()).content(json("{'channel':'NOTE','content':'x'}"))).andExpect(status().isNotFound());
+        mvc.perform(authed(patch(base + "/assignee"), b.token()).content(json("{'assigneeId':null}"))).andExpect(status().isNotFound());
+
+        String bLead = createLead(b.token(), uniquePhone());
+        String ourStaff = read(body(get("/api/v1/admin/staff"), adminToken()), "$.data[0].id");
+        mvc.perform(authed(patch("/api/v1/admin/crm/customers/" + bLead + "/assignee"), b.token())
+                .content(json("{'assigneeId':'%s'}".formatted(ourStaff)))).andExpect(status().isNotFound());
+    }
+
     /** CR-27: another studio's reservations and items can't be read, approved or handed over */
     @Test
     void aStudiosReservationsAreItsOwn() throws Exception {

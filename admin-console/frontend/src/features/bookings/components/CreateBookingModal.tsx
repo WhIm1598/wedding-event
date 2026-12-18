@@ -16,11 +16,13 @@ interface Props {
   defaultDate: string;
   /** Opened from this contract (CR-15): its customer and packages are filled in and it can't be changed */
   contract?: Contract;
+  /** Opened from a customer's profile (CR-25): their name and phone are filled in and the booking is linked to them */
+  customer?: { id: string; name: string; phone: string };
   onClose: () => void;
   onCreated: () => void;
 }
 
-export function CreateBookingModal({ defaultDate, contract, onClose, onCreated }: Props) {
+export function CreateBookingModal({ defaultDate, contract, customer, onClose, onCreated }: Props) {
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -33,8 +35,8 @@ export function CreateBookingModal({ defaultDate, contract, onClose, onCreated }
   const openContracts = contracts.filter((c) => c.status !== 'COMPLETED' && c.status !== 'CANCELLED');
   // A booking from a contract takes the contract's customer, phone and package (FN-ADM-CRM-03)
   const [contractId, setContractId] = useState(contract?.id ?? '');
-  const [clientName, setClientName] = useState(contract?.customerName ?? '');
-  const [phone, setPhone] = useState(contract?.phone ?? '');
+  const [clientName, setClientName] = useState(contract?.customerName ?? customer?.name ?? '');
+  const [phone, setPhone] = useState(contract?.phone ?? customer?.phone ?? '');
 
   const picked = contract ?? contracts.find((c) => c.id === contractId);
   const [type, setType] = useState(BOOKING_TYPES[0]);
@@ -73,6 +75,7 @@ export function CreateBookingModal({ defaultDate, contract, onClose, onCreated }
         venueAddress: String(fd.get('venueAddress') || ''),
         staffIds: fd.getAll('staffIds').map(String),
         contractId: contractId || undefined,
+        leadId: contractId ? undefined : customer?.id,
       });
       showToast(created.status === 'UPCOMING' ? 'Đã thêm lịch, đang chờ duyệt' : 'Đã thêm lịch trình thành công!');
       onCreated();
