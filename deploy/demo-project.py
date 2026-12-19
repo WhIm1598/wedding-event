@@ -80,6 +80,9 @@ class Api:
         return payload.get("data")
 
 
+started = False  # set once the script starts writing
+
+
 class ApiError(Exception):
     def __init__(self, status, code, message):
         super().__init__(f"{status} {code}: {message}")
@@ -103,12 +106,17 @@ def main():
     api.token = api.call("POST", "/auth/login", {
         "email": args.email, "password": args.password or getpass.getpass("Mật khẩu: ")})["accessToken"]
 
-    if any(c["phone"] == PHONE for c in api.call("GET", "/contracts")):
-        print(f"Dự án mẫu {COUPLE} đã có (SĐT {PHONE}), không nạp lại.")
+    # a cancelled sample (e.g. after a run that stopped halfway) doesn't count, so the script can load it again
+    if any(c["phone"] == PHONE and c["status"] != "CANCELLED" for c in api.call("GET", "/contracts")):
+        print(f"Dự án mẫu {COUPLE} đã có (SĐT {PHONE}), không nạp lại. "
+              "Muốn nạp lại thì hủy hợp đồng đó trên trang Hợp đồng rồi chạy lại.")
         return
 
     wedding = datetime.date.today() + datetime.timedelta(days=100)
     day = lambda offset: (wedding + datetime.timedelta(days=offset)).isoformat()
+
+    global started
+    started = True  # from here on, a failure leaves part of the sample behind
 
     # Packages: the sample's own, created switched off so the mobile app never offers them
     existing = {p["name"]: p["id"] for p in api.call("GET", "/packages")}
@@ -177,4 +185,7 @@ if __name__ == "__main__":
     try:
         main()
     except ApiError as e:
-        sys.exit(f"Lỗi: {e}")
+        if not started:
+            sys.exit(f"Lỗi: {e}")
+        sys.exit(f"Lỗi: {e}\nScript dừng giữa chừng; phần đã nạp vẫn còn. Nếu hợp đồng của {COUPLE} (SĐT {PHONE}) "
+                 "đã được tạo, hãy hủy hợp đồng đó trên trang Hợp đồng rồi chạy lại; khách hàng và gói mẫu được dùng lại.")
