@@ -3,6 +3,7 @@ import { bookingsApi } from '@/api/bookings.api';
 import { contractsApi } from '@/api/contracts.api';
 import { packagesApi } from '@/api/packages.api';
 import { staffApi } from '@/api/staff.api';
+import { suppliersApi } from '@/api/suppliers.api';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,6 +32,10 @@ export function CreateBookingModal({ defaultDate, contract, customer, onClose, o
   const { user, can } = useAuth();
   const ownStaffId = can('BOOKING_VIEW_ALL') ? null : user?.staffId;
   const { data: packages = [] } = useAsync(() => packagesApi.list());
+  // CR-17: places from the supplier book fill the address; the booking keeps only the text
+  const { data: suppliers = [] } = useAsync(() => suppliersApi.list());
+  const places = suppliers.filter((s) => (s.category === 'VENUE' || s.category === 'RESTAURANT') && s.address);
+  const [venue, setVenue] = useState('');
   const { data: contracts = [] } = useAsync(() => (contract ? Promise.resolve([contract]) : contractsApi.list()));
   const openContracts = contracts.filter((c) => c.status !== 'COMPLETED' && c.status !== 'CANCELLED');
   // A booking from a contract takes the contract's customer, phone and package (FN-ADM-CRM-03)
@@ -136,7 +141,24 @@ export function CreateBookingModal({ defaultDate, contract, customer, onClose, o
           </Field>
         </div>
         <Field label="Địa điểm">
-          <Input name="venueAddress" placeholder="VD: Studio Lumière chi nhánh 1" />
+          <div className="space-y-2">
+            {places.length > 0 && (
+              <Select
+                aria-label="Chọn địa điểm từ danh bạ"
+                value=""
+                onChange={(e) => {
+                  const s = places.find((p) => p.id === e.target.value);
+                  if (s) setVenue(`${s.name} — ${s.address}`);
+                }}
+              >
+                <option value="">Chọn từ danh bạ nhà cung cấp…</option>
+                {places.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.address})</option>
+                ))}
+              </Select>
+            )}
+            <Input name="venueAddress" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={255} placeholder="VD: Studio Lumière chi nhánh 1" />
+          </div>
         </Field>
         <Field label="Nhân viên phụ trách">
           <div className="grid grid-cols-2 gap-2 p-3 border border-slate-200 rounded-lg">

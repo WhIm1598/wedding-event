@@ -10,7 +10,9 @@ export const financialsApi = {
   /** GET /admin/financials/transactions */
   listTransactions(): Promise<Transaction[]> {
     if (!env.useMock) return http.get('/admin/financials/transactions');
-    return delay([...db.transactions].sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)));
+    const supplierName = (id?: string | null) => db.suppliers.find((s) => s.id === id)?.name ?? null;
+    return delay([...db.transactions].sort((a, b) => b.transactionDate.localeCompare(a.transactionDate))
+      .map((t) => ({ ...t, supplierName: supplierName(t.supplierId) })));
   },
 
   /** GET /admin/financials/summary */
@@ -26,6 +28,9 @@ export const financialsApi = {
     if (!env.useMock) return http.post('/admin/financials/transactions', req);
     if (req.transactionDate > todayISO()) throw new ApiError(400, 'BAD_REQUEST', 'Ngày giao dịch không được sau ngày hôm nay');
 
+    if (req.supplierId && req.type !== 'EXPENSE') throw new ApiError(400, 'BAD_REQUEST', 'Chỉ phiếu chi mới gắn nhà cung cấp');
+    const supplier = req.supplierId ? db.suppliers.find((s) => s.id === req.supplierId) : undefined;
+    if (req.supplierId && !supplier) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy nhà cung cấp');
     const contract = req.contractId ? db.contracts.find((c) => c.id === req.contractId) : undefined;
     if (contract && req.type === 'INCOME') {
       if (contract.status === 'COMPLETED' || contract.status === 'CANCELLED') {
@@ -37,7 +42,7 @@ export const financialsApi = {
       }
     }
     const id = nextId('trx');
-    const trx: Transaction = { ...req, id, code: id.toUpperCase() };
+    const trx: Transaction = { ...req, id, code: id.toUpperCase(), supplierName: supplier?.name ?? null };
     const actor = (await authApi.me())?.name ?? null;
     db.transactions.push({ ...trx, recordedBy: actor });
 

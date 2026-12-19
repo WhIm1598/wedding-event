@@ -45,6 +45,11 @@ public class PaymentTransaction extends StudioOwnedEntity {
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
 
+    /** CR-17: who an expense was paid to; null when not linked or the supplier was deleted */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id")
+    private Supplier supplier;
+
     /** Null on entries from before V25 and on demo data */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recorded_by")

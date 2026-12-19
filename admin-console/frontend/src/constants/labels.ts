@@ -1,5 +1,5 @@
 import type { BadgeVariant } from '@/components/ui/Badge';
-import type { ContactChannel, AssetCategory, AssetStatus, ReservationStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus } from '@/types';
+import type { ContactChannel, AssetCategory, AssetStatus, ReservationStatus, BookingProgressStatus, BookingStatus, ContractStatus, LeadStage, StaffWorkStatus, StudioRole, StudioStatus, SupplierCategory } from '@/types';
 
 type LabelMap<K extends string> = Record<K, { label: string; variant: BadgeVariant }>;
 
@@ -86,6 +86,16 @@ export const LOST_STAGE: (typeof LEAD_STAGES)[number] = { id: 'LOST', label: 'Đ
 
 export const WEDDING_BOOKING = 'Ngày Cưới';
 export const BOOKING_TYPES = ['Chụp Pre-wedding', 'Chụp Phóng sự cưới', 'Thử Váy / Vest', 'Lễ Ăn Hỏi', WEDDING_BOOKING, 'Tư vấn hợp đồng'];
+/** CR-17: kinds of supplier, in filter order */
+export const SUPPLIER_CATEGORIES: Array<{ id: SupplierCategory; label: string }> = [
+  { id: 'VENUE', label: 'Địa điểm chụp' },
+  { id: 'RESTAURANT', label: 'Nhà hàng / Tiệc' },
+  { id: 'MEDIA', label: 'Chụp ảnh / Quay phim' },
+  { id: 'MAKEUP', label: 'Makeup' },
+  { id: 'DECOR', label: 'Hoa / Trang trí' },
+  { id: 'OTHER', label: 'Khác' },
+];
+export const supplierCategoryLabel = (id: SupplierCategory) => SUPPLIER_CATEGORIES.find((c) => c.id === id)?.label ?? id;
 export const PACKAGE_TYPES = ['Trọn gói', 'Pre-wedding', 'Ngày Cưới / Lễ', 'Lễ Ăn Hỏi'];
 export const STAFF_POSITIONS = ['Thợ Chụp Chính', 'Thợ Phụ / Ánh Sáng', 'Thợ Quay Phim', 'Chuyên Viên Trang Điểm', 'Tư Vấn Viên'];
 /** The backend books contract money under these two */

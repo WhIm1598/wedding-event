@@ -75,6 +75,11 @@ _Avoid_: Service item, vendor service
 **Vendor** ("Nhà cung cấp"):
 Doanh nghiệp dịch vụ cưới không phải studio (ví dụ trang trí, nhà hàng, váy cưới) bán Service Package trên WedPlanner.
 _Tên trong code_: `VendorProfile`
+_Avoid_: gọi Vendor là "nhà cung cấp" khi đang nói về danh bạ của studio (xem Supplier)
+
+**Supplier** ("Nhà cung cấp" trong web admin, "Danh bạ nhà cung cấp"):
+Một nơi studio hay làm cùng (địa điểm chụp, nhà hàng, đối tác chụp/quay, makeup, hoa/trang trí), ghi trong sổ riêng của studio kèm bảng giá. Phiếu chi có thể ghi là trả cho Supplier nào. Không liên quan đến Vendor trên WedPlanner: Supplier không đăng nhập và không bán gì cho cặp đôi.
+_Tên trong code_: `Supplier`
 
 **Provider** ("Bên cung cấp"):
 Bên đứng sau một Service Package: hoặc là studio, hoặc là một Vendor.

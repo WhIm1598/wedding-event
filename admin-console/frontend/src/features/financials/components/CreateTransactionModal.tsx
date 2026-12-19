@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { contractsApi } from '@/api/contracts.api';
 import { financialsApi } from '@/api/financials.api';
+import { suppliersApi } from '@/api/suppliers.api';
 import { errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
@@ -20,6 +21,7 @@ export function CreateTransactionModal({ isOpen, onClose, onCreated }: { isOpen:
   const [submitting, setSubmitting] = useState(false);
   const { data: contracts = [] } = useAsync(() => contractsApi.list(), [isOpen]);
   const openContracts = contracts.filter((c) => c.remainingAmount > 0);
+  const { data: suppliers = [] } = useAsync(() => suppliersApi.list(), [isOpen]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -32,6 +34,7 @@ export function CreateTransactionModal({ isOpen, onClose, onCreated }: { isOpen:
         category: String(fd.get('category')),
         description: String(fd.get('description')),
         contractId: type === 'INCOME' ? String(fd.get('contractId') || '') || null : null,
+        supplierId: type === 'EXPENSE' ? String(fd.get('supplierId') || '') || null : null,
         transactionDate: String(fd.get('transactionDate')),
       });
       showToast(type === 'INCOME' ? 'Đã ghi nhận phiếu thu!' : 'Đã ghi nhận phiếu chi!');
@@ -83,6 +86,16 @@ export function CreateTransactionModal({ isOpen, onClose, onCreated }: { isOpen:
                 <option key={c.id} value={c.id}>
                   {c.contractNumber} • {c.customerName} • còn nợ {formatVND(c.remainingAmount)}
                 </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {type === 'EXPENSE' && suppliers.length > 0 && (
+          <Field label="Trả cho nhà cung cấp">
+            <Select name="supplierId">
+              <option value="">— Không gắn nhà cung cấp —</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </Select>
           </Field>

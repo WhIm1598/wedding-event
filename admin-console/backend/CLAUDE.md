@@ -6,7 +6,7 @@ Entities, enums, repositories and migrations live in **backend-common**, not her
 
 ## Layout (`src/main/java/com/weddingevent/admin/`)
 One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`, `staff`, `crm`, `contract`, `finance`,
-`notification`, `search`, `settings` (+ `ZaloOaSettingsController`), `user` (FN-ADM-USER-01 login accounts), `platform` (FN-PLT-01..03, `/api/v1/platform/**`, ROLE_PLATFORM_ADMIN). Shared code:
+`notification`, `search`, `settings` (+ `ZaloOaSettingsController`), `supplier` (CR-17 supplier book, CRUD in the controller), `user` (FN-ADM-USER-01 login accounts), `platform` (FN-PLT-01..03, `/api/v1/platform/**`, ROLE_PLATFORM_ADMIN). Shared code:
 | Package | Contents |
 |---|---|
 | `security/` | `SecurityConfig` (URL rules, JWT encoder/decoder), `TokenService` (refresh tokens are `refresh_tokens` rows keyed by `jti`, rotated in `AuthService.refresh`), `ConsoleAuthenticationConverter` (reloads the account on every request: locked / role or staff link changed → 401; a temporary password grants only `PASSWORD_CHANGE_REQUIRED`, so routes not opened with `.authenticated()` answer 403 `PASSWORD_CHANGE_REQUIRED`), `CurrentUser.from(jwt)` (`id`, `role`, `staffMemberId`), `CurrentUser.can(Permission.X)` (the account's permissions, loaded as authorities on every request), `SecurityErrorHandler` |
@@ -26,7 +26,7 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 
 Inside a module package: `XxxController` + `XxxService` holding the request/response **records** as nested types
 (e.g. `BookingService.CreateBookingRequest`, `BookingService.BookingDto` with a static `of(entity)`).
-Tiny CRUD modules (packages, settings) may use repositories directly from the controller.
+Tiny CRUD modules (packages, settings, supplier) may use repositories directly from the controller.
 
 ## Recipe: new endpoint (test-first)
 0. **Tests first (TDD, JUnit 5):** turn every rule of the spec function into a named test — see step 6 for what to cover —

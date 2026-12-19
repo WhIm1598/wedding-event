@@ -28,7 +28,8 @@ public enum Permission {
     STAFF_CREATE,
     TASK_MANAGE,
     CUSTOMER_MANAGE,
-    CUSTOMER_ASSIGN;
+    CUSTOMER_ASSIGN,
+    SUPPLIER_MANAGE;
 
     /** The "Nhân viên" template: what every staff account could do before permissions existed (V22) */
     public static final Set<Permission> STAFF_TEMPLATE = Set.of(BOOKING_CREATE, ASSET_RESERVE, CUSTOMER_MANAGE);

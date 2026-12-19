@@ -8,6 +8,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { BookingsPage } from '@/features/bookings/BookingsPage';
 import { CustomersPage } from '@/features/customers/CustomersPage';
 import { PackagesPage } from '@/features/packages/PackagesPage';
+import { SuppliersPage } from '@/features/suppliers/SuppliersPage';
 import { AssetsPage } from '@/features/assets/AssetsPage';
 import { StaffPage } from '@/features/staff/StaffPage';
 import { FinancialsPage } from '@/features/financials/FinancialsPage';
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
       { path: 'bookings', element: <BookingsPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'assets', element: <AssetsPage /> },
+      { path: 'suppliers', element: <SuppliersPage /> },
       guarded('/packages', <PackagesPage />),
       guarded('/staff', <StaffPage />),
       guarded('/financials', <FinancialsPage />),

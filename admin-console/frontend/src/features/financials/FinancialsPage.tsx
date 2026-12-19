@@ -78,6 +78,7 @@ export function FinancialsPage() {
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                     <span>
                       {formatDate(trx.transactionDate)} · {trx.code}
+                      {trx.supplierName && ` · ${trx.supplierName}`}
                     </span>
                     <Badge variant={isIncome ? 'success' : 'danger'}>{trx.category}</Badge>
                   </div>
@@ -103,7 +104,10 @@ export function FinancialsPage() {
                       <td className="py-3 px-6 text-sm text-slate-600 whitespace-nowrap">{formatDate(trx.transactionDate)}</td>
                       <td className="py-3 px-6">
                         <p className="text-sm font-bold text-slate-900">{trx.description}</p>
-                        <p className="text-xs text-slate-500">{trx.code}</p>
+                        <p className="text-xs text-slate-500">
+                          {trx.code}
+                          {trx.supplierName && ` · ${trx.supplierName}`}
+                        </p>
                       </td>
                       <td className="py-3 px-6">
                         <Badge variant={isIncome ? 'success' : 'danger'}>{trx.category}</Badge>

@@ -29,7 +29,8 @@ export type Permission =
   | 'STAFF_CREATE'
   | 'TASK_MANAGE'
   | 'CUSTOMER_MANAGE'
-  | 'CUSTOMER_ASSIGN';
+  | 'CUSTOMER_ASSIGN'
+  | 'SUPPLIER_MANAGE';
 
 export interface AuthUser {
   id: string;
@@ -398,6 +399,9 @@ export interface Transaction {
   amount: number;
   category: string;
   contractId?: string | null;
+  /** CR-17: who an expense was paid to (FN-ADM-FIN-01); null when not linked */
+  supplierId?: string | null;
+  supplierName?: string | null;
 }
 
 export interface FinancialSummary {
@@ -407,7 +411,35 @@ export interface FinancialSummary {
   netProfit: number;
 }
 
-export type CreateTransactionRequest = Omit<Transaction, 'id' | 'code'>;
+export type CreateTransactionRequest = Omit<Transaction, 'id' | 'code' | 'supplierName'>;
+
+// --- Supplier book (FN-ADM-SUP-01, CR-17) ---
+export type SupplierCategory = 'VENUE' | 'RESTAURANT' | 'MEDIA' | 'MAKEUP' | 'DECOR' | 'OTHER';
+
+export interface SupplierPrice {
+  name: string;
+  price: number;
+  /** e.g. "/buổi"; "" when none */
+  unit: string;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  category: SupplierCategory;
+  contactName: string | null;
+  phone: string | null;
+  hasZalo: boolean;
+  /** Address or area */
+  address: string | null;
+  links: string[];
+  notes: string | null;
+  /** Internal rating 1-5, null = not rated */
+  rating: number | null;
+  prices: SupplierPrice[];
+}
+
+export type SupplierRequest = Omit<Supplier, 'id'>;
 
 // --- Misc ---
 export interface AppNotification {
