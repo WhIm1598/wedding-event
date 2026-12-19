@@ -19,6 +19,7 @@ One package per spec module: `auth`, `dashboard`, `booking`, `packages`, `asset`
 | `support/` | `DateRange` (day / Monday-based week / month, instant bounds) |
 | `notification/` | `NotificationService.notify(title, description)` — events the whole team should see; `notifyUsers(userIds, actorId, title, description)` — only those accounts, except whoever did it |
 | `asset/ReservationService` | Reservations of items (CR-27): reserve/approve/cancel/pickup/return; `releaseBooking(id)` / `releaseContract(id)` free what a cancelled booking or contract held. The lock rule itself is `AssetService.blocking(...)` / `lockedUntil(...)` |
+| `asset/AssetImportService` + `SpreadsheetRows` | Wardrobe import (CR-19): `SpreadsheetRows.read(fileName, bytes, sheets, limit)` turns a .csv (our own RFC 4180 reader) or the chosen / template-like sheets of an .xlsx (`fastexcel-reader`) into text rows; the service checks them with the same rules as `AssetService.create` |
 | `crm/CustomerStageSync` | `contractChanged(contract)` — call after any contract status change (payment, edit, delivery, cancellation) so the customer's stage follows (FN-ADM-CRM-03) |
 | `crm/LeadTimeline` | `add(lead, channel, text)` / `moveTo(lead, stage, why)` — the customer's timeline (CR-25); change a customer's stage only through `moveTo` so it is written down. `crm/CustomerService` holds the pipeline, profile and hand-over |
 | `demo/` | `DemoDataSeeder` — seeds the empty dev/test database (profile flag `app.demo-data.enabled`). There is no default profile: run with `--spring.profiles.active=dev` |

@@ -189,7 +189,7 @@ Lý do:
   - **CSV** (Excel có "Lưu thành CSV UTF-8"): không cần thêm thư viện. Đề xuất làm trước.
   - **.xlsx trực tiếp:** cần thêm một thư viện đọc Excel (thay đổi dependency, phải được duyệt riêng). Khoảng +S.
 - **Độ lớn:** S (chỉ CSV) · M (cả .xlsx).
-- **Quyết định:** `[ ] Duyệt CSV  [x] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú: chủ dự án chốt 18/12/2026, đồng ý thêm thư viện đọc Excel.
+- **Quyết định:** `[ ] Duyệt CSV  [x] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú: chủ dự án chốt 18/12/2026, đồng ý thêm thư viện đọc Excel. Làm xong 19/12/2026 (đặc tả v1.2.13, FN-ADM-ASSET-05, không đổi database). Thư viện `org.dhatim:fastexcel-reader` (nhỏ, chỉ đọc). Quyền dùng lại "Thêm món" (`ASSET_CREATE`: Quản lý và mẫu Leader). File đọc ở backend để quy tắc giống hệt thêm tay; cột đọc theo thứ tự trong file mẫu. Cập nhật món trùng mã chỉ đổi tên, size, số ngày giặt hấp; loại khác thì báo lỗi, không đổi loại qua file. Số ngày giặt hấp bắt buộc. File Excel nhiều sheet: mặc định đọc gộp mọi sheet đúng mẫu (tiêu đề bắt đầu Mã, Tên, Loại), người dùng tick chọn sheet khác (chủ dự án chốt 19/12/2026). Bản demo không có backend chỉ đọc CSV.
 
 ### CR-20. Sửa gói dịch vụ
 
@@ -261,10 +261,10 @@ Lý do:
     | | Xóa | ☐ | ☐ | đã có |
     | Hợp đồng | Tạo | ☑ | ☐ | đã có |
     | | Sửa | ☑ | ☐ | CR-21 |
-    | | Hủy | ☐ *(hỏi PO)* | ☐ | CR-21 |
+    | | Hủy | ☐ | ☐ | CR-21 |
     | | Xác nhận bàn giao, thu hồi link | ☑ | ☐ | đã có |
-    | Thu chi | Xem sổ quỹ, tổng hợp | ☐ *(hỏi PO)* | ☐ | đã có |
-    | | Ghi phiếu thu, chi | ☐ *(hỏi PO)* | ☐ | đã có |
+    | Thu chi | Xem sổ quỹ, tổng hợp | ☐ | ☐ | đã có |
+    | | Ghi phiếu thu, chi | ☐ | ☐ | đã có |
     | | Ghi thu cho hợp đồng | ☑ | ☐ | CR-21 |
     | Lịch hẹn | Xem lịch toàn studio | ☑ | ☐ | đã có |
     | | Tạo | ☑ | ☑ | đã có |
@@ -273,7 +273,7 @@ Lý do:
     | Kho | Thêm món, nhập file | ☑ | ☐ | thêm món đã có; nhập file CR-19 |
     | | Giữ lịch đồ | ☑ | ☑ | đã có |
     | | Duyệt giữ lịch đồ | ☑ | ☐ | CR-27 |
-    | Nhân sự | Thêm hồ sơ | ☐ *(hỏi PO)* | ☐ | đã có |
+    | Nhân sự | Thêm hồ sơ | ☐ | ☐ | đã có |
     | | Giao và quản lý công việc | ☑ | ☐ | đã có |
     | Khách hàng | Tạo, chuyển giai đoạn | ☑ | ☑ | đã có |
     | Nhà cung cấp | Thêm, sửa | ☑ | ☐ | CR-17 |
@@ -299,7 +299,7 @@ Lý do:
   1. **Quyền theo tài khoản** (M): bảng quyền mới, kiểm quyền ở các API đang có, màn bật/tắt, ẩn menu và nút, test cho từng quyền.
   2. **Từ chối lịch và thông báo theo người nhận** (S–M).
 - **Rủi ro:** bật nhầm ô thì lộ doanh thu. Vì vậy hai mẫu đều tắt sẵn các quyền xem tiền của cả studio, và quyền mới thêm sau này mặc định tắt với tài khoản đã có.
-- **Tình trạng:** Phần 1 đã làm (2026-12-17, đặc tả v1.2.3, §1.5). Mẫu Leader giữ như bảng trên, bốn ô *(hỏi PO)* đang tắt. Phần 2 đã làm (2026-12-17, đặc tả v1.2.4). Báo người nhận khách làm cùng CR-25. Thông báo chung vẫn dùng chung dấu "đã đọc" cho cả studio.
+- **Tình trạng:** Phần 1 đã làm (2026-12-17, đặc tả v1.2.3, §1.5). Mẫu Leader giữ như bảng trên, bốn ô hủy hợp đồng, xem sổ quỹ, ghi phiếu thu chi, thêm hồ sơ nhân sự **tắt sẵn** (chủ dự án chốt 19/12/2026: Quản lý bật cho từng Leader khi cần). Phần 2 đã làm (2026-12-17, đặc tả v1.2.4). Báo người nhận khách làm cùng CR-25. Thông báo chung vẫn dùng chung dấu "đã đọc" cho cả studio.
 - **Quyết định:** `[x] Duyệt cả hai phần  [ ] Chỉ phần 1  [ ] Bỏ  [ ] Sửa` — Ghi chú: duyệt phần 1 rồi phần 2 trong ngày 17/12.
 
 ### CR-23. Tùy chỉnh quyền cho từng tài khoản *(đã gộp vào CR-22)*
@@ -436,8 +436,8 @@ Ngày 17/12 người gửi làm rõ rằng quyền theo từng người mới l�
 
 Gom lại từ các CR ở trên để trả lời một lần:
 
-1. **CR-22:** Mẫu Leader có nên bật sẵn: hủy hợp đồng, xem sổ quỹ, ghi phiếu thu chi chung, thêm nhân sự? (Hiện đề xuất: tắt sẵn. Quản lý bật được cho từng người.)
-2. **CR-25:** Nhân viên thấy toàn bộ pipeline, hay chỉ khách mình phụ trách?
-3. **CR-16:** "File dự án mẫu" là file Excel master plan đã có, hay một file khác?
-4. **CR-18:** Chọn cách (a) link Zalo hay (b) tài khoản khách?
-5. **CR-19:** Chỉ CSV, hay cần đọc thẳng .xlsx (phải thêm thư viện)?
+1. **CR-22:** Mẫu Leader có nên bật sẵn: hủy hợp đồng, xem sổ quỹ, ghi phiếu thu chi chung, thêm nhân sự? → **Đã chốt 19/12/2026:** tắt sẵn; khi cần, Quản lý bật cho từng Leader.
+2. **CR-25:** Nhân viên thấy toàn bộ pipeline, hay chỉ khách mình phụ trách? → **Đã chốt:** thấy toàn bộ.
+3. **CR-16:** "File dự án mẫu" là file Excel master plan đã có, hay một file khác? → **Đã chốt:** file Excel master plan.
+4. **CR-18:** Chọn cách (a) link Zalo hay (b) tài khoản khách? → **Đã chốt:** (a) link Zalo.
+5. **CR-19:** Chỉ CSV, hay cần đọc thẳng .xlsx (phải thêm thư viện)? → **Đã chốt:** CSV và .xlsx, đồng ý thêm thư viện.

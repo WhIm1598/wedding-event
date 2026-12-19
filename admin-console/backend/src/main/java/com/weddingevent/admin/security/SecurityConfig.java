@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings").hasAuthority(Permission.BOOKING_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings/*/reject").hasAuthority(Permission.BOOKING_APPROVE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets").hasAuthority(Permission.ASSET_CREATE.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/import").hasAuthority(Permission.ASSET_CREATE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/booking", "/api/v1/admin/assets/reservations/*/pickup",
                                 "/api/v1/admin/assets/reservations/*/return").hasAuthority(Permission.ASSET_RESERVE.name())
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/assets/reservations/*/approve").hasAuthority(Permission.ASSET_APPROVE.name())

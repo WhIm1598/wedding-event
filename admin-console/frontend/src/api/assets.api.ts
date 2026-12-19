@@ -4,7 +4,7 @@ import { formatDate } from '@/lib/format';
 import { authApi } from './auth.api';
 import { ApiError, http } from './http';
 import { db, delay, mockNotify, nextId, type MockAsset } from './mock/db';
-import type { Asset, AssetAvailability, AssetCategory, AssetConflict, CreateAssetRequest, Handover, Reservation, ReservationStatus, ReserveRequest, ReturnRequest } from '@/types';
+import type { Asset, AssetAvailability, AssetCategory, AssetConflict, AssetImportRequest, AssetImportResult, AssetImportRow, CreateAssetRequest, Handover, Reservation, ReservationStatus, ReserveRequest, ReturnRequest } from '@/types';
 
 // --- Mock of the backend's lock rules (AssetService / ReservationService) ---
 
@@ -65,6 +65,38 @@ export function releaseMockReservations(which: (r: Reservation) => boolean) {
   db.reservations.filter((r) => NOT_PICKED_UP.includes(r.status) && which(r)).forEach((r) => (r.status = 'CANCELLED'));
 }
 
+const IMPORT_CATEGORIES: Record<string, AssetCategory> = {
+  'váy': 'DRESS', dress: 'DRESS', vest: 'SUIT', suit: 'SUIT', 'thiết bị': 'CAMERA_EQUIPMENT', camera_equipment: 'CAMERA_EQUIPMENT',
+};
+
+/** Mock of the backend's CSV reading: BOM, ',' or ';' guessed from the header, quoted cells; records after the header, blank ones dropped */
+function parseCsv(text: string): Array<{ line: number; cells: string[] }> {
+  text = text.replace(/^\uFEFF/, '');
+  const header = text.split('\n')[0];
+  const delimiter = (header.match(/;/g)?.length ?? 0) > (header.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const out: Array<{ line: number; cells: string[] }> = [];
+  let cells: string[] = [], cell = '', quoted = false, line = 1, start = 1;
+  const end = () => {
+    cells.push(cell);
+    if (start > 1 && cells.some((c) => c.trim())) out.push({ line: start, cells });
+    cells = []; cell = ''; start = ++line;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else { if (c === '\n') line++; cell += c; }
+    } else if (c === '"') quoted = true;
+    else if (c === delimiter) { cells.push(cell); cell = ''; }
+    else if (c === '\r' && text[i + 1] === '\n') continue;
+    else if (c === '\n' || c === '\r') end();
+    else cell += c;
+  }
+  if (cell || cells.length) end();
+  return out;
+}
+
 export const assetsApi = {
   /** GET /admin/assets?category */
   list(category?: AssetCategory): Promise<Asset[]> {
@@ -94,6 +126,46 @@ export const assetsApi = {
     const asset: MockAsset = { ...req, id: nextId('as'), outOfService: false };
     db.assets.push(asset);
     return delay(toAsset(asset));
+  },
+
+  /** POST /admin/assets/import (FN-ADM-ASSET-05, CR-19) — preview, or import the valid rows */
+  importFile(req: AssetImportRequest): Promise<AssetImportResult> {
+    if (!env.useMock) return http.post('/admin/assets/import', req);
+    // shortcut: the demo reads CSV only; .xlsx needs the backend's Excel reader
+    if (!/\.csv$/i.test(req.fileName)) throw new ApiError(400, 'BAD_REQUEST', 'Bản demo chỉ đọc file .csv; bản thật đọc cả .xlsx');
+    const lines = parseCsv(new TextDecoder().decode(Uint8Array.from(atob(req.content), (c) => c.charCodeAt(0))));
+    const sheets = [{ name: null, matches: true, rows: Math.min(lines.length, 1001), selected: true }];
+    if (lines.length > 1000) {
+      if (req.apply) throw new ApiError(400, 'BAD_REQUEST', 'Mỗi lần nhập tối đa 1000 dòng');
+      return delay({ applied: false, created: 0, updated: 0, skipped: 0, errors: 0, tooManyRows: true, sheets, rows: [] });
+    }
+    const seen = new Set<string>();
+    const rows = lines.map(({ line, cells }): AssetImportRow => {
+      const cell = (i: number) => (cells[i] ?? '').trim();
+      const code = cell(0).toUpperCase();
+      const category = IMPORT_CATEGORIES[cell(2).toLowerCase()] ?? null;
+      const days = /^\d+$/.test(cell(4)) && Number(cell(4)) <= 30 ? Number(cell(4)) : null;
+      const old = db.assets.find((a) => a.code === code);
+      const error = !/^[A-Z]{2,5}-\d{3,}$/.test(code) ? 'Mã sản phẩm có dạng VAY-001'
+        : seen.has(code) ? 'Trùng mã trong file'
+        : !cell(1) || cell(1).length > 200 ? 'Tên bắt buộc, tối đa 200 ký tự'
+        : !category ? 'Loại phải là Váy, Vest hoặc Thiết bị'
+        : cell(3).length > 20 ? 'Size tối đa 20 ký tự'
+        : days === null ? 'Số ngày giặt hấp phải là số nguyên từ 0 đến 30'
+        : old && old.category !== category ? 'Loại khác với món đã có trong kho' : null;
+      seen.add(code);
+      const status = error ? 'ERROR' : !old ? 'NEW' : req.updateExisting ? 'UPDATE' : 'SKIP';
+      return { sheet: null, row: line, code, name: cell(1), category, size: cell(3) || 'N/A', maintenanceBufferDays: days, status, error };
+    });
+    if (req.apply) {
+      for (const r of rows) {
+        const fields = { name: r.name, size: r.size, maintenanceBufferDays: r.maintenanceBufferDays! };
+        if (r.status === 'NEW') db.assets.push({ id: nextId('as'), code: r.code, category: r.category!, outOfService: false, ...fields });
+        if (r.status === 'UPDATE') Object.assign(db.assets.find((a) => a.code === r.code)!, fields);
+      }
+    }
+    const count = (s: AssetImportRow['status']) => rows.filter((r) => r.status === s).length;
+    return delay({ applied: req.apply, created: count('NEW'), updated: count('UPDATE'), skipped: count('SKIP'), errors: count('ERROR'), tooManyRows: false, sheets, rows });
   },
 
   /** PATCH /admin/assets/{id}/status (FN-ADM-ASSET-02) — broken (MAINTENANCE) or repaired (AVAILABLE) */

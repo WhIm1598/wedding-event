@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.12  
+**Phiên bản:** 1.2.13  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -33,6 +33,7 @@
 | 1.2.10 | **Khách theo dõi lịch trình và thanh toán** (CR-18): trang hợp đồng công khai (FN-PUB-CONTR-01) thêm `sessions[]` (các buổi chưa hủy, không có tên nhân sự), đếm ngược ngày cưới và trạng thái từng đợt thanh toán. Không đổi dữ liệu. |
 | 1.2.11 | **Người phụ trách khách và hồ sơ khách** (CR-25): khách có `assignee` (nhân sự), quyền mới `CUSTOMER_ASSIGN` (§1.5); thẻ Kanban hiện người phụ trách và hợp đồng chính (FN-ADM-CRM-01); hồ sơ khách, sửa khách, ghi chú liên hệ và dòng thời gian (FN-ADM-CRM-02 ✅, trừ xóa khách). Migration V27. |
 | 1.2.12 | **Danh bạ nhà cung cấp** (CR-17): FN-ADM-SUP-01 mới, quyền `SUPPLIER_MANAGE` (§1.5); phiếu chi chọn được nhà cung cấp (`supplierId`, FN-ADM-FIN-01); form lịch hẹn điền địa chỉ từ danh bạ (FN-ADM-CAL-02). Migration V28. |
+| 1.2.13 | **Nhập kho từ file** (CR-19): FN-ADM-ASSET-05 mới, `POST /assets/import` xem trước rồi nhập file `.csv`/`.xlsx`, bỏ qua hoặc cập nhật món trùng mã. Không đổi database. |
 
 ---
 
@@ -1082,6 +1083,21 @@ flowchart LR
   * Lượt kế tiếp bị ảnh hưởng (trùng thời gian khóa mới, hoặc món hỏng mà còn lượt sau) → vẫn lưu, cả studio nhận thông báo "Ảnh hưởng lịch thuê kế tiếp 🚨".
 * `GET /api/v1/admin/assets/handover` → `{ pending, toPickup, toReturn, overdueReturns }` tính theo hôm nay: chờ duyệt; `CONFIRMED` đang trong khoảng thuê; `PICKED_UP` trả hôm nay; `PICKED_UP` quá ngày trả. Hiện ở đầu trang Kho.
 
+
+#### `FN-ADM-ASSET-05: Nhập kho từ file CSV / Excel` ✅ *(v1.2.13, CR-19)*
+* **Quyền:** `ASSET_CREATE` (như thêm từng món).
+* **File:** `.csv` (UTF-8, có hoặc không BOM; phân cách `,` hoặc `;`, đoán từ dòng đầu; ô có dấu `"` theo chuẩn CSV) hoặc `.xlsx`. Dòng đầu (của mỗi sheet) là tiêu đề, bỏ qua.
+* **Nhiều sheet (`.xlsx`):** sheet **đúng mẫu** khi 3 ô tiêu đề đầu là Mã, Tên, Loại (không phân biệt hoa thường, có dấu hay không). Không gửi `sheets` → đọc mọi sheet đúng mẫu, gộp theo thứ tự trong file; không sheet nào đúng mẫu → đọc sheet đầu. Gửi `sheets` → chỉ đọc các sheet đó (tên không có trong file → `400`). Giới hạn 1.000 dòng tính chung các sheet được đọc (vượt: xem trước trả `200` với `tooManyRows = true`, `sheets` đầy đủ, `rows` rỗng, để bỏ bớt sheet; nhập thật trả `400`); cùng mã ở hai sheet là trùng trong file. Các cột theo thứ tự: **Mã, Tên, Loại, Size, Số ngày giặt hấp**. Dòng trống bỏ qua. File mẫu CSV tải ngay trên trang (không cần endpoint).
+* `POST /api/v1/admin/assets/import` — `{ "fileName": "kho.xlsx", "content": "<base64>", "apply": false, "updateExisting": false, "sheets": ["Váy", "Vest"] | null }`:
+  * `apply = false`: chỉ xem trước, không ghi DB. `apply = true`: nhập các dòng hợp lệ trong một transaction, bỏ qua dòng lỗi.
+  * Đuôi file khác `.csv`/`.xlsx`, `content` không phải base64, file > 2 MB, đọc không được, hoặc nhập thật (`apply = true`) quá 1.000 dòng dữ liệu → `400 BAD_REQUEST` (không nhập gì).
+* **Kiểm tra từng dòng** (cùng quy tắc FN-ADM-ASSET-02):
+  * Mã theo §1.1 (`VAY-001`), lưu chữ hoa; Tên 1–200; Loại là `Váy`/`Vest`/`Thiết bị` (không phân biệt hoa thường, nhận cả `DRESS`/`SUIT`/`CAMERA_EQUIPMENT`); Size ≤ 20, trống → `N/A`; Số ngày giặt hấp bắt buộc, số nguyên 0–30.
+  * Cùng mã xuất hiện lần nữa trong file → dòng sau lỗi "Trùng mã trong file".
+  * Mã đã có trong kho của studio: `updateExisting = false` → **bỏ qua**; `true` → **cập nhật** tên, size, số ngày giặt hấp (các lượt thuê đã có giữ nguyên khoảng khóa). Loại khác món đã có → lỗi (không đổi loại qua file).
+* **Output (200):** `{ applied, created, updated, skipped, errors, tooManyRows, sheets: [ { name, matches, rows, selected } ], rows: [ { sheet, row, code, name, category, size, maintenanceBufferDays, status, error } ] }`. `sheets`: mọi sheet của file (`.csv` có một, `name = null`), `rows` = số dòng dữ liệu (tối đa 1.001, nghĩa là "hơn 1.000"), `selected` = có được đọc lần này. `row` = số dòng trong sheet (tiêu đề là dòng 1); `status` ∈ `NEW | UPDATE | SKIP | ERROR`; với xem trước, các số đếm là số sẽ xảy ra khi nhập.
+* Hai người nhập cùng mã một lúc: người sau nhận `409 ASSET_CODE_EXISTS`, cả lần nhập đó không ghi gì; xem trước lại rồi nhập.
+* **UI:** trang Kho → "Nhập từ file" (người có `ASSET_CREATE`): tải file mẫu, chọn file; file nhiều sheet thì hiện danh sách sheet (tên, đúng/khác mẫu, số dòng) có ô tick, mặc định tick theo `selected`, đổi tick thì xem trước lại; ô "Cập nhật món trùng mã", bảng xem trước (Mới / Cập nhật / Bỏ qua / Lỗi kèm lý do), nút "Nhập N dòng"; xong báo đã thêm, cập nhật, bỏ qua bao nhiêu. Bản demo không có backend chỉ đọc CSV.
 ---
 
 ### MODULE 9: DANH MỤC & VẬN HÀNH (PACKAGES, STAFF, NOTIFICATIONS, SEARCH, SETTINGS)

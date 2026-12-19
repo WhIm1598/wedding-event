@@ -389,6 +389,20 @@ class StudioIsolationApiTest extends IntegrationTest {
                 .content(json("{'assigneeId':'%s'}".formatted(ourStaff)))).andExpect(status().isNotFound());
     }
 
+    /** CR-19: an import only sees the importing studio's items, so another studio's code is new here */
+    @Test
+    void anImportOnlyMatchesTheStudiosOwnItems() throws Exception {
+        StudioB b = studioB();
+        String code = "ISI-" + String.format("%06d", new java.util.Random().nextInt(1_000_000));
+        mvc.perform(authed(post("/api/v1/admin/assets"), adminToken()).content(json(
+                "{'code':'%s','name':'Váy A','category':'DRESS','size':'M','maintenanceBufferDays':0}".formatted(code)))).andExpect(status().isCreated());
+        String file = java.util.Base64.getEncoder().encodeToString(("Mã,Tên,Loại,Size,Ngày\n" + code + ",Váy B,Váy,S,1\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(authed(post("/api/v1/admin/assets/import"), b.token())
+                        .content(json("{'fileName':'k.csv','content':'%s','apply':false,'updateExisting':true}".formatted(file))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rows[0].status").value("NEW"));
+    }
+
     /** CR-17: another studio's supplier book can't be read, changed or used on an expense */
     @Test
     void aStudiosSuppliersAreItsOwn() throws Exception {

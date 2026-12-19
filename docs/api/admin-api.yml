@@ -1248,6 +1248,68 @@ paths:
                 code: ASSET_NOT_AVAILABLE
                 message: Trang phục VAY-001 đang vướng lịch bảo dưỡng giặt hấp đến ngày 17/10/2026, vui lòng chọn ngày khác hoặc trang phục khác.
 
+  /api/v1/admin/assets/import:
+    post:
+      tags: [assets]
+      operationId: importAssets
+      summary: Preview or import wardrobe items from a CSV / Excel file
+      description: |
+        v1.2.13 (CR-19). `content` = the file in base64, `.csv` (UTF-8, `,` or `;`) or `.xlsx`. Row 1 (of each sheet) is the
+        header; a sheet is laid out like the template when its first three headers are Mã, Tên, Loại (case and marks ignored).
+        `sheets` omitted → every such sheet, in file order (none → the first sheet); given → only those (unknown name → `400`).
+        The 1000-row limit counts every sheet read (over it: a preview answers 200 with `tooManyRows`, the sheets and no rows; an import answers 400); columns Mã, Tên, Loại (Váy/Vest/Thiết bị), Size, Số ngày giặt hấp. `apply = false` writes nothing.
+        `apply = true` imports the valid rows in one transaction. A code already in the studio's wardrobe is skipped, or
+        updated (name, size, cleaning days) with `updateExisting`. Wrong extension, bad base64, > 2 MB, unreadable or more than
+        1000 data rows on import → `400`, nothing imported; a code added by someone else meanwhile → `409 ASSET_CODE_EXISTS`, nothing imported.
+      x-spec-function: FN-ADM-ASSET-05
+      x-roles: [ROLE_ADMIN, ROLE_STAFF]
+      x-permission: ASSET_CREATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fileName, content]
+              properties:
+                fileName:
+                  type: string
+                  maxLength: 255
+                  examples: [kho.xlsx]
+                content:
+                  type: string
+                  contentEncoding: base64
+                apply:
+                  type: boolean
+                  default: false
+                updateExisting:
+                  type: boolean
+                  default: false
+                sheets:
+                  type: [array, 'null']
+                  description: .xlsx only — the sheets to read.
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: What each row did (or would do).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/AssetImportResultDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/admin/assets/{id}/status:
     patch:
       tags: [assets]
@@ -4566,6 +4628,69 @@ components:
           type: boolean
 
     # ------------------------------------------------------------ assets
+    AssetImportResultDto:
+      type: object
+      required: [applied, created, updated, skipped, errors, tooManyRows, sheets, rows]
+      properties:
+        applied:
+          type: boolean
+        created:
+          type: integer
+        updated:
+          type: integer
+        skipped:
+          type: integer
+        errors:
+          type: integer
+        tooManyRows:
+          type: boolean
+          description: The sheets read hold over 1000 rows; the preview then has no rows.
+        sheets:
+          type: array
+          description: Every sheet of the file (a CSV is one sheet with name null).
+          items:
+            type: object
+            required: [name, matches, rows, selected]
+            properties:
+              name:
+                type: [string, 'null']
+              matches:
+                type: boolean
+                description: The header starts like the template.
+              rows:
+                type: integer
+                description: Data rows; 1001 means more than 1000.
+              selected:
+                type: boolean
+                description: Read this time.
+        rows:
+          type: array
+          items:
+            type: object
+            required: [sheet, row, code, name, category, size, maintenanceBufferDays, status, error]
+            properties:
+              sheet:
+                type: [string, 'null']
+              row:
+                type: integer
+                description: Line in the sheet; the header is 1.
+              code:
+                type: string
+              name:
+                type: string
+              category:
+                oneOf:
+                  - $ref: '#/components/schemas/AssetCategory'
+                  - type: 'null'
+              size:
+                type: string
+              maintenanceBufferDays:
+                type: [integer, 'null']
+              status:
+                type: string
+                enum: [NEW, UPDATE, SKIP, ERROR]
+              error:
+                type: [string, 'null']
     AssetDto:
       type: object
       required: [id, code, name, category, size, status, outOfService, nextBookingDate, maintenanceBufferDays]
