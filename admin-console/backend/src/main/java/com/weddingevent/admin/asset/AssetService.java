@@ -43,8 +43,11 @@ public class AssetService {
     /** FN-ADM-ASSET-03; {@code busyUntil} is null when the item is out of service */
     public record AvailabilityDto(String id, String code, String name, String size, boolean available, LocalDate busyUntil, String conflictReason) {}
 
+    /** §1.1: 2-5 letters, a dash, 3+ digits; stored upper-case */
+    public static final String CODE_PATTERN = "^[A-Za-z]{2,5}-\\d{3,}$";
+
     public record CreateAssetRequest(
-            @NotBlank @Pattern(regexp = "^[A-Za-z]{2,5}-\\d{3,}$", message = "Mã sản phẩm có dạng VAY-001") String code,
+            @NotBlank @Pattern(regexp = CODE_PATTERN, message = "Mã sản phẩm có dạng VAY-001") String code,
             @NotBlank @Size(max = 200) String name,
             @NotNull AssetCategory category,
             @Size(max = 20) String size,

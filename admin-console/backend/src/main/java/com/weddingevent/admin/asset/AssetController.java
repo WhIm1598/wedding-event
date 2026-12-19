@@ -37,10 +37,12 @@ public class AssetController {
 
     private final AssetService service;
     private final ReservationService reservations;
+    private final AssetImportService imports;
 
-    public AssetController(AssetService service, ReservationService reservations) {
+    public AssetController(AssetService service, ReservationService reservations, AssetImportService imports) {
         this.service = service;
         this.reservations = reservations;
+        this.imports = imports;
     }
 
     @GetMapping
@@ -58,6 +60,13 @@ public class AssetController {
     @PreAuthorize("hasAuthority('ASSET_CREATE')")
     public ApiResponse<AssetDto> create(@Valid @RequestBody CreateAssetRequest req) {
         return ApiResponse.ok(service.create(req), "Đã thêm sản phẩm");
+    }
+
+    /** FN-ADM-ASSET-05 (CR-19): preview ({@code apply = false}) or import a CSV / Excel file */
+    @PostMapping("/import")
+    @PreAuthorize("hasAuthority('ASSET_CREATE')")
+    public ApiResponse<AssetImportService.ImportResultDto> importFile(@Valid @RequestBody AssetImportService.ImportRequest req) {
+        return ApiResponse.ok(imports.importFile(req));
     }
 
     /** FN-ADM-ASSET-02: broken or repaired */

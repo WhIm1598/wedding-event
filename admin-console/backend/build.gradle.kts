@@ -16,6 +16,8 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     // A4 contract PDF rendering (HTML -> PDF)
     implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.87")
+    // CR-19: reads .xlsx files for the wardrobe import (approved by the owner 18/12/2026)
+    implementation("org.dhatim:fastexcel-reader:0.19.0")
 
     runtimeOnly("org.postgresql:postgresql")
 

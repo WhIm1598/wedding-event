@@ -213,6 +213,48 @@ export interface AssetConflict {
 
 export type CreateAssetRequest = Omit<Asset, 'id' | 'status' | 'outOfService' | 'nextBookingDate'>;
 
+/** CR-19 (FN-ADM-ASSET-05): import from a CSV / Excel file; apply = false only previews */
+export interface AssetImportRequest {
+  fileName: string;
+  /** The file, base64 */
+  content: string;
+  apply: boolean;
+  updateExisting: boolean;
+  /** .xlsx: the sheets to read; omitted = every sheet laid out like the template */
+  sheets?: string[];
+}
+/** A sheet of the file (a CSV is one sheet, name null); rows = data rows, 1001 means "more than 1000" */
+export interface AssetImportSheet {
+  name: string | null;
+  matches: boolean;
+  rows: number;
+  selected: boolean;
+}
+export type AssetImportStatus = 'NEW' | 'UPDATE' | 'SKIP' | 'ERROR';
+export interface AssetImportRow {
+  sheet: string | null;
+  /** Line in the sheet, the header being 1 */
+  row: number;
+  code: string;
+  name: string;
+  category: AssetCategory | null;
+  size: string;
+  maintenanceBufferDays: number | null;
+  status: AssetImportStatus;
+  error: string | null;
+}
+export interface AssetImportResult {
+  applied: boolean;
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: number;
+  /** The sheets read hold over 1000 rows: the preview has the sheets but no rows */
+  tooManyRows: boolean;
+  sheets: AssetImportSheet[];
+  rows: AssetImportRow[];
+}
+
 // --- Staff ---
 export type StaffWorkStatus = 'WORKING' | 'ON_LEAVE';
 

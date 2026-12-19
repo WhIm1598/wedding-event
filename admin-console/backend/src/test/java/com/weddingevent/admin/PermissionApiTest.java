@@ -86,7 +86,7 @@ class PermissionApiTest extends IntegrationTest {
             case FINANCE_VIEW -> List.of(get(api + "/financials/transactions"), get(api + "/financials/summary"));
             case FINANCE_CREATE -> List.of(post(api + "/financials/transactions"));
             case BOOKING_CREATE -> List.of(post(api + "/bookings"));
-            case ASSET_CREATE -> List.of(post(api + "/assets"), patch(api + "/assets/" + id + "/status"));
+            case ASSET_CREATE -> List.of(post(api + "/assets"), patch(api + "/assets/" + id + "/status"), post(api + "/assets/import"));
             case ASSET_RESERVE -> List.of(post(api + "/assets/booking"), post(api + "/assets/reservations/" + id + "/pickup"),
                     post(api + "/assets/reservations/" + id + "/return"));
             case ASSET_APPROVE -> List.of(post(api + "/assets/reservations/" + id + "/approve"));

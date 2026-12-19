@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, CalendarDays, Clock, Plus } from 'lucide-react';
+import { AlertCircle, CalendarDays, Clock, Plus, Upload } from 'lucide-react';
 import { assetsApi } from '@/api/assets.api';
 import { errorMessage } from '@/api/http';
 import { useAsync } from '@/hooks/useAsync';
@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/format';
 import type { Asset, AssetCategory, Handover } from '@/types';
 import { AssetDetailPanel } from './components/AssetDetailPanel';
 import { ReservationRows } from './components/ReservationRows';
+import { ImportAssetsModal } from './components/ImportAssetsModal';
 
 const nextBookingLabel = (asset: Asset): string => {
   if (asset.outOfService) return 'Ngưng dùng để sửa';
@@ -30,6 +31,7 @@ export function AssetsPage() {
   const { can } = useAuth();
   const [category, setCategory] = useState<AssetCategory | ''>('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const { data: assets = [], loading, error, reload } = useAsync(() => assetsApi.list(category || undefined), [category]);
   const { data: conflicts = [], reload: reloadConflicts } = useAsync(() => assetsApi.getConflicts());
   const handover = useAsync(() => assetsApi.handover());
@@ -57,6 +59,11 @@ export function AssetsPage() {
                 </option>
               ))}
             </Select>
+            {can('ASSET_CREATE') && (
+              <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+                <Upload size={18} className="mr-2" /> Nhập từ file
+              </Button>
+            )}
             {can('ASSET_CREATE') && (
               <Button onClick={() => setIsCreateOpen(true)}>
                 <Plus size={18} className="mr-2" /> Thêm Đồ
@@ -129,6 +136,7 @@ export function AssetsPage() {
       </Card>
 
       <CreateAssetModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={reload} />
+      {isImportOpen && <ImportAssetsModal onClose={() => setIsImportOpen(false)} onImported={reloadAll} />}
       {openAsset && !openContractId && <AssetDetailPanel asset={openAsset} onClose={() => setOpenId(undefined)} onChanged={reloadAll} onOpenContract={setOpenContractId} />}
       {openContractId && <ContractDetailPanel contractId={openContractId} onClose={() => setOpenContractId(undefined)} onChanged={reloadAll} />}
     </div>

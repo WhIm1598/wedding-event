@@ -189,7 +189,7 @@ Lý do:
   - **CSV** (Excel có "Lưu thành CSV UTF-8"): không cần thêm thư viện. Đề xuất làm trước.
   - **.xlsx trực tiếp:** cần thêm một thư viện đọc Excel (thay đổi dependency, phải được duyệt riêng). Khoảng +S.
 - **Độ lớn:** S (chỉ CSV) · M (cả .xlsx).
-- **Quyết định:** `[ ] Duyệt CSV  [x] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú: chủ dự án chốt 18/12/2026, đồng ý thêm thư viện đọc Excel.
+- **Quyết định:** `[ ] Duyệt CSV  [x] Duyệt CSV + .xlsx  [ ] Bỏ` — Ghi chú: chủ dự án chốt 18/12/2026, đồng ý thêm thư viện đọc Excel. Làm xong 19/12/2026 (đặc tả v1.2.13, FN-ADM-ASSET-05, không đổi database). Thư viện `org.dhatim:fastexcel-reader` (nhỏ, chỉ đọc). Quyền dùng lại "Thêm món" (`ASSET_CREATE`: Quản lý và mẫu Leader). File đọc ở backend để quy tắc giống hệt thêm tay; cột đọc theo thứ tự trong file mẫu. Cập nhật món trùng mã chỉ đổi tên, size, số ngày giặt hấp; loại khác thì báo lỗi, không đổi loại qua file. Số ngày giặt hấp bắt buộc. File Excel nhiều sheet: mặc định đọc gộp mọi sheet đúng mẫu (tiêu đề bắt đầu Mã, Tên, Loại), người dùng tick chọn sheet khác (chủ dự án chốt 19/12/2026). Bản demo không có backend chỉ đọc CSV.
 
 ### CR-20. Sửa gói dịch vụ
 
