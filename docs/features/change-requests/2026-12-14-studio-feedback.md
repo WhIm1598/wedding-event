@@ -127,7 +127,7 @@ Lý do:
   - Dữ liệu đưa vào **cả hai nơi**: dữ liệu mock của web và một script SQL hoặc API để nạp vào bản deploy demo. Script nạp lại được và không đụng dữ liệu thật.
 - **Cần PO xác nhận:** "file dự án mẫu" là file Excel master plan đã có, hay là một hợp đồng hoặc dự án thật khác của studio? Nếu là file khác, xin gửi kèm.
 - **Độ lớn:** S. Nên làm sau CR-01, CR-14 và CR-15 để demo được đủ tính năng mới.
-- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: dùng file Excel master plan đã có.
+- **Quyết định:** `[x] Duyệt  [ ] Bỏ  [ ] Sửa` — Ghi chú: chủ dự án chốt 18/12/2026: dùng file Excel master plan đã có. Làm xong 18/12/2026, không đổi đặc tả hay database. Dự án mẫu "Ngọc Anh & Minh Đức" (cưới hai nhà cách nhau 37 ngày, 4 gói theo chi phí studio trong file mẫu, các buổi tính lùi từ ngày cưới như file). Web demo: có sẵn trong `mock/db.ts`, đang ở giữa dự án (cưới sau 40 ngày, 3 buổi đã xong, đã trả 2/3 đợt). Bản deploy: `deploy/demo-project.py` nạp qua API (mục 6 của `deploy/README.md`), dự án mới bắt đầu (cưới sau 100 ngày, mới cọc). Chọn API thay vì SQL để dữ liệu đi qua đúng quy tắc của app và không phụ thuộc cấu trúc bảng. Các gói mẫu được tạo ở trạng thái tắt để không hiện trên app mobile.
 
 ### CR-17. Danh bạ nhà cung cấp
 

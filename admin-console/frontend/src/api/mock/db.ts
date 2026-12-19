@@ -72,7 +72,23 @@ const packages: ServicePackage[] = [
     features: ['1 Thợ Chụp', '2 Địa điểm nội thành', '2 Váy + 2 Vest', 'Makeup & Làm tóc đi kèm'] },
   { id: 'pkg-3', name: 'Gói Lễ Ăn Hỏi', price: 6_000_000, type: 'Lễ Ăn Hỏi', isActive: true,
     features: ['1 Thợ Chụp truyền thống', 'Giao toàn bộ file gốc', 'Chỉnh sửa 50 file'] },
+  // CR-16: the sample project's packages, switched off like deploy/demo-project.py makes them
+  { id: 'pkg-s1', name: 'Chụp ảnh cưới Pre-wedding (mẫu)', price: 10_800_000, type: 'Pre-wedding', isActive: false,
+    features: ['1 thợ chụp + 1 makeup', '2 địa điểm', '2 váy + 1 vest', 'Album 30x30'] },
+  { id: 'pkg-s2', name: 'Phóng sự Lễ ăn hỏi (mẫu)', price: 4_500_000, type: 'Lễ Ăn Hỏi', isActive: false,
+    features: ['1 thợ chụp phóng sự', 'Giao toàn bộ file gốc'] },
+  { id: 'pkg-s3', name: 'Phóng sự Tiệc cưới hai nhà (mẫu)', price: 7_200_000, type: 'Phóng sự cưới', isActive: false,
+    features: ['Tiệc nhà gái và tiệc nhà trai', '1 thợ chụp mỗi tiệc', 'Chỉnh sửa 100 ảnh'] },
+  { id: 'pkg-s4', name: 'Makeup cô dâu 3 buổi (mẫu)', price: 8_100_000, type: 'Trang điểm', isActive: false,
+    features: ['Lễ ăn hỏi', 'Tiệc nhà gái', 'Tiệc nhà trai'] },
 ];
+
+/**
+ * CR-16: the sample project from docs/templates/wedding-master-plan.md, the same couple deploy/demo-project.py loads,
+ * caught halfway: wedding in 40 days, sessions counted back from it as in the template, two of three installments paid.
+ */
+const wd = (offset: number) => addDays(today, 40 + offset);
+const SAMPLE = { name: 'Ngọc Anh & Minh Đức', phone: '0909161616', contractId: 'hd-105', contractNumber: 'HD-105' };
 
 /** A contract line: copies the package's name and benefits like the backend's ContractItem */
 export const toContractItem = (pkg: ServicePackage, unitPrice: number): ContractItem => ({
@@ -113,6 +129,16 @@ export const db = {
     { id: 'bk-103', date: addDays(today, 1), time: '14:00', clientName: 'Linh & Tuấn', type: 'Lễ Ăn Hỏi', packageName: 'Gói Lễ Ăn Hỏi', status: 'UPCOMING', assignedStaff: [ref('nv-03')] },
     { id: 'bk-104', date: addDays(today, 2), time: '08:00', clientName: 'Trang & Hiếu', type: 'Chụp Pre-wedding', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'CONFIRMED', assignedStaff: [ref('nv-01'), ref('nv-04')] },
     { id: 'bk-105', date: addDays(today, 9), time: '07:30', clientName: 'Ngọc & Hoàng', type: 'Chụp Phóng sự cưới', packageName: 'Gói Kim Cương (Ngày Cưới)', status: 'CONFIRMED', assignedStaff: [ref('nv-01'), ref('nv-03')] },
+    ...([
+      ['bk-201', -85, '09:00', 'Thử Váy / Vest', 'Tại studio', 'pkg-s1', 'COMPLETED', ['nv-04']],
+      ['bk-202', -80, '06:30', 'Chụp Pre-wedding', 'Hồ Tây và phố cổ Hà Nội', 'pkg-s1', 'COMPLETED', ['nv-01', 'nv-04']],
+      ['bk-203', -75, '09:00', 'Lễ Ăn Hỏi', 'Nhà gái — 12 Phan Đình Phùng, Ba Đình, Hà Nội', 'pkg-s2', 'COMPLETED', ['nv-01']],
+      ['bk-204', -37, '10:00', 'Chụp Phóng sự cưới', 'Tiệc cưới nhà gái — Trung tâm tiệc cưới Hoa Sen', 'pkg-s3', 'CONFIRMED', ['nv-01']],
+      ['bk-205', 0, '10:45', 'Ngày Cưới', 'Tiệc cưới nhà trai — Khách sạn Melia Hà Nội', 'pkg-s3', 'CONFIRMED', ['nv-01', 'nv-04']],
+    ] as const).map(([id, offset, time, type, venueAddress, pkg, status, who]): Booking => ({
+      id, date: wd(offset), time, clientName: SAMPLE.name, phone: SAMPLE.phone, type, venueAddress, status,
+      packageName: packages.find((p) => p.id === pkg)!.name, assignedStaff: who.map(ref), contractId: SAMPLE.contractId, contractNumber: SAMPLE.contractNumber,
+    })),
   ] as Booking[],
 
   assets,
@@ -125,18 +151,27 @@ export const db = {
     held({ id: 'rs-4', assetId: 'as-1', startDate: addDays(today, 14), endDate: addDays(today, 15), status: 'CONFIRMED', contractId: 'hd-104', contractNumber: 'HD-104', clientName: 'Lê Hoàng C' }),
     held({ id: 'rs-5', assetId: 'as-4', startDate: today, endDate: today, status: 'CONFIRMED', bookingId: 'bk-102', clientName: 'Mai & Huy' }),
     held({ id: 'rs-6', assetId: 'as-4', startDate: addDays(today, 14), endDate: addDays(today, 14), status: 'PENDING', clientName: 'Quốc & Anh', createdById: 'u-staff' }),
+    held({ id: 'rs-7', assetId: 'as-1', startDate: wd(-85), endDate: wd(-80), status: 'RETURNED', bookingId: 'bk-202', contractId: SAMPLE.contractId, contractNumber: SAMPLE.contractNumber, clientName: SAMPLE.name }),
+    held({ id: 'rs-8', assetId: 'as-3', startDate: wd(-1), endDate: wd(1), status: 'CONFIRMED', contractId: SAMPLE.contractId, contractNumber: SAMPLE.contractNumber, clientName: SAMPLE.name }),
   ] as Reservation[],
 
   tasks: [
     { id: 't-1', staffId: 'nv-01', title: 'Chuẩn bị trang phục cho khách Lan & Hoàng', dueDate: today, completed: false },
     { id: 't-2', staffId: 'nv-04', title: 'Makeup cô dâu Mai - Lễ Ăn Hỏi', dueDate: addDays(today, -1), completed: true },
     { id: 't-3', staffId: 'nv-01', title: 'Kiểm tra pin và thẻ nhớ máy Sony A7IV', dueDate: today, completed: false },
+    { id: 't-4', staffId: 'nv-01', title: 'Chỉnh sửa và gửi khách nghiệm thu ảnh Pre-wedding', dueDate: wd(-59), notes: 'Dự án mẫu HD-105', completed: true },
+    { id: 't-5', staffId: 'nv-01', title: 'Chuẩn bị kịch bản chụp phóng sự tiệc nhà gái', dueDate: addDays(today, 1), notes: 'Dự án mẫu HD-105', completed: false },
+    { id: 't-6', staffId: 'nv-04', title: 'Chốt giờ makeup cô dâu ngày cưới với nhà trai', dueDate: wd(-7), notes: 'Dự án mẫu HD-105', completed: false },
   ] as StaffTask[],
 
   contracts: [
     { id: 'hd-102', contractNumber: 'HD-102', customerName: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, items: [toContractItem(packages[0], 25_000_000)], totalAmount: 25_000_000, paidAmount: 10_000_000, remainingAmount: 15_000_000, contractDate: addDays(today, -20), eventDate: addDays(today, 23), customerAddress: '45 Lê Lợi, Q1, TP.HCM', status: 'IN_PROGRESS' },
     { id: 'hd-103', contractNumber: 'HD-103', customerName: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, items: [toContractItem(packages[2], 6_000_000)], totalAmount: 6_000_000, paidAmount: 6_000_000, remainingAmount: 0, contractDate: addDays(today, -45), eventDate: addDays(today, -43), customerAddress: '12 Trần Phú, Q5, TP.HCM', status: 'COMPLETED', deliveredAt: `${addDays(today, -41)}T03:00:00Z` },
     { id: 'hd-104', contractNumber: 'HD-104', customerName: 'Lê Hoàng C', phone: '0911223344', hasZalo: false, items: [toContractItem(packages[1], 12_500_000)], totalAmount: 12_500_000, paidAmount: 2_500_000, remainingAmount: 10_000_000, contractDate: addDays(today, -3), eventDate: addDays(today, 75), customerAddress: '8 Nguyễn Trãi, Q5, TP.HCM', status: 'DEPOSITED' },
+    { id: SAMPLE.contractId, contractNumber: SAMPLE.contractNumber, customerName: SAMPLE.name, phone: SAMPLE.phone, hasZalo: true,
+      items: packages.filter((p) => p.id.startsWith('pkg-s')).map((p) => toContractItem(p, p.price)), totalAmount: 30_600_000, paidAmount: 24_480_000, remainingAmount: 6_120_000,
+      contractDate: wd(-95), eventDate: wd(0), customerAddress: '12 Phan Đình Phùng, Ba Đình, Hà Nội', status: 'IN_PROGRESS',
+      notes: 'Dự án mẫu dựng từ Wedding Master Plan (CR-16). Cưới nhà gái trước nhà trai 37 ngày.' },
   ] as Contract[],
 
   leads: [
@@ -145,11 +180,21 @@ export const db = {
     { id: 'ld-3', name: 'Thảo & Đạt', phone: '0988111333', hasZalo: false, interest: 'Gói Tiêu Chuẩn', stage: 'AWAITING_DEPOSIT', createdAt: addDays(today, -4), assigneeId: 'nv-02' },
     { id: 'ld-4', name: 'Nguyễn Thị Lan', phone: '0901112222', hasZalo: true, interest: 'Gói Kim Cương', stage: 'IN_PROGRESS', createdAt: addDays(today, -25), assigneeId: 'nv-01' },
     { id: 'ld-5', name: 'Trần Văn Huy', phone: '0988889999', hasZalo: true, interest: 'Gói Lễ Ăn Hỏi', stage: 'COMPLETED', createdAt: addDays(today, -50), assigneeId: 'nv-03' },
+    { id: 'ld-6', name: SAMPLE.name, phone: SAMPLE.phone, hasZalo: true, interest: 'Chụp cưới trọn gói hai nhà', stage: 'IN_PROGRESS', createdAt: wd(-100), assigneeId: 'nv-01' },
   ] as MockLead[],
   /** CR-25: the customers' timelines, oldest first */
   leadActivities: [
     { id: 'la-1', leadId: 'ld-2', channel: 'SYSTEM', content: 'Tạo khách, nhu cầu: Gói Kim Cương', actorName: 'Hương Sale', createdAt: addDays(today, -3) + 'T09:00:00' },
     { id: 'la-2', leadId: 'ld-2', channel: 'CALL', content: 'Khách hẹn thứ 7 qua xem váy', actorName: 'Hương Sale', createdAt: addDays(today, -2) + 'T15:30:00' },
+    ...([
+      [-100, '09:00', 'SYSTEM', 'Tạo khách, nhu cầu: Chụp cưới trọn gói hai nhà'],
+      [-100, '09:05', 'CALL', 'Khách hỏi gói chụp Pre-wedding, cưới hai nhà cách nhau hơn 1 tháng'],
+      [-96, '14:00', 'MEETING', 'Gặp tại studio: chốt 4 gói, khách muốn chụp ở Hồ Tây lúc bình minh'],
+      [-95, '15:00', 'SYSTEM', 'Chuyển giai đoạn: Mới hỏi → Đang thực hiện (hợp đồng HD-105)'],
+      [-95, '15:10', 'SYSTEM', 'Giao cho Tuấn Photo'],
+    ] as const).map(([offset, time, channel, content], i) => ({
+      id: `la-s${i}`, leadId: 'ld-6', channel, content, actorName: 'Hương Sale', createdAt: `${wd(offset)}T${time}:00`,
+    })),
   ] as Array<LeadActivity & { leadId: string }>,
 
   transactions: [
@@ -158,6 +203,8 @@ export const db = {
     { id: 'trx-3', code: 'TRX-003', transactionDate: addDays(today, -2), description: 'Thuê xe di chuyển chụp Pre-wedding', type: 'EXPENSE', amount: 800_000, category: 'Chi phí vận hành' },
     { id: 'trx-4', code: 'TRX-004', transactionDate: addDays(today, -20), description: 'Thanh toán cọc hợp đồng HD-102', type: 'INCOME', amount: 10_000_000, category: 'Doanh thu HĐ', contractId: 'hd-102', recordedBy: 'Quản Lý Studio' },
     { id: 'trx-5', code: 'TRX-005', transactionDate: addDays(today, -40), description: 'Tất toán hợp đồng HD-103', type: 'INCOME', amount: 6_000_000, category: 'Doanh thu HĐ', contractId: 'hd-103', recordedBy: 'Quản Lý Studio' },
+    { id: 'trx-6', code: 'TRX-006', transactionDate: wd(-95), description: 'Đặt cọc 30% hợp đồng HD-105', type: 'INCOME', amount: 9_180_000, category: 'Doanh thu HĐ', contractId: SAMPLE.contractId, recordedBy: 'Hương Sale' },
+    { id: 'trx-7', code: 'TRX-007', transactionDate: wd(-60), description: 'Đợt 2 (50%) hợp đồng HD-105 sau khi nghiệm thu ảnh Pre-wedding', type: 'INCOME', amount: 15_300_000, category: 'Doanh thu HĐ', contractId: SAMPLE.contractId, recordedBy: 'Quản Lý Studio' },
   ] as MockTransaction[],
 
   /** Newest last; the API returns them newest first */

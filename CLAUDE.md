@@ -18,7 +18,7 @@ Two products share one PostgreSQL database and one Java domain library:
 | `docs/features/` | Specs — **source of truth** | `detailed_functional_specification.md` (contracts), `wedding_platform_feature_spec.md` (product); `change-requests/` holds proposals awaiting the owner's review (not spec until written into it) |
 | `docs/guides/` | Plain-language guides for the owner and studio support | `web-admin-overview.md` (roles, studio workflow, many studios), `operations-readiness.md` (accounts, image storage, speed targets + measurements) |
 | `docs/architecture/` | Infra, nginx routing, Docker | `system_architecture_and_infrastructure.md` |
-| `deploy/` | Production compose for the web admin (postgres, admin backend/frontend, HTTPS gateway, certbot, daily backup); secrets in an uncommitted `deploy/.env`; first install on Ubuntu: `sudo deploy/install.sh <domain> <email>` | [deploy/README.md](deploy/README.md) |
+| `deploy/` | Production compose for the web admin (postgres, admin backend/frontend, HTTPS gateway, certbot, daily backup); secrets in an uncommitted `deploy/.env`; first install on Ubuntu: `sudo deploy/install.sh <domain> <email>`; sample project for a demo studio: `deploy/demo-project.py` (CR-16) | [deploy/README.md](deploy/README.md) |
 | `docs/api/` | OpenAPI 3.1 contract of what the backends actually serve (`admin-api.yml` for the admin API, `client-api.yml` for the mobile API); maintained with the `api-documenter` agent | |
 | `docs/templates/` | UI reference mock-ups (look & feel, not code to copy) and sample studio/couple files with their markdown transcriptions (`wedding-master-plan.md`) | |
 | `.github/` | CI (`ci.yml`), spec-to-code agent (`claude-agent.yml`, `scripts/claude_coder.py`) | |

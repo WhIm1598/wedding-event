@@ -96,6 +96,17 @@ docker compose -f docker-compose.prod.yml up -d --build
 Migration mới chạy tự động khi backend khởi động. Chạy một bản backup thủ công trước khi cập nhật:
 `docker compose -f docker-compose.prod.yml exec backup sh -c 'pg_dump -Fc -f /backups/pre-update-$(date +%F-%H%M).dump'`.
 
+## 6. Nạp dự án mẫu cho bản demo (CR-16)
+
+Một khách mẫu đầy đủ, dựng từ `docs/templates/wedding-master-plan.md`: hợp đồng 4 gói, cưới sau 100 ngày, 5 buổi tính lùi
+từ ngày cưới, cọc 30%, váy/vest đã giữ, việc giao cho nhân sự. Script đi qua API bằng tài khoản Quản lý nên mọi quy tắc của
+app đều áp dụng. Nó chỉ thêm, không sửa hay xóa gì; khách mẫu (SĐT 0909161616) đã có hợp đồng thì dừng, nên chạy lại an
+toàn. Nếu script dừng giữa chừng (mất mạng, lỗi), hủy hợp đồng mẫu trên trang Hợp đồng rồi chạy lại. Các gói mẫu được tạo ở trạng thái tắt. Chỉ dùng cho studio demo, không chạy trên studio thật.
+
+```bash
+python3 demo-project.py --url https://<domain> --email <email Quản lý của studio demo>
+```
+
 ## Bảo mật đã có sẵn
 
 - HTTPS bắt buộc (HTTP chuyển hướng 301), HSTS; header CSP / X-Frame-Options trên trang web.
