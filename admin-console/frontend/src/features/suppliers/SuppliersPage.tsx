@@ -245,7 +245,8 @@ function SupplierFormModal({ supplier, onClose, onSaved }: { supplier: Supplier 
                 <div key={i} className="grid grid-cols-[1fr_5rem_auto] sm:grid-cols-[1fr_7rem_5rem_auto] gap-2 items-center">
                   <Input className="col-span-3 sm:col-span-1" value={p.name} onChange={(e) => setPrice(i, { name: e.target.value })} placeholder="Dịch vụ" aria-label={`Tên dịch vụ dòng ${i + 1}`} maxLength={200} />
                   <Input
-                    value={p.price ? p.price.toLocaleString('vi-VN') : ''}
+                    // a named row priced 0 (free) shows 0; a new blank row shows the placeholder
+                    value={p.price || p.name ? p.price.toLocaleString('vi-VN') : ''}
                     onChange={(e) => setPrice(i, { price: parseMoney(e.target.value) })}
                     inputMode="numeric"
                     placeholder="Giá"
