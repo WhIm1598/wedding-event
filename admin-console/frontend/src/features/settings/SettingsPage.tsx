@@ -9,9 +9,11 @@ import { Card } from '@/components/ui/Card';
 import { Field, Input, Textarea } from '@/components/ui/Form';
 import { LogoInput } from '@/components/ui/LogoInput';
 import { Spinner } from '@/components/ui/States';
-import { PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS } from '@/constants/permissions';
+import { PERMISSION_TEMPLATES, TEMPLATE_IDS } from '@/constants/permissions';
 import { cn } from '@/lib/cn';
+import type { Permission } from '@/types';
 import { AccountsSection } from './AccountsSection';
+import { PermissionTable } from './PermissionTable';
 import { ZaloOaSection } from './ZaloOaSection';
 
 type Section = 'studio' | 'accounts' | 'zalo' | 'contract' | 'roles';
@@ -150,36 +152,12 @@ function RolesMatrix() {
         Quản lý có mọi quyền. Leader và Nhân viên là mẫu đánh dấu sẵn; bật/tắt từng quyền cho từng người ở <b>Tài Khoản → Sửa</b>. Chỉ Quản lý
         được quản lý tài khoản, cài đặt studio và Zalo OA.
       </p>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-slate-500 text-xs uppercase">
-            <th className="py-2">Quyền</th>
-            <th className="py-2 text-center">Quản lý</th>
-            {TEMPLATE_IDS.map((id) => (
-              <th key={id} className="py-2 text-center">
-                {PERMISSION_TEMPLATES[id].label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {PERMISSION_GROUPS.flatMap((g) =>
-            g.items.map((p) => (
-              <tr key={p.id}>
-                <td className="py-2 text-slate-700">
-                  <span className="font-medium">{g.label}:</span> {p.label}
-                </td>
-                <td className="py-2 text-center">✅</td>
-                {TEMPLATE_IDS.map((id) => (
-                  <td key={id} className="py-2 text-center">
-                    {PERMISSION_TEMPLATES[id].permissions.includes(p.id) ? '✅' : '—'}
-                  </td>
-                ))}
-              </tr>
-            )),
-          )}
-        </tbody>
-      </table>
+      <PermissionTable
+        columns={[
+          { label: 'Quản lý', granted: () => true },
+          ...TEMPLATE_IDS.map((id) => ({ label: PERMISSION_TEMPLATES[id].label, granted: (p: Permission) => PERMISSION_TEMPLATES[id].permissions.includes(p) })),
+        ]}
+      />
     </div>
   );
 }
