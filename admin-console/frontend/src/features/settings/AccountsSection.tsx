@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState, Spinner } from '@/components/ui/States';
-import { accessLabel, PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
+import { accessLabel, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
 import { formatDateTime } from '@/lib/format';
 import type { CreatedAccount, Permission, StudioRole, UserAccount } from '@/types';
+import { PermissionTable } from './PermissionTable';
 
 const formatLogin = (iso: string | null) => (iso ? formatDateTime(iso) : 'Chưa đăng nhập');
 
@@ -122,7 +123,6 @@ export function AccountFormModal({
     const template = TEMPLATE_IDS.find((id) => id === value);
     if (template) setPermissions(PERMISSION_TEMPLATES[template].permissions);
   };
-  const toggle = (id: Permission) => setPermissions((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
   const [isActive, setIsActive] = useState(account?.isActive ?? true);
   const [staffId, setStaffId] = useState(account?.staffId ?? preset?.staffId ?? '');
   // A new staff account without a profile gets one, which needs a phone
@@ -176,19 +176,7 @@ export function AccountFormModal({
           </Select>
         </Field>
         {role === 'ROLE_STAFF' && (
-          <div className="rounded-lg border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-            {PERMISSION_GROUPS.map((g) => (
-              <fieldset key={g.label}>
-                <legend className="text-xs font-bold text-slate-500 uppercase mb-1">{g.label}</legend>
-                {g.items.map((p) => (
-                  <label key={p.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
-                    <input type="checkbox" checked={permissions.includes(p.id)} onChange={() => toggle(p.id)} className="rounded accent-rose-600" />
-                    {p.label}
-                  </label>
-                ))}
-              </fieldset>
-            ))}
-          </div>
+          <PermissionTable value={permissions} onChange={setPermissions} />
         )}
         <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={needsProfile}>
           <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={needsProfile}>
