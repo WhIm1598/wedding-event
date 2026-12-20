@@ -23,3 +23,16 @@ own style. Anti-goal: any change to what is saved or who may do what.
 ## Also in this change
 `admin-console/frontend/nginx.conf`: `try_files $uri /index.html` (drop `$uri/`). Today reloading `/assets` (the Kho page) hits the
 build's `assets/` folder and nginx answers 403.
+
+## Update 2026-12-20: permissions are edited on the Phân Quyền page (owner picked option 1)
+Why: inside the account popup the table meant scrolling up and down, and short chip labels were hard to understand.
+- Approaches: (1) Phân Quyền edits one account's permissions, full labels: **picked**; (2) studio-defined roles that accounts
+  follow: not picked, it needs new tables and loses per-person tuning (CR-22 "không làm").
+- Account popup: only "Vai trò" (Quản lý / Leader / Nhân viên, Tùy chỉnh when customized) + a hint pointing to Phân Quyền.
+- Account list: a shield button per staff account opens Phân Quyền with that account selected.
+- Phân Quyền: account picker, "Áp mẫu" buttons, the editable table, a sticky save bar (Hủy thay đổi / Lưu quyền, disabled until
+  something changes); switching account with unsaved changes asks first; the template comparison sits in a collapsed "Xem các mẫu quyền".
+- Saving reuses PATCH /admin/users/{id} with the account's other fields unchanged. No backend change.
+- Follow-up 2026-12-20 (owner approved): the editable list is one card per group in two CSS columns from tablet width
+  (`md:columns-2`, cards never split), checkbox before the full label; the Phân Quyền tab widens to `max-w-6xl` with a 1/4 menu.
+  Desktop list height ~1,200 px → ~660 px; phones keep one column.
