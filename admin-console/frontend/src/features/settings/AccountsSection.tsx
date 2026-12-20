@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Copy, KeyRound, Pencil, Plus } from 'lucide-react';
+import { Copy, KeyRound, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { errorMessage } from '@/api/http';
 import { staffApi } from '@/api/staff.api';
 import { usersApi } from '@/api/users.api';
@@ -10,14 +10,15 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState, Spinner } from '@/components/ui/States';
-import { accessLabel, PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
+import { accessLabel, PERMISSION_TEMPLATES, TEMPLATE_IDS, templateOf } from '@/constants/permissions';
 import { formatDateTime } from '@/lib/format';
 import type { CreatedAccount, Permission, StudioRole, UserAccount } from '@/types';
 
 const formatLogin = (iso: string | null) => (iso ? formatDateTime(iso) : 'Chưa đăng nhập');
 
 /** FN-ADM-USER-01: Cài đặt → Tài khoản */
-export function AccountsSection() {
+/** onPermissions opens Phân Quyền on that account */
+export function AccountsSection({ onPermissions }: { onPermissions: (accountId: string) => void }) {
   const showToast = useToast();
   // shortcut: one page of 100 accounts, add paging when a studio has more
   const { data, loading, error, reload } = useAsync(() => usersApi.list({ size: 100 }));
@@ -72,6 +73,11 @@ export function AccountsSection() {
             <button onClick={() => setEditing(u)} className="p-2 text-slate-400 hover:text-slate-700" title="Sửa" aria-label={`Sửa ${u.name}`}>
               <Pencil size={16} />
             </button>
+            {u.role === 'ROLE_STAFF' && (
+              <button onClick={() => onPermissions(u.id)} className="p-2 text-slate-400 hover:text-rose-600" title="Phân quyền" aria-label={`Phân quyền ${u.name}`}>
+                <ShieldCheck size={16} />
+              </button>
+            )}
             <button onClick={() => resetPassword(u)} className="p-2 text-slate-400 hover:text-slate-700" title="Đặt lại mật khẩu" aria-label={`Đặt lại mật khẩu ${u.name}`}>
               <KeyRound size={16} />
             </button>
@@ -122,7 +128,6 @@ export function AccountFormModal({
     const template = TEMPLATE_IDS.find((id) => id === value);
     if (template) setPermissions(PERMISSION_TEMPLATES[template].permissions);
   };
-  const toggle = (id: Permission) => setPermissions((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
   const [isActive, setIsActive] = useState(account?.isActive ?? true);
   const [staffId, setStaffId] = useState(account?.staffId ?? preset?.staffId ?? '');
   // A new staff account without a profile gets one, which needs a phone
@@ -164,8 +169,8 @@ export function AccountFormModal({
         <Field label="Họ tên" required>
           <Input name="name" defaultValue={account?.name ?? preset?.name} required maxLength={100} />
         </Field>
-        <Field label="Quyền" required>
-          <Select value={access} onChange={(e) => pickAccess(e.target.value)} aria-label="Quyền">
+        <Field label="Vai trò" required>
+          <Select value={access} onChange={(e) => pickAccess(e.target.value)} aria-label="Vai trò">
             <option value="ADMIN">Quản lý (toàn quyền)</option>
             {TEMPLATE_IDS.map((id) => (
               <option key={id} value={id}>
@@ -176,19 +181,10 @@ export function AccountFormModal({
           </Select>
         </Field>
         {role === 'ROLE_STAFF' && (
-          <div className="rounded-lg border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-            {PERMISSION_GROUPS.map((g) => (
-              <fieldset key={g.label}>
-                <legend className="text-xs font-bold text-slate-500 uppercase mb-1">{g.label}</legend>
-                {g.items.map((p) => (
-                  <label key={p.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
-                    <input type="checkbox" checked={permissions.includes(p.id)} onChange={() => toggle(p.id)} className="rounded accent-rose-600" />
-                    {p.label}
-                  </label>
-                ))}
-              </fieldset>
-            ))}
-          </div>
+          <p className="-mt-2 text-xs text-slate-500">
+            {access === 'CUSTOM' ? 'Quyền của tài khoản này đã được chỉnh riêng. ' : `Mẫu ${PERMISSION_TEMPLATES[access as 'LEADER' | 'STAFF'].label}: ${permissions.length} quyền. `}
+            Bật/tắt từng quyền ở <b>Cài đặt → Phân Quyền</b>.
+          </p>
         )}
         <Field label="Hồ sơ nhân sự (để nhân viên chỉ thấy lịch của mình)" required={needsProfile}>
           <Select name="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} required={needsProfile}>

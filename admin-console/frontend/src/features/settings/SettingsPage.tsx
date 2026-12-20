@@ -9,9 +9,9 @@ import { Card } from '@/components/ui/Card';
 import { Field, Input, Textarea } from '@/components/ui/Form';
 import { LogoInput } from '@/components/ui/LogoInput';
 import { Spinner } from '@/components/ui/States';
-import { PERMISSION_GROUPS, PERMISSION_TEMPLATES, TEMPLATE_IDS } from '@/constants/permissions';
 import { cn } from '@/lib/cn';
 import { AccountsSection } from './AccountsSection';
+import { PermissionsSection, UNSAVED } from './PermissionsSection';
 import { ZaloOaSection } from './ZaloOaSection';
 
 type Section = 'studio' | 'accounts' | 'zalo' | 'contract' | 'roles';
@@ -26,20 +26,29 @@ const SECTIONS: Array<{ id: Section; label: string; icon: LucideIcon }> = [
 
 export function SettingsPage() {
   const [section, setSection] = useState<Section>('studio');
+  // the account open on Phân Quyền; set by the shield button in Tài Khoản
+  const [permAccount, setPermAccount] = useState<string>();
+  const [permDirty, setPermDirty] = useState(false);
+  const open = (next: Section) => {
+    if (next === section || (permDirty && !window.confirm(UNSAVED))) return;
+    setPermDirty(false);
+    setSection(next);
+  };
 
+  // Phân Quyền gets more width for its two columns of cards
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className={cn('space-y-6 mx-auto', section === 'roles' ? 'max-w-6xl' : 'max-w-4xl')}>
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-slate-900">Cài Đặt Hệ Thống</h2>
         <p className="text-slate-500 text-sm">Cấu hình thông tin Studio, tài khoản đăng nhập, mẫu hợp đồng và phân quyền.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className={cn('grid grid-cols-1 gap-8', section === 'roles' ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
         <div className="space-y-2">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
-              onClick={() => setSection(s.id)}
+              onClick={() => open(s.id)}
               className={cn(
                 'w-full text-left px-4 py-3 rounded-xl flex items-center transition-colors',
                 section === s.id ? 'bg-white shadow-sm border border-slate-200 font-bold text-rose-600' : 'hover:bg-slate-100 font-medium text-slate-700',
@@ -50,12 +59,19 @@ export function SettingsPage() {
           ))}
         </div>
 
-        <Card className="p-6 md:col-span-2 space-y-5">
+        <Card className={cn('p-6 space-y-5', section === 'roles' ? 'lg:col-span-3' : 'lg:col-span-2')}>
           {section === 'studio' && <StudioForm />}
-          {section === 'accounts' && <AccountsSection />}
+          {section === 'accounts' && (
+            <AccountsSection
+              onPermissions={(id) => {
+                setPermAccount(id);
+                open('roles');
+              }}
+            />
+          )}
           {section === 'zalo' && <ZaloOaSection />}
           {section === 'contract' && <ContractTemplateInfo />}
-          {section === 'roles' && <RolesMatrix />}
+          {section === 'roles' && <PermissionsSection accountId={permAccount} onAccountChange={setPermAccount} onDirtyChange={setPermDirty} />}
         </Card>
       </div>
     </div>
@@ -138,48 +154,5 @@ function ContractTemplateInfo() {
         <li>Nội dung công việc & quy cách bàn giao</li>
         <li>Thanh toán 3 đợt: 30% khi ký • 50% ngày chụp/cưới • 20% khi nhận album</li>
       </ul>    </div>
-  );
-}
-
-/** What the templates start with; each account's own toggles are in Tài Khoản → Sửa (CR-22) */
-function RolesMatrix() {
-  return (
-    <div>
-      <h3 className="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Phân Quyền</h3>
-      <p className="text-sm text-slate-600 mb-4">
-        Quản lý có mọi quyền. Leader và Nhân viên là mẫu đánh dấu sẵn; bật/tắt từng quyền cho từng người ở <b>Tài Khoản → Sửa</b>. Chỉ Quản lý
-        được quản lý tài khoản, cài đặt studio và Zalo OA.
-      </p>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-slate-500 text-xs uppercase">
-            <th className="py-2">Quyền</th>
-            <th className="py-2 text-center">Quản lý</th>
-            {TEMPLATE_IDS.map((id) => (
-              <th key={id} className="py-2 text-center">
-                {PERMISSION_TEMPLATES[id].label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {PERMISSION_GROUPS.flatMap((g) =>
-            g.items.map((p) => (
-              <tr key={p.id}>
-                <td className="py-2 text-slate-700">
-                  <span className="font-medium">{g.label}:</span> {p.label}
-                </td>
-                <td className="py-2 text-center">✅</td>
-                {TEMPLATE_IDS.map((id) => (
-                  <td key={id} className="py-2 text-center">
-                    {PERMISSION_TEMPLATES[id].permissions.includes(p.id) ? '✅' : '—'}
-                  </td>
-                ))}
-              </tr>
-            )),
-          )}
-        </tbody>
-      </table>
-    </div>
   );
 }
