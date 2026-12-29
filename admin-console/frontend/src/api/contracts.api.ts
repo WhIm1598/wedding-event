@@ -1,7 +1,7 @@
 import { env } from '@/config/env';
 import { CONTRACT_INCOME_CATEGORY, REFUND_CATEGORY } from '@/constants/labels';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatVND } from '@/lib/format';
+import { formatDate, formatLinePrice, formatVND, lineAmount } from '@/lib/format';
 import { releaseMockReservations } from './assets.api';
 import { authApi } from './auth.api';
 import { cancelMockBookings, visibleMockBookings } from './bookings.api';
@@ -220,18 +220,21 @@ function withAssignee(c: Contract): Contract {
   return { ...c, assigneeName: db.staff.find((s) => s.id === lead?.assigneeId)?.name ?? null };
 }
 
-const sumOf = (items: ContractItem[]) => items.reduce((sum, i) => sum + i.unitPrice, 0);
-const describe = (items: ContractItem[]) => items.map((i) => `${i.packageName} (${formatVND(i.unitPrice)})`).join(', ');
+const sumOf = (items: ContractItem[]) => items.reduce((sum, i) => sum + i.amount, 0);
+const describe = (items: ContractItem[]) => items.map((i) => `${i.packageName} (${formatLinePrice(i)})`).join(', ');
 
 /** Lines for a package the contract already has keep the agreed name and benefits, like the backend */
 function mockItems(lines: CreateContractRequest['items'], current: ContractItem[]): ContractItem[] {
   const agreed = [...current];
-  const items = lines.map(({ servicePackageId, unitPrice }) => {
+  const items = lines.map(({ servicePackageId, unitPrice, discountPercent = 0 }) => {
+    if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+      throw new ApiError(400, 'BAD_REQUEST', 'Giảm giá là số nguyên từ 0 đến 100%');
+    }
     const index = agreed.findIndex((i) => i.servicePackageId === servicePackageId);
-    if (index >= 0) return { ...agreed.splice(index, 1)[0], unitPrice };
+    if (index >= 0) return { ...agreed.splice(index, 1)[0], unitPrice, discountPercent, amount: lineAmount(unitPrice, discountPercent) };
     const pkg = db.packages.find((p) => p.id === servicePackageId);
     if (!pkg) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy gói dịch vụ');
-    return toContractItem(pkg, unitPrice);
+    return toContractItem(pkg, unitPrice, discountPercent);
   });
   if (sumOf(items) === 0) throw new ApiError(400, 'BAD_REQUEST', 'Tổng giá trị hợp đồng phải lớn hơn 0');
   return items;
@@ -274,7 +277,7 @@ function toPublic(c: Contract): PublicContract {
     studio: { name: db.settings.name, address: db.settings.address, bankInfo: db.settings.bankInfo, logo: db.settings.logo },
     customerName: c.customerName,
     phone: maskPhone(c.phone),
-    items: c.items.map(({ packageName, features, unitPrice }) => ({ packageName, features, unitPrice })),
+    items: c.items.map(({ servicePackageId: _, ...item }) => item),
     totalAmount: c.totalAmount,
     paidAmount: c.paidAmount,
     remainingAmount: c.remainingAmount,

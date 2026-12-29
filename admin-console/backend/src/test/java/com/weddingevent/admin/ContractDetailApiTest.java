@@ -145,6 +145,26 @@ class ContractDetailApiTest extends IntegrationTest {
         assertThat(history(id).getFirst()).contains("Gói Đã Ký (10.000.000đ) → Gói Thêm (4.000.000đ), Gói Đã Ký (9.000.000đ)", "10.000.000đ → 13.000.000đ");
     }
 
+    @Test
+    void changingOnlyALinesDiscountIsAnEditAndIsWrittenDown() throws Exception {
+        String pkg = newPackage("Gói Giảm Sau");
+        String id = createContract(admin, uniquePhone(), 10_000_000, 1_000_000);
+        edit(id, line(pkg, 10_000_000), "").andExpect(status().isOk());
+
+        // CR-29: same package and price, 10% off now
+        edit(id, "{'servicePackageId':'%s','unitPrice':10000000,'discountPercent':10}".formatted(pkg), "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].discountPercent").value(10))
+                .andExpect(jsonPath("$.data.items[0].amount").value(9_000_000))
+                .andExpect(jsonPath("$.data.totalAmount").value(9_000_000))
+                .andExpect(jsonPath("$.data.remainingAmount").value(8_000_000));
+        assertThat(history(id).getFirst()).contains("Gói Giảm Sau (10.000.000đ) → Gói Giảm Sau (10.000.000đ −10% = 9.000.000đ)", "10.000.000đ → 9.000.000đ");
+
+        // the same discount again changes nothing
+        int written = history(id).size();
+        edit(id, "{'servicePackageId':'%s','unitPrice':10000000,'discountPercent':10}".formatted(pkg), "").andExpect(status().isOk());
+        assertThat(history(id)).hasSize(written);
+    }
+
     /** Contracts from before packages were linked have a line without one */
     @Test
     void anOldLineWithoutAPackageCanBeKept() throws Exception {

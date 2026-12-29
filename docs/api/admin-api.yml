@@ -2713,7 +2713,7 @@ paths:
       operationId: createContract
       summary: Create a contract
       description: |
-        `totalAmount` is the sum of `items[].unitPrice`; zero → `400 BAD_REQUEST`. `depositAmount > totalAmount` → `400 DEPOSIT_EXCEEDS_TOTAL`; unknown `servicePackageId` → `404 NOT_FOUND`
+        `totalAmount` is the sum of `items[].amount` (each line's price after its `discountPercent`, CR-29); zero → `400 BAD_REQUEST`. `depositAmount > totalAmount` → `400 DEPOSIT_EXCEEDS_TOTAL`; unknown `servicePackageId` → `404 NOT_FOUND`
         (inactive packages are accepted). Generates `HD-xxx`, `contractDate = today`, copies each package's name and benefits,
         links the newest lead with the same phone. `hasZalo` defaults to that lead's `hasZalo` (true when no lead
         matches). When `depositAmount > 0` an `INCOME` transaction "Doanh thu HĐ" is recorded (status becomes
@@ -4242,7 +4242,7 @@ components:
           type: array
           items:
             type: object
-            required: [packageName, features, unitPrice]
+            required: [packageName, features, unitPrice, discountPercent, amount]
             properties:
               packageName:
                 type: string
@@ -4252,6 +4252,12 @@ components:
                   type: string
               unitPrice:
                 type: integer
+              discountPercent:
+                type: integer
+                description: CR-29. Whole percent off this line, 0–100.
+              amount:
+                type: integer
+                description: What the customer pays for the line, after its discount.
         totalAmount:
           type: integer
         paidAmount:
@@ -5115,7 +5121,7 @@ components:
           description: CR-32, read-only. Who looks after the contract's customer (FN-ADM-CRM-01); null when nobody does.
     ContractItemDto:
       type: object
-      required: [servicePackageId, packageName, features, unitPrice]
+      required: [servicePackageId, packageName, features, unitPrice, discountPercent, amount]
       properties:
         servicePackageId:
           type: [string, 'null']
@@ -5129,6 +5135,14 @@ components:
             type: string
         unitPrice:
           $ref: '#/components/schemas/Money'
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: CR-29. Whole percent off this line only.
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: unitPrice × (100 − discountPercent) / 100, rounded half up to the đồng; the contract total is the sum of these.
     ContractDetailDto:
       type: object
       required: [contract, version, acceptedAt, shareExpiresAt, payments, history, bookings]
@@ -5221,6 +5235,11 @@ components:
                 type: integer
                 format: int64
                 minimum: 0
+              discountPercent:
+                type: [integer, 'null']
+                minimum: 0
+                maximum: 100
+                description: CR-29. Whole percent off this line only; left out = 0.
         notes:
           type: [string, 'null']
           maxLength: 1000
@@ -5291,7 +5310,12 @@ components:
                 type: integer
                 format: int64
                 minimum: 0
-                description: VND. The contract's total is the sum of the lines and must be above 0.
+                description: VND, before the line's discount. The contract's total is the sum of the discounted lines and must be above 0.
+              discountPercent:
+                type: [integer, 'null']
+                minimum: 0
+                maximum: 100
+                description: CR-29. Whole percent off this line only; left out = 0.
         depositAmount:
           type: integer
           format: int64

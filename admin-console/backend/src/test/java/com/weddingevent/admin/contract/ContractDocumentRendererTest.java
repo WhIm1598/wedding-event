@@ -71,4 +71,16 @@ class ContractDocumentRendererTest {
         c.setCustomerAddress("45 Lê Lợi <Q1>");
         assertThat(renderer.html(c, studio(false))).contains("Địa chỉ: 45 Lê Lợi &lt;Q1&gt;");
     }
+
+    @Test
+    void aDiscountedLineShowsThePriceTheDiscountAndWhatIsPaid() throws Exception {
+        Contract c = contract();
+        ServicePackage pkg = new ServicePackage();
+        pkg.setName("Combo B");
+        c.useItems(List.of(c.getItems().getFirst(), new ContractItem(pkg, BigDecimal.valueOf(10_000_000), 15)));
+        String html = renderer.html(c, studio(false));
+        // CR-29: 1.000.000 + 8.500.000
+        assertThat(html).contains("10.000.000đ −15% = 8.500.000đ", "9.500.000đ");
+        assertThat(html).doesNotContain("1.000.000đ −0%");
+    }
 }

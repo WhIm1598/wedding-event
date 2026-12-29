@@ -57,7 +57,7 @@ public class ContractDocumentRenderer {
                 item.getFeatures().forEach(f -> services.append("<li>").append(esc(f)).append("</li>"));
                 services.append("</ul>");
             }
-            services.append("</td><td class=\"r\">").append(VndFormatter.vnd(item.getUnitPrice())).append("</td></tr>");
+            services.append("</td><td class=\"r\">").append(ContractService.priceOf(item)).append("</td></tr>");
         }
         if (c.getNotes() != null) {
             services.append("<tr><td colspan=\"2\" class=\"muted\">Ghi chú: ").append(esc(c.getNotes())).append("</td></tr>");

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { todayISO } from '@/lib/date';
-import { formatVND, parseMoney } from '@/lib/format';
+import { formatLinePrice, formatVND, lineAmount, parseMoney } from '@/lib/format';
 import type { Contract, ContractDetail } from '@/types';
 
 interface Props {
@@ -25,6 +25,8 @@ interface Props {
 interface Line {
   servicePackageId: string | null;
   unitPrice: number;
+  /** CR-29: whole percent off this line */
+  discountPercent: number;
 }
 
 const Label = ({ children, required }: { children: string; required?: boolean }) => (
@@ -38,8 +40,9 @@ export function ContractFormModal({ isOpen, onClose, editing, customer, onSaved 
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const { data: packages = [], loading: loadingPackages } = useAsync(() => packagesApi.list(), [isOpen]);
-  const [lines, setLines] = useState<Line[]>(() => contract?.items.map(({ servicePackageId, unitPrice }) => ({ servicePackageId, unitPrice })) ?? []);
-  const total = lines.reduce((sum, l) => sum + l.unitPrice, 0);
+  const [lines, setLines] = useState<Line[]>(() => contract?.items.map(({ servicePackageId, unitPrice, discountPercent }) => ({ servicePackageId, unitPrice, discountPercent })) ?? [],
+  );
+  const total = lines.reduce((sum, l) => sum + lineAmount(l.unitPrice, l.discountPercent), 0);
   // null = not typed yet, so it follows 30% of the total; a typed deposit is never overwritten
   const [typedDeposit, setTypedDeposit] = useState<number | null>(null);
   const deposit = typedDeposit ?? Math.round(total * 0.3);
@@ -58,10 +61,10 @@ export function ContractFormModal({ isOpen, onClose, editing, customer, onSaved 
     setLines([]);
   }, [isOpen]);
 
-  const lineOf = (id: string | null): Line => ({ servicePackageId: id, unitPrice: options.get(id)!.price });
+  const lineOf = (id: string | null): Line => ({ servicePackageId: id, unitPrice: options.get(id)!.price, discountPercent: 0 });
   // Start with the first package
   useEffect(() => {
-    if (isOpen && !lines.length && activePackages[0]) setLines([{ servicePackageId: activePackages[0].id, unitPrice: activePackages[0].price }]);
+    if (isOpen && !lines.length && activePackages[0]) setLines([{ servicePackageId: activePackages[0].id, unitPrice: activePackages[0].price, discountPercent: 0 }]);
   }, [isOpen, activePackages, lines]);
 
   const setLine = (index: number, line: Line) => setLines(lines.map((l, i) => (i === index ? line : l)));
@@ -137,39 +140,55 @@ export function ContractFormModal({ isOpen, onClose, editing, customer, onSaved 
             <Package className="mr-2 text-rose-600" size={16} /> Chi tiết dịch vụ
           </h3>
           <div>
-            <Label required>Gói dịch vụ và đơn giá</Label>
+            <Label required>Gói dịch vụ, đơn giá và % giảm</Label>
             <div className="space-y-2">
               {lines.map((line, index) => (
-                <div key={index} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                  <Select
-                    value={line.servicePackageId ?? ''}
-                    onChange={(e) => setLine(index, lineOf(e.target.value || null))}
-                    className="text-sm w-full sm:flex-1 min-w-0"
-                    aria-label={`Gói dịch vụ ${index + 1}`}
-                  >
-                    {[...options].map(([id, { name }]) => (
-                      <option key={id} value={id ?? ''}>
-                        {name}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    value={line.unitPrice.toLocaleString('vi-VN')}
-                    onChange={(e) => setLine(index, { ...line, unitPrice: parseMoney(e.target.value) })}
-                    inputMode="numeric"
-                    className="text-sm text-right flex-1 sm:flex-none sm:w-36"
-                    aria-label={`Đơn giá gói ${index + 1}`}
-                    required
-                  />
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setLines(lines.filter((_, i) => i !== index))}
-                      className="p-2 text-slate-400 hover:text-rose-600 rounded-lg"
-                      aria-label={`Bỏ gói ${index + 1}`}
+                <div key={index}>
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <Select
+                      value={line.servicePackageId ?? ''}
+                      onChange={(e) => setLine(index, lineOf(e.target.value || null))}
+                      className="text-sm w-full sm:flex-1 min-w-0"
+                      aria-label={`Gói dịch vụ ${index + 1}`}
                     >
-                      <X size={16} />
-                    </button>
+                      {[...options].map(([id, { name }]) => (
+                        <option key={id} value={id ?? ''}>
+                          {name}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
+                      value={line.unitPrice.toLocaleString('vi-VN')}
+                      onChange={(e) => setLine(index, { ...line, unitPrice: parseMoney(e.target.value) })}
+                      inputMode="numeric"
+                      className="text-sm text-right flex-1 sm:flex-none sm:w-36"
+                      aria-label={`Đơn giá gói ${index + 1}`}
+                      required
+                    />
+                    <div className="relative w-20 shrink-0" title="Giảm giá riêng cho gói này">
+                      <Input
+                        value={line.discountPercent || ''}
+                        onChange={(e) => setLine(index, { ...line, discountPercent: Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 0) })}
+                        inputMode="numeric"
+                        placeholder="0"
+                        className="text-sm text-right pr-6"
+                        aria-label={`Giảm giá gói ${index + 1} (%)`}
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">%</span>
+                    </div>
+                    {lines.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setLines(lines.filter((_, i) => i !== index))}
+                        className="p-2 text-slate-400 hover:text-rose-600 rounded-lg"
+                        aria-label={`Bỏ gói ${index + 1}`}
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                  {line.discountPercent > 0 && (
+                    <p className="mt-1 text-xs text-slate-500 text-right">Sau giảm: {formatLinePrice(line)}</p>
                   )}
                 </div>
               ))}

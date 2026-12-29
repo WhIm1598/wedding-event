@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, Spinner } from '@/components/ui/States';
 import { BOOKING_STATUS, CONTRACT_STATUS } from '@/constants/labels';
 import { cn } from '@/lib/cn';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatDateTime, formatVND, weddingCountdown } from '@/lib/format';
+import { formatDate, formatDateTime, formatLinePrice, formatVND, weddingCountdown } from '@/lib/format';
 import type { Contract, ContractDetail } from '@/types';
 import { CreateBookingModal } from '@/features/bookings/components/CreateBookingModal';
 import { ReservationsSection } from '@/features/assets/components/ReservationsSection';
@@ -146,7 +146,7 @@ function InfoTab({ detail }: { detail: ContractDetail }) {
           <li key={index} className="p-4">
             <div className="flex justify-between gap-3 font-medium text-slate-900">
               <span>{item.packageName}</span>
-              <span className="whitespace-nowrap">{formatVND(item.unitPrice)}</span>
+              <span className="whitespace-nowrap">{formatLinePrice(item)}</span>
             </div>
             {item.features.length > 0 && <p className="mt-1 text-xs text-slate-500">{item.features.join(' • ')}</p>}
           </li>
