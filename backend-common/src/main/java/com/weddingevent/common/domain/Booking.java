@@ -49,6 +49,10 @@ public class Booking extends StudioOwnedEntity {
     @Column(name = "venue_address")
     private String venueAddress;
 
+    /** CR-33: the work to do at this session, shown to the assigned staff */
+    @Column(length = 1000)
+    private String description;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BookingStatus status = BookingStatus.UPCOMING;

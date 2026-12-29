@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.17  
+**Phiên bản:** 1.2.18  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -38,6 +38,7 @@
 | 1.2.15 | **CR-30:** giữ đồ cho một khách đang có hợp đồng (nháp, đã cọc, đang thực hiện) gắn thẳng vào hợp đồng mới nhất đó; đồ giữ của một hợp đồng gồm cả lượt đã giữ cho khách của hợp đồng (FN-ADM-ASSET-01, giữ lịch). |
 | 1.2.16 | **CR-32:** hợp đồng có `assigneeName` (chỉ đọc) = người phụ trách khách của hợp đồng; tab Thông tin hiện "Người phụ trách" (FN-ADM-CONTR-02). |
 | 1.2.17 | **CR-35:** đổi giai đoạn khách: khách của người khác chỉ người phụ trách hoặc người có `CUSTOMER_ASSIGN` đổi được (`403`); khách có hợp đồng đã cọc không về được các giai đoạn trước cọc (`409`) (FN-ADM-CRM-01). |
+| 1.2.18 | **CR-33:** lịch hẹn có `description` (mô tả công việc, ≤ 1000 ký tự, migration V29), hiện trên lịch, trong tab Lịch trình của hợp đồng và trong thông báo; nội dung thông báo dài quá 500 ký tự được cắt (FN-ADM-CAL-01/02). |
 
 ---
 
@@ -874,16 +875,17 @@ flowchart LR
     "eventDate": "2026-06-30",
     "eventTime": "08:00",
     "venueAddress": "Studio Lumière chi nhánh 1",
-    "staffIds": ["nv-01-uuid", "nv-04-uuid"]
+    "staffIds": ["nv-01-uuid", "nv-04-uuid"],
+    "description": "Chụp gia tiên nhà gái, mang thêm đèn flash"
   }
   ```
-* **Validation:** `clientName` 1–100 ký tự; `phone` rỗng hoặc đúng §1.1; `type` bắt buộc (gợi ý: *Chụp Pre-wedding*, *Thử váy cưới*, *Chụp phóng sự cưới*, *Lễ ăn hỏi*, *Ngày cưới*); `eventTime` dạng `HH:mm` 24h; `eventDate` không trước hôm nay; `servicePackageId`, `contractId`, `leadId` tùy chọn *(v1.1 thêm `contractId`, `leadId` — §FN-ADM-CRM-03)*.
+* **Validation:** `description` *(v1.2.18, CR-33)* tùy chọn, ≤ 1000 ký tự, bỏ khoảng trắng hai đầu, trống → `null`; `clientName` 1–100 ký tự; `phone` rỗng hoặc đúng §1.1; `type` bắt buộc (gợi ý: *Chụp Pre-wedding*, *Thử váy cưới*, *Chụp phóng sự cưới*, *Lễ ăn hỏi*, *Ngày cưới*); `eventTime` dạng `HH:mm` 24h; `eventDate` không trước hôm nay; `servicePackageId`, `contractId`, `leadId` tùy chọn *(v1.1 thêm `contractId`, `leadId` — §FN-ADM-CRM-03)*.
 * **Kiểm tra trùng lịch:**
   * Mọi `staffIds` phải tồn tại → nếu không `400 STAFF_NOT_FOUND`.
   * Nhân sự trùng khi đã được phân công một lịch khác (không `CANCELLED`) có cùng `eventDate` và `eventTime` → `409 STAFF_SCHEDULE_CONFLICT` kèm tên nhân sự bị trùng.
   * *(v1.1)* Chống race condition: khóa các dòng `staff_members` liên quan (`SELECT … FOR UPDATE`, theo thứ tự id) trước khi kiểm tra, để 2 request đồng thời không cùng lọt.
   * *(v1.1, tùy chọn)* Cài đặt `booking_slot_minutes` (mặc định null = so khớp giờ chính xác). Khi được đặt (ví dụ 120), trùng lịch khi khoảng `[time, time + slot)` giao nhau.
-* **Kết quả:** *(v1.2.4)* người tạo có `BOOKING_APPROVE` → `status = CONFIRMED` (duyệt sẵn), thông báo chung "Lịch hẹn mới 📅"; không có → `status = UPCOMING`, thông báo riêng "Lịch hẹn chờ duyệt ⏳" cho mọi tài khoản đang hoạt động có quyền duyệt. Lưu `created_by` = tài khoản tạo *(v1.2.2, migration V20; lịch cũ để `null`)*. Trả 201 + `BookingDto` (thêm `createdById: "uuid|null"`). `eventDate` trước hôm nay → `400 BAD_REQUEST`.
+* **Kết quả:** *(v1.2.4)* người tạo có `BOOKING_APPROVE` → `status = CONFIRMED` (duyệt sẵn), thông báo chung "Lịch hẹn mới 📅"; không có → `status = UPCOMING`, thông báo riêng "Lịch hẹn chờ duyệt ⏳" cho mọi tài khoản đang hoạt động có quyền duyệt. Lưu `created_by` = tài khoản tạo *(v1.2.2, migration V20; lịch cũ để `null`)*. Trả 201 + `BookingDto` (thêm `createdById: "uuid|null"`, và `description` *(v1.2.18)*). Thông báo về lịch hẹn ghi thêm "Việc cần làm: {description}"; nội dung thông báo dài hơn 500 ký tự được cắt, kết thúc bằng "…". `eventDate` trước hôm nay → `400 BAD_REQUEST`.
 
 #### `FN-ADM-CAL-03: Sửa / Hủy Lịch Hẹn` 🆕
 * `PUT /api/v1/admin/bookings/{id}` (`ROLE_ADMIN`) — body như FN-ADM-CAL-02. Chạy lại kiểm tra trùng lịch **loại trừ chính lịch này**. Lịch `COMPLETED`/`CANCELLED` → `409 INVALID_STATUS_TRANSITION`.

@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -279,6 +280,41 @@ class BookingApiTest extends IntegrationTest {
         mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + date), staff))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].clientName", hasItem("Khách Do Sale Tạo")));
+    }
+
+    @Test
+    void theWorkDescriptionReachesTheAssignedStaff() throws Exception {
+        String admin = adminToken();
+        String staff = staffToken();
+        String profile = read(body(get("/api/v1/admin/auth/me"), staff), "$.data.staffId");
+        LocalDate date = uniqueFutureDate();
+        String work = "Chụp gia tiên nhà gái, mang thêm đèn flash " + UUID.randomUUID();
+        String created = body(post("/api/v1/admin/bookings").content(json(
+                "{'clientName':'Khách Có Mô Tả','type':'Ngày cưới','eventDate':'%s','eventTime':'07:30','staffIds':['%s'],'description':'  %s  '}"
+                        .formatted(date, profile, work))), admin);
+        assertThat(read(created, "$.data.description")).isEqualTo(work);
+
+        // CR-33: the person given the session sees what to do on their own calendar, and in the notice
+        mvc.perform(authed(get("/api/v1/admin/bookings/calendar?view=month&date=" + date), staff))
+                .andExpect(jsonPath("$.data[?(@.clientName=='Khách Có Mô Tả')].description", hasItem(work)));
+        assertThat(body(get("/api/v1/admin/notifications"), staff)).contains(work);
+
+        mvc.perform(authed(post("/api/v1/admin/bookings"), admin).content(json(
+                        "{'clientName':'Quá Dài','type':'Thử váy','eventDate':'%s','eventTime':'08:00','description':'%s'}"
+                                .formatted(date, "x".repeat(1001)))))
+                .andExpect(status().isBadRequest());
+        // the longest description still fits the 500-character notice: it is cut there, not refused
+        String longest = "y".repeat(1000);
+        mvc.perform(authed(post("/api/v1/admin/bookings"), admin).content(json(
+                        "{'clientName':'Mô Tả Dài','type':'Thử váy','eventDate':'%s','eventTime':'08:30','staffIds':['%s'],'description':'%s'}"
+                                .formatted(date, profile, longest))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.description").value(longest));
+        List<String> notices = JsonPath.read(body(get("/api/v1/admin/notifications"), staff), "$.data[*].description");
+        assertThat(notices.stream().filter(n -> n.startsWith("Mô Tả Dài")).findFirst().orElseThrow()).hasSize(500).endsWith("…");
+        String blank = body(post("/api/v1/admin/bookings").content(json(
+                "{'clientName':'Không Mô Tả','type':'Thử váy','eventDate':'%s','eventTime':'09:00','description':'   '}".formatted(date))), admin);
+        assertThat((Object) JsonPath.read(blank, "$.data.description")).isNull();
     }
 
     @Test

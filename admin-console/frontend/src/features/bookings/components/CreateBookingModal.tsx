@@ -8,7 +8,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Select } from '@/components/ui/Form';
+import { Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { BOOKING_TYPES, WEDDING_BOOKING } from '@/constants/labels';
 import type { Contract } from '@/types';
@@ -81,6 +81,7 @@ export function CreateBookingModal({ defaultDate, contract, customer, onClose, o
         staffIds: fd.getAll('staffIds').map(String),
         contractId: contractId || undefined,
         leadId: contractId ? undefined : customer?.id,
+        description: String(fd.get('description') || ''),
       });
       showToast(created.status === 'UPCOMING' ? 'Đã thêm lịch, đang chờ duyệt' : 'Đã thêm lịch trình thành công!');
       onCreated();
@@ -159,6 +160,9 @@ export function CreateBookingModal({ defaultDate, contract, customer, onClose, o
             )}
             <Input name="venueAddress" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={255} placeholder="VD: Studio Lumière chi nhánh 1" />
           </div>
+        </Field>
+        <Field label="Mô tả công việc">
+          <Textarea name="description" rows={3} maxLength={1000} placeholder="VD: Chụp gia tiên nhà gái, mang thêm đèn flash" />
         </Field>
         <Field label="Nhân viên phụ trách">
           <div className="grid grid-cols-2 gap-2 p-3 border border-slate-200 rounded-lg">

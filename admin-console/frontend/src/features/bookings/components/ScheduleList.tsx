@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, Clock, FileText, Heart, MapPin, Package, Shirt, Users } from 'lucide-react';
+import { CalendarDays, Camera, ClipboardList, Clock, FileText, Heart, MapPin, Package, Shirt, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -165,6 +165,11 @@ function BookingCard({ booking, onOpenContract, onOpenItems, showDate, saving, o
           {booking.venueAddress && (
             <span className="flex items-center">
               <MapPin size={14} className="mr-1.5" /> {booking.venueAddress}
+            </span>
+          )}
+          {booking.description && (
+            <span className="flex items-start basis-full whitespace-pre-line break-words">
+              <ClipboardList size={14} className="mr-1.5 mt-0.5 shrink-0" /> {booking.description}
             </span>
           )}
           {booking.contractId && (

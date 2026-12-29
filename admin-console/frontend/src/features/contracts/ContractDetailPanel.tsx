@@ -195,6 +195,7 @@ function ScheduleTab({ detail, open, onlyOwn, onAdd }: { detail: ContractDetail;
                 {b.time} ngày {formatDate(b.date)}
                 {b.venueAddress && ` • ${b.venueAddress}`}
               </p>
+              {b.description && <p className="mt-1 text-slate-700 whitespace-pre-line break-words">{b.description}</p>}
               <p className="mt-1 text-xs text-slate-500">Phụ trách: {b.assignedStaff.map((s) => s.name).join(', ') || 'chưa phân công'}</p>
             </li>
           ))}

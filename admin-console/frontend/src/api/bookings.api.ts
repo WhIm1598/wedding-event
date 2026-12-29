@@ -8,7 +8,8 @@ import { ApiError, http } from './http';
 import { db, delay, mockNotify, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, Contract, CreateBookingRequest } from '@/types';
 
-const summary = (b: Booking) => `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.`;
+const summary = (b: Booking) =>
+  `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.${b.description ? ` Việc cần làm: ${b.description}` : ''}`.slice(0, 500);
 
 /** Mock: tells whoever created the booking and whoever is assigned to it */
 async function mockNotifyPeople(b: Booking, title: string, description: string) {
@@ -84,6 +85,7 @@ export const bookingsApi = {
       contractId: contract?.id ?? null,
       contractNumber: contract?.contractNumber ?? null,
       createdById: me?.id ?? null,
+      description: req.description?.trim() || null,
     };
     db.bookings.push(booking);
     if (approved) {

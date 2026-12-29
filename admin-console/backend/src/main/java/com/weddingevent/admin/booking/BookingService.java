@@ -56,7 +56,7 @@ public class BookingService {
     public record BookingDto(
             String id, LocalDate date, String time, String clientName, String phone, String type,
             String packageName, String venueAddress, BookingStatus status, List<StaffRefDto> assignedStaff, String contractId,
-            String contractNumber, String createdById) {
+            String contractNumber, String createdById, String description) {
 
         static BookingDto of(Booking b) {
             List<StaffRefDto> staff = b.getStaff().stream()
@@ -68,7 +68,7 @@ public class BookingService {
                     b.getType(), b.getServicePackage() == null ? "—" : b.getServicePackage().getName(), b.getVenueAddress(),
                     b.getStatus(), staff, b.getContract() == null ? null : b.getContract().getId().toString(),
                     b.getContract() == null ? null : b.getContract().getContractNumber(),
-                    b.getCreatedById() == null ? null : b.getCreatedById().toString());
+                    b.getCreatedById() == null ? null : b.getCreatedById().toString(), b.getDescription());
         }
     }
 
@@ -83,7 +83,8 @@ public class BookingService {
             @Size(max = 255) String venueAddress,
             List<UUID> staffIds,
             UUID contractId,
-            UUID leadId) {}
+            UUID leadId,
+            @Size(max = 1000, message = "Mô tả công việc tối đa 1000 ký tự") String description) {}
 
     /** FN-ADM-CAL-04; cancelling goes through its own endpoint (FN-ADM-CAL-03) */
     public record UpdateStatusRequest(@NotNull BookingStatus status) {}
@@ -215,6 +216,7 @@ public class BookingService {
         b.setEventDate(req.eventDate());
         b.setEventTime(time);
         b.setVenueAddress(req.venueAddress() == null || req.venueAddress().isBlank() ? null : req.venueAddress().trim());
+        b.setDescription(req.description() == null || req.description().isBlank() ? null : req.description().trim());
         b.getStaff().addAll(assigned);
         b.setCreatedById(user.id());
         boolean approved = CurrentUser.can(Permission.BOOKING_APPROVE);
@@ -310,6 +312,7 @@ public class BookingService {
 
     private static String summary(Booking b) {
         return b.getCustomerName() + " - " + b.getType() + " lúc " + b.getEventTime().format(HH_MM)
-                + " ngày " + VndFormatter.date(b.getEventDate()) + ".";
+                + " ngày " + VndFormatter.date(b.getEventDate()) + "."
+                + (b.getDescription() == null ? "" : " Việc cần làm: " + b.getDescription());
     }
 }
