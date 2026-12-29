@@ -24,14 +24,14 @@ export const contractsApi = {
   /** GET /admin/contracts */
   list(): Promise<Contract[]> {
     if (!env.useMock) return http.get('/admin/contracts');
-    return delay(db.contracts);
+    return delay(db.contracts.map(withAssignee));
   },
 
   /** GET /admin/contracts/{id} — with the customer's payments and the history, newest first (CR-21), and its sessions (CR-15) */
   async get(id: string): Promise<ContractDetail> {
     if (!env.useMock) return http.get(`/admin/contracts/${id}`);
     return delay({
-      contract: mockContract(id),
+      contract: withAssignee(mockContract(id)),
       version: 0, // the in-memory db has one user, so nothing changes behind their back
       acceptedAt: db.acceptedAt[id] ?? null,
       shareExpiresAt: Object.values(db.shareLinks).find((l) => l.contractId === id)?.expiresAt ?? null,
@@ -212,6 +212,12 @@ function mockContract(id: string): Contract {
   const contract = db.contracts.find((c) => c.id === id);
   if (!contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
   return contract;
+}
+
+/** CR-32: who looks after the customer; the demo links contract and customer by phone, newest customer first */
+function withAssignee(c: Contract): Contract {
+  const lead = [...db.leads].reverse().find((l) => l.phone === c.phone);
+  return { ...c, assigneeName: db.staff.find((s) => s.id === lead?.assigneeId)?.name ?? null };
 }
 
 const sumOf = (items: ContractItem[]) => items.reduce((sum, i) => sum + i.unitPrice, 0);

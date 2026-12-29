@@ -365,6 +365,8 @@ export interface Contract {
   notes?: string;
   /** ISO timestamp of "Xác nhận bàn giao"; set with remainingAmount > 0 = delivered but still owing */
   deliveredAt?: string | null;
+  /** CR-32: who looks after the contract's customer (read-only); null = nobody yet */
+  assigneeName?: string | null;
 }
 
 /** What the create and edit forms share; servicePackageId is null only on an old line kept by an edit */

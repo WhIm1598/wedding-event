@@ -15,6 +15,7 @@ import com.weddingevent.common.domain.ContractItem;
 import com.weddingevent.common.domain.Lead;
 import com.weddingevent.common.domain.PaymentTransaction;
 import com.weddingevent.common.domain.ServicePackage;
+import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.StudioSettings;
 import com.weddingevent.common.domain.enums.ContractStatus;
 import com.weddingevent.common.domain.enums.TransactionType;
@@ -62,15 +63,20 @@ public class ContractService {
         }
     }
 
-    /** {@code deliveredAt} with {@code remainingAmount > 0}: delivered but still owing ("Đã giao nhưng còn nợ") */
+    /**
+     * {@code deliveredAt} with {@code remainingAmount > 0}: delivered but still owing ("Đã giao nhưng còn nợ");
+     * {@code assigneeName}: who looks after the contract's customer (CR-32), null when nobody does
+     */
     public record ContractDto(
             String id, String contractNumber, String customerName, String phone, boolean hasZalo, List<ContractItemDto> items,
             BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal remainingAmount, LocalDate contractDate,
-            LocalDate eventDate, String customerAddress, ContractStatus status, String notes, Instant deliveredAt) {
+            LocalDate eventDate, String customerAddress, ContractStatus status, String notes, Instant deliveredAt, String assigneeName) {
         static ContractDto of(Contract c) {
+            StaffMember assignee = c.getLead() == null ? null : c.getLead().getAssignee();
             return new ContractDto(c.getId().toString(), c.getContractNumber(), c.getCustomerName(), c.getPhone(), c.isHasZalo(),
                     c.getItems().stream().map(ContractItemDto::of).toList(), c.getTotalAmount(), c.getPaidAmount(), c.getRemainingAmount(), c.getContractDate(),
-                    c.getEventDate(), c.getCustomerAddress(), c.getStatus(), c.getNotes(), c.getDeliveredAt());
+                    c.getEventDate(), c.getCustomerAddress(), c.getStatus(), c.getNotes(), c.getDeliveredAt(),
+                    assignee == null ? null : assignee.getFullName());
         }
     }
 

@@ -2766,6 +2766,7 @@ paths:
                   status: DEPOSITED
                   notes: Tặng thêm 1 album mini
                   deliveredAt: null
+                  assigneeName: Hương Sale
         '400':
           description: '`BAD_REQUEST` (field validation / malformed body) or `DEPOSIT_EXCEEDS_TOTAL`.'
           content:
@@ -5096,6 +5097,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the hand-over was confirmed; set with `remainingAmount > 0` = delivered but still owing.
+        assigneeName:
+          type: [string, 'null']
+          description: CR-32, read-only. Who looks after the contract's customer (FN-ADM-CRM-01); null when nobody does.
     ContractItemDto:
       type: object
       required: [servicePackageId, packageName, features, unitPrice]
