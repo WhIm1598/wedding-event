@@ -225,10 +225,10 @@ public class BookingService {
         }
         b = bookings.save(b);
         if (approved) {
-            notifications.notify("Lịch hẹn mới 📅", summary(b));
+            notifications.notify("Lịch hẹn mới 📅", withWork(b));
         } else {
             notifications.notifyUsers(users.findIdsAllowedTo(Permission.BOOKING_APPROVE, CurrentStudio.require()).stream(), user.id(),
-                    "Lịch hẹn chờ duyệt ⏳", summary(b));
+                    "Lịch hẹn chờ duyệt ⏳", withWork(b));
         }
         return BookingDto.of(b);
     }
@@ -264,7 +264,7 @@ public class BookingService {
         }
         b.moveTo(next);
         if (approving) {
-            notifyPeople(b, user, "Lịch hẹn đã duyệt ✅", summary(b));
+            notifyPeople(b, user, "Lịch hẹn đã duyệt ✅", withWork(b));
         }
         if (next == BookingStatus.IN_PROGRESS && b.getContract() != null) {
             b.getContract().startWork();
@@ -312,7 +312,11 @@ public class BookingService {
 
     private static String summary(Booking b) {
         return b.getCustomerName() + " - " + b.getType() + " lúc " + b.getEventTime().format(HH_MM)
-                + " ngày " + VndFormatter.date(b.getEventDate()) + "."
-                + (b.getDescription() == null ? "" : " Việc cần làm: " + b.getDescription());
+                + " ngày " + VndFormatter.date(b.getEventDate()) + ".";
+    }
+
+    /** CR-33: the notices that hand out the work carry it last, where the 500-character cut may shorten it */
+    private static String withWork(Booking b) {
+        return summary(b) + (b.getDescription() == null ? "" : " Việc cần làm: " + b.getDescription());
     }
 }

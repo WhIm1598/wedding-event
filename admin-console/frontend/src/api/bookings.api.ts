@@ -8,8 +8,9 @@ import { ApiError, http } from './http';
 import { db, delay, mockNotify, nextId } from './mock/db';
 import type { Booking, BookingProgressStatus, CalendarView, Contract, CreateBookingRequest } from '@/types';
 
-const summary = (b: Booking) =>
-  `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.${b.description ? ` Việc cần làm: ${b.description}` : ''}`.slice(0, 500);
+const summary = (b: Booking) => `${b.clientName} - ${b.type} lúc ${b.time} ngày ${formatDate(b.date)}.`;
+/** CR-33: the notices that hand out the work carry it last, cut at the 500 characters the backend keeps */
+const withWork = (b: Booking) => `${summary(b)}${b.description ? ` Việc cần làm: ${b.description}` : ''}`.slice(0, 500);
 
 /** Mock: tells whoever created the booking and whoever is assigned to it */
 async function mockNotifyPeople(b: Booking, title: string, description: string) {
@@ -89,10 +90,10 @@ export const bookingsApi = {
     };
     db.bookings.push(booking);
     if (approved) {
-      mockNotify('Lịch hẹn mới 📅', summary(booking));
+      mockNotify('Lịch hẹn mới 📅', withWork(booking));
     } else {
       const approvers = db.users.filter((u) => u.isActive && u.permissions.includes('BOOKING_APPROVE')).map((u) => u.id);
-      mockNotify('Lịch hẹn chờ duyệt ⏳', summary(booking), { userIds: approvers, actorId: me?.id });
+      mockNotify('Lịch hẹn chờ duyệt ⏳', withWork(booking), { userIds: approvers, actorId: me?.id });
     }
     return delay(booking);
   },
@@ -109,7 +110,7 @@ export const bookingsApi = {
     if (!BOOKING_NEXT_STEPS[booking.status].some((s) => s.status === status)) {
       throw new ApiError(409, 'INVALID_STATUS_TRANSITION', `Không thể chuyển lịch hẹn từ trạng thái ${booking.status} sang ${status}`);
     }
-    if (booking.status === 'UPCOMING') await mockNotifyPeople(booking, 'Lịch hẹn đã duyệt ✅', summary(booking));
+    if (booking.status === 'UPCOMING') await mockNotifyPeople(booking, 'Lịch hẹn đã duyệt ✅', withWork(booking));
     booking.status = status;
     const contract = db.contracts.find((c) => c.id === booking.contractId);
     if (status === 'IN_PROGRESS' && contract?.status === 'DEPOSITED') contract.status = 'IN_PROGRESS';
