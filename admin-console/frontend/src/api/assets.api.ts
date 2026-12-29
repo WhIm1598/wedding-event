@@ -206,7 +206,11 @@ export const assetsApi = {
   /** GET /admin/assets/reservations?bookingId|contractId — a contract's include its bookings' */
   of(link: { bookingId: string } | { contractId: string }): Promise<Reservation[]> {
     if (!env.useMock) return http.get('/admin/assets/reservations', link);
-    const mine = (r: Reservation) => ('bookingId' in link ? r.bookingId === link.bookingId : r.contractId === link.contractId);
+    // a contract's include what was held for its customer before it existed (CR-30)
+    const owner = 'contractId' in link ? db.contracts.find((c) => c.id === link.contractId) : undefined;
+    const phone = owner?.status === 'CANCELLED' ? undefined : owner?.phone;
+    const ofCustomer = (r: Reservation) => !!phone && !r.contractId && !r.bookingId && db.leads.some((l) => l.id === (r as Reservation & { leadId?: string }).leadId && l.phone === phone);
+    const mine = (r: Reservation) => ('bookingId' in link ? r.bookingId === link.bookingId : r.contractId === link.contractId || ofCustomer(r));
     return delay(db.reservations.filter((r) => r.status !== 'CANCELLED' && mine(r)).sort((a, b) => a.startDate.localeCompare(b.startDate)));
   },
 
@@ -241,11 +245,14 @@ export const assetsApi = {
     const booking = req.bookingId ? db.bookings.find((b) => b.id === req.bookingId) : undefined;
     if (booking?.status === 'CANCELLED') throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Lịch hẹn đã hủy, không giữ đồ được');
     if (req.bookingId && !booking) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy lịch hẹn');
-    const contract = db.contracts.find((c) => c.id === (req.contractId ?? booking?.contractId));
+    const lead0 = req.leadId ? db.leads.find((l) => l.id === req.leadId) : undefined;
+    // CR-30: a customer with a running contract gets the item on that contract (the demo links them by phone)
+    const running = lead0 && [...db.contracts].reverse().find((c) => c.phone === lead0.phone && ['DRAFT', 'DEPOSITED', 'IN_PROGRESS'].includes(c.status));
+    const contract = running ?? db.contracts.find((c) => c.id === (req.contractId ?? booking?.contractId));
     if (req.contractId && !contract) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy hợp đồng');
     if (req.contractId && contract?.status === 'CANCELLED') throw new ApiError(409, 'CONTRACT_LOCKED', `Hợp đồng ${contract.contractNumber} đã hủy, không giữ đồ được`);
-    const lead = req.leadId ? db.leads.find((l) => l.id === req.leadId) : undefined;
-    if (req.leadId && !lead) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy khách hàng');
+    const lead = running ? undefined : lead0;
+    if (req.leadId && !lead0) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy khách hàng');
     const me = await authApi.me();
     const approved = !!me?.permissions.includes('ASSET_APPROVE');
     const r: Reservation = {
@@ -256,7 +263,7 @@ export const assetsApi = {
       bookingId: booking?.id ?? null,
       contractId: contract?.id ?? null,
       contractNumber: contract?.contractNumber ?? null,
-      clientName: booking?.clientName ?? (req.contractId ? contract?.customerName : lead?.name) ?? null,
+      clientName: booking?.clientName ?? (req.contractId || running ? contract?.customerName : lead?.name) ?? null,
       startDate: req.rentalStartDate,
       endDate: req.rentalEndDate,
       lockEndDate: addDays(req.rentalEndDate, asset.maintenanceBufferDays),
@@ -266,7 +273,8 @@ export const assetsApi = {
       pickedUpByName: null,
       returnNote: null,
     };
-    db.reservations.push(r);
+    // demo-only: remember the customer, so their contract finds the item later (CR-30)
+    db.reservations.push(Object.assign(r, { leadId: lead?.id }));
     if (!approved) {
       const approvers = db.users.filter((u) => u.isActive && u.permissions.includes('ASSET_APPROVE')).map((u) => u.id);
       mockNotify('Giữ đồ chờ duyệt ⏳', summary(r), { userIds: approvers, actorId: me?.id });
