@@ -13,6 +13,7 @@ import com.weddingevent.common.domain.StaffMember;
 import com.weddingevent.common.domain.User;
 import com.weddingevent.common.domain.enums.ActivityChannel;
 import com.weddingevent.common.domain.enums.ContractStatus;
+import com.weddingevent.common.domain.enums.Permission;
 import com.weddingevent.common.domain.enums.LeadStage;
 import com.weddingevent.common.exception.AppException;
 import com.weddingevent.common.exception.ResourceNotFoundException;
@@ -80,6 +81,7 @@ public class CustomerService {
 
     /** Stages that only exist once the customer has signed (§1.6) */
     private static final EnumSet<LeadStage> CONTRACT_STAGES = EnumSet.of(LeadStage.IN_PROGRESS, LeadStage.COMPLETED);
+    private static final EnumSet<LeadStage> BEFORE_DEPOSIT = EnumSet.of(LeadStage.NEW_LEAD, LeadStage.IN_CONSULTATION, LeadStage.AWAITING_DEPOSIT);
 
     private final LeadRepository leads;
     private final ContractRepository contracts;
@@ -137,8 +139,18 @@ public class CustomerService {
     }
 
     @Transactional
-    public LeadDto moveTo(UUID id, LeadStage stage) {
+    public LeadDto moveTo(UUID id, LeadStage stage, CurrentUser user) {
         Lead lead = find(id);
+        StaffMember assignee = lead.getAssignee();
+        // CR-35: someone else's customer is theirs to move, unless the caller hands customers over (managers do)
+        if (assignee != null && !assignee.getId().equals(user.staffMemberId()) && !CurrentUser.can(Permission.CUSTOMER_ASSIGN)) {
+            throw AppException.forbidden("FORBIDDEN", "Khách này do " + assignee.getFullName() + " phụ trách");
+        }
+        // CR-35: a deposit was paid, so the stages before it are over; cancelling the contract is the way back
+        if (BEFORE_DEPOSIT.contains(stage) && stage != lead.getStage()
+                && contracts.existsByLeadIdAndStatusIn(id, EnumSet.of(ContractStatus.DEPOSITED, ContractStatus.IN_PROGRESS, ContractStatus.COMPLETED))) {
+            throw AppException.conflict("INVALID_STATUS_TRANSITION", "Khách đã đặt cọc, không chuyển về giai đoạn trước khi cọc được");
+        }
         if (CONTRACT_STAGES.contains(stage) && stage != lead.getStage() && !contracts.existsByLeadIdAndStatusNot(id, ContractStatus.CANCELLED)) {
             throw AppException.conflict("INVALID_STATUS_TRANSITION",
                     "Khách hàng chưa có hợp đồng, hãy tạo hợp đồng trước khi chuyển sang giai đoạn này");

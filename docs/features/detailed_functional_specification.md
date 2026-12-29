@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.16  
+**Phiên bản:** 1.2.17  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -37,6 +37,7 @@
 | 1.2.14 | **CR-36:** mã Trang phục/Thiết bị là chữ tự do tối đa 20 ký tự, giữ nguyên như nhập, không trùng (không phân biệt hoa thường) — khi thêm tay (FN-ADM-ASSET-02) lẫn khi nhập file (FN-ADM-ASSET-05). |
 | 1.2.15 | **CR-30:** giữ đồ cho một khách đang có hợp đồng (nháp, đã cọc, đang thực hiện) gắn thẳng vào hợp đồng mới nhất đó; đồ giữ của một hợp đồng gồm cả lượt đã giữ cho khách của hợp đồng (FN-ADM-ASSET-01, giữ lịch). |
 | 1.2.16 | **CR-32:** hợp đồng có `assigneeName` (chỉ đọc) = người phụ trách khách của hợp đồng; tab Thông tin hiện "Người phụ trách" (FN-ADM-CONTR-02). |
+| 1.2.17 | **CR-35:** đổi giai đoạn khách: khách của người khác chỉ người phụ trách hoặc người có `CUSTOMER_ASSIGN` đổi được (`403`); khách có hợp đồng đã cọc không về được các giai đoạn trước cọc (`409`) (FN-ADM-CRM-01). |
 
 ---
 
@@ -915,7 +916,7 @@ flowchart LR
   * Không trả khách `LOST` (xem §1.6) trừ khi `?includeLost=true`.
 * **Item:** `{ id, name, phone, hasZalo, interest, stage, createdAt, eventDate, assigneeId, assigneeName, contract, contractCount }`. `eventDate` *(v1.2.5)* = ngày cưới sắp tới gần nhất trong các hợp đồng chưa hủy của khách, không còn thì ngày đã qua gần nhất, `null` nếu không có. *(v1.2.11, CR-25)* `assigneeId`/`assigneeName`: nhân sự phụ trách, `null` = chưa giao. `contract` = hợp đồng chính `{ id, contractNumber, status, totalAmount, paidAmount, eventDate }` (hợp đồng cho ra `eventDate`; không có ngày thì hợp đồng mới nhất; không tính hợp đồng đã hủy; `null` nếu không có), `contractCount` = số hợp đồng chưa hủy. Thẻ hiện tên người phụ trách, mã HĐ (bấm mở chi tiết hợp đồng), "Đã trả N%" hoặc "Đã trả đủ" và đếm ngược. Bộ lọc trên trang: tất cả / "Khách của tôi" (người phụ trách = hồ sơ nhân sự của tài khoản) / chưa giao / từng nhân sự. Mọi tài khoản thấy toàn bộ pipeline (chủ dự án chốt 18/12/2026).
 * **Tạo khách:** `POST /api/v1/admin/crm/customers` — `{ "name", "phone", "hasZalo", "interest" }`; `name` 1–100, `phone` §1.1, `interest` ≤ 200. Mặc định `stage = NEW_LEAD`; *(v1.2.11)* người phụ trách = hồ sơ nhân sự của người tạo (`null` nếu tài khoản không gắn hồ sơ). *(v1.1)* SĐT đã thuộc một khách chưa `COMPLETED/LOST` → trả `409 CONFLICT` kèm `data.existingId` để UI mở khách cũ thay vì tạo trùng.
-* **Cập nhật giai đoạn:** `PATCH /api/v1/admin/crm/customers/{id}/stage` với body `{ "stage": "AWAITING_DEPOSIT" }` — theo quy tắc §1.6: chuyển sang `IN_PROGRESS`/`COMPLETED` khi khách chưa có hợp đồng nào (không tính hợp đồng `CANCELLED`) → `409 INVALID_STATUS_TRANSITION`.
+* **Cập nhật giai đoạn:** `PATCH /api/v1/admin/crm/customers/{id}/stage` với body `{ "stage": "AWAITING_DEPOSIT" }` — theo quy tắc §1.6: chuyển sang `IN_PROGRESS`/`COMPLETED` khi khách chưa có hợp đồng nào (không tính hợp đồng `CANCELLED`) → `409 INVALID_STATUS_TRANSITION`. *(v1.2.17, CR-35)* Khách đã có người phụ trách mà người gọi không phải người đó và không có `CUSTOMER_ASSIGN` (Quản lý luôn có) → `403 FORBIDDEN` *"Khách này do {tên} phụ trách"*; khách chưa có người phụ trách thì ai có `CUSTOMER_MANAGE` cũng đổi được. Khách có hợp đồng `DEPOSITED`/`IN_PROGRESS`/`COMPLETED` chuyển về `NEW_LEAD`/`IN_CONSULTATION`/`AWAITING_DEPOSIT` → `409 INVALID_STATUS_TRANSITION` *"Khách đã đặt cọc, không chuyển về giai đoạn trước khi cọc được"*, kể cả Quản lý (muốn lùi thì hủy hợp đồng). Kanban không cho kéo thẻ khách của người khác (rê chuột hiện tên người phụ trách).
 * **Danh sách dạng bảng** *(v1.1)*: `GET /api/v1/admin/crm/customers?page&size&stage&q` — phân trang (§1.2).
 
 #### `FN-ADM-CRM-02: Hồ sơ khách hàng (Slide-over) & Lịch sử liên hệ` ✅ *(v1.2.11, CR-25; xóa khách vẫn v1.1)*

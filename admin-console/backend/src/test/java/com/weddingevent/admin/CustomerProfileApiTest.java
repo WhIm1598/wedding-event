@@ -76,6 +76,54 @@ class CustomerProfileApiTest extends IntegrationTest {
     }
 
     @Test
+    void onlyTheAssigneeOrWhoeverHandsCustomersOverMovesTheCard() throws Exception {
+        String admin = adminToken();
+        String staff = staffToken();
+        String mine = staffProfileOf(staff);
+        List<String> profiles = JsonPath.read(body(get("/api/v1/admin/staff"), admin), "$.data[*].id");
+        String someoneElse = profiles.stream().filter(id -> !id.equals(mine)).findFirst().orElseThrow();
+        String lead = createLead(admin, uniquePhone());
+        String stage = "/api/v1/admin/crm/customers/" + lead + "/stage";
+
+        // CR-35: nobody looks after the customer yet, so any CUSTOMER_MANAGE account may move it
+        mvc.perform(authed(patch(stage), staff).content(json("{'stage':'IN_CONSULTATION'}"))).andExpect(status().isOk());
+
+        mvc.perform(authed(patch("/api/v1/admin/crm/customers/" + lead + "/assignee"), admin)
+                .content(json("{'assigneeId':'%s'}".formatted(someoneElse)))).andExpect(status().isOk());
+        mvc.perform(authed(patch(stage), staff).content(json("{'stage':'AWAITING_DEPOSIT'}")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Khách này do ")));
+        mvc.perform(authed(patch(stage), admin).content(json("{'stage':'AWAITING_DEPOSIT'}"))).andExpect(status().isOk());
+
+        // the assignee moves their own customer
+        String own = createLead(staff, uniquePhone());
+        mvc.perform(authed(patch("/api/v1/admin/crm/customers/" + own + "/stage"), staff).content(json("{'stage':'IN_CONSULTATION'}")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aCustomerWhoPaidADepositCannotGoBackBeforeIt() throws Exception {
+        String admin = adminToken();
+        String phone = uniquePhone();
+        String lead = createLead(admin, phone);
+        createContract(admin, phone, 10_000_000, 3_000_000);
+        String stage = "/api/v1/admin/crm/customers/" + lead + "/stage";
+        for (String earlier : List.of("NEW_LEAD", "IN_CONSULTATION", "AWAITING_DEPOSIT")) {
+            mvc.perform(authed(patch(stage), admin).content(json("{'stage':'%s'}".formatted(earlier))))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+        }
+        mvc.perform(authed(patch(stage), admin).content(json("{'stage':'COMPLETED'}"))).andExpect(status().isOk());
+
+        // a draft (no deposit yet) does not lock the earlier stages
+        String draftPhone = uniquePhone();
+        String draftLead = createLead(admin, draftPhone);
+        createContract(admin, draftPhone, 10_000_000, 0);
+        mvc.perform(authed(patch("/api/v1/admin/crm/customers/" + draftLead + "/stage"), admin).content(json("{'stage':'IN_CONSULTATION'}")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void handingACustomerOverNeedsThePermissionAndTellsTheNewAssignee() throws Exception {
         String admin = adminToken();
         String staff = staffToken();

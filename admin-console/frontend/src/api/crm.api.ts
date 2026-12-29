@@ -76,12 +76,21 @@ export const crmApi = {
   async updateStage(id: string, stage: LeadStage): Promise<Lead> {
     if (!env.useMock) return http.patch(`/admin/crm/customers/${id}/stage`, { stage });
     const lead = find(id);
+    const me = await authApi.me();
+    // CR-35: someone else's customer, unless the caller hands customers over; nothing goes back before a paid deposit
+    if (lead.assigneeId && lead.assigneeId !== me?.staffId && !me?.permissions.includes('CUSTOMER_ASSIGN')) {
+      throw new ApiError(403, 'FORBIDDEN', `Khách này do ${db.staff.find((s) => s.id === lead.assigneeId)?.name ?? 'người khác'} phụ trách`);
+    }
+    const paid = db.contracts.some((c) => c.phone === lead.phone && ['DEPOSITED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status));
+    if (paid && stage !== lead.stage && ['NEW_LEAD', 'IN_CONSULTATION', 'AWAITING_DEPOSIT'].includes(stage)) {
+      throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Khách đã đặt cọc, không chuyển về giai đoạn trước khi cọc được');
+    }
     // "In progress" / "Completed" only once the customer has a contract (§1.6); mock contracts link by phone
     const contractStage = stage === 'IN_PROGRESS' || stage === 'COMPLETED';
     if (contractStage && stage !== lead.stage && !db.contracts.some((c) => c.phone === lead.phone && c.status !== 'CANCELLED')) {
       throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Khách hàng chưa có hợp đồng, hãy tạo hợp đồng trước khi chuyển sang giai đoạn này');
     }
-    moveMockLead(lead, stage, null, (await authApi.me())?.name ?? null);
+    moveMockLead(lead, stage, null, me?.name ?? null);
     return delay(toLead(lead), 100);
   },
 
