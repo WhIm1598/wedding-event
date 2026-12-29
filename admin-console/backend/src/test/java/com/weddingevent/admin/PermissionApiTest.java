@@ -239,6 +239,20 @@ class PermissionApiTest extends IntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    /** CR-31: "staff Bùi A created a contract but the history didn't say so" */
+    @Test
+    void aContractCreatedByStaffIsInItsHistoryUnderTheirName() throws Exception {
+        String staff = account(Set.of(Permission.CONTRACT_CREATE)).token();
+        for (long deposit : new long[] {0, 3_000_000}) {
+            String contract = createContract(staff, uniquePhone(), 10_000_000, deposit);
+            for (String viewer : List.of(staff, adminToken())) {
+                String detail = body(get("/api/v1/admin/contracts/" + contract), viewer);
+                List<String> actors = JsonPath.read(detail, "$.data.history[?(@.description =~ /Tạo hợp đồng.*/)].actorName");
+                assertThat(actors).as("deposit %d", deposit).containsExactly("Trần Quyền");
+            }
+        }
+    }
+
     /** An unassigned booking made by the manager: only "view all" shows it to someone else */
     private String booking(LocalDate date) throws Exception {
         String created = mvc.perform(authed(post("/api/v1/admin/bookings"), adminToken()).content(json(
