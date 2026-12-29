@@ -59,6 +59,37 @@ class ContractItemsApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.items[1].features[0]").value("2 váy"));
     }
 
+    @Test
+    void aLineDiscountLowersThatLineOnlyRoundedToTheDong() throws Exception {
+        String comboA = newPackage("Combo A", "Chụp");
+        String comboB = newPackage("Combo B", "Váy");
+        // CR-29: Combo A keeps its price, Combo B gets 15% off; 10.650.001 × 85% = 9.052.500,85 → 9.052.501
+        create("'items':[%s,{'servicePackageId':'%s','unitPrice':10650001,'discountPercent':15}],".formatted(item(comboA, 40_000_000), comboB))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[0].discountPercent").value(0))
+                .andExpect(jsonPath("$.data.items[0].amount").value(40_000_000))
+                .andExpect(jsonPath("$.data.items[1].unitPrice").value(10_650_001))
+                .andExpect(jsonPath("$.data.items[1].discountPercent").value(15))
+                .andExpect(jsonPath("$.data.items[1].amount").value(9_052_501))
+                .andExpect(jsonPath("$.data.totalAmount").value(49_052_501))
+                .andExpect(jsonPath("$.data.remainingAmount").value(49_052_501));
+
+        // a line given away (100%) is fine while the contract still costs something
+        create("'items':[%s,{'servicePackageId':'%s','unitPrice':3000000,'discountPercent':100}],".formatted(item(comboA, 5_000_000), comboB))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[1].amount").value(0))
+                .andExpect(jsonPath("$.data.totalAmount").value(5_000_000));
+        create("'items':[{'servicePackageId':'%s','unitPrice':3000000,'discountPercent':100}],".formatted(comboB))
+                .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "101"})
+    void aDiscountIsAWholePercentFrom0To100(String percent) throws Exception {
+        create("'items':[{'servicePackageId':'%s','unitPrice':1000000,'discountPercent':%s}],".formatted(newPackage("Gói Giảm", "X"), percent))
+                .andExpect(status().isBadRequest());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "",

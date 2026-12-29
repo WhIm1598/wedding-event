@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/States';
 import { BOOKING_STATUS, CONTRACT_STATUS } from '@/constants/labels';
-import { formatDate, formatVND, weddingCountdown } from '@/lib/format';
+import { formatDate, formatLinePrice, formatVND, weddingCountdown } from '@/lib/format';
 
 /** Paid amounts fill the installments in order (no due dates until FN-ADM-FIN-02) */
 function installmentState(paid: number, before: number, amount: number) {
@@ -128,7 +128,7 @@ export function PublicContractPage() {
               <li key={index} className="py-2 space-y-1">
                 <div className="flex justify-between gap-3 text-sm font-medium text-slate-900">
                   <span>{item.packageName}</span>
-                  <span className="whitespace-nowrap">{formatVND(item.unitPrice)}</span>
+                  <span className="whitespace-nowrap">{formatLinePrice(item)}</span>
                 </div>
                 {item.features.length > 0 && (
                   <ul className="list-disc pl-5 text-sm text-slate-600 space-y-0.5">

@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -33,19 +34,37 @@ public class ContractItem {
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 0)
     private BigDecimal unitPrice;
 
+    /** CR-29: whole percent off this line only, 0–100 */
+    @Column(name = "discount_percent", nullable = false)
+    private int discountPercent;
+
     public ContractItem(ServicePackage pkg, BigDecimal unitPrice) {
-        this(pkg, pkg.getName(), pkg.getFeatures(), unitPrice);
+        this(pkg, unitPrice, 0);
     }
 
-    private ContractItem(ServicePackage pkg, String packageName, List<String> features, BigDecimal unitPrice) {
+    public ContractItem(ServicePackage pkg, BigDecimal unitPrice, int discountPercent) {
+        this(pkg, pkg.getName(), pkg.getFeatures(), unitPrice, discountPercent);
+    }
+
+    private ContractItem(ServicePackage pkg, String packageName, List<String> features, BigDecimal unitPrice, int discountPercent) {
+        if (discountPercent < 0 || discountPercent > 100) {
+            throw new IllegalArgumentException("discountPercent must be 0-100");
+        }
         servicePackage = pkg;
         this.packageName = packageName;
         this.features = List.copyOf(features);
         this.unitPrice = unitPrice;
+        this.discountPercent = discountPercent;
     }
 
-    /** The same agreed package at this price; this very line when the price doesn't change */
-    public ContractItem withPrice(BigDecimal price) {
-        return price.compareTo(unitPrice) == 0 ? this : new ContractItem(servicePackage, packageName, features, price);
+    /** What the customer pays for this line: price × (100 − discount) / 100, rounded half up to the đồng */
+    public BigDecimal getAmount() {
+        return unitPrice.multiply(BigDecimal.valueOf(100L - discountPercent)).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+    }
+
+    /** The same agreed package at this price and discount; this very line when neither changes */
+    public ContractItem withPrice(BigDecimal price, int discount) {
+        return price.compareTo(unitPrice) == 0 && discount == discountPercent ? this
+                : new ContractItem(servicePackage, packageName, features, price, discount);
     }
 }

@@ -61,7 +61,8 @@ public class ContractShareService {
 
     public record PublicStudioDto(String name, String address, String bankInfo, String logo) {}
 
-    public record PublicItemDto(String packageName, List<String> features, BigDecimal unitPrice) {}
+    /** {@code amount} = after the line's discount (CR-29) */
+    public record PublicItemDto(String packageName, List<String> features, BigDecimal unitPrice, int discountPercent, BigDecimal amount) {}
 
     /** CR-18: a session as the customer sees it, without the staff working it */
     public record PublicSessionDto(LocalDate date, String time, String type, String address,
@@ -174,7 +175,7 @@ public class ContractShareService {
         LocalDate eventDate = c.getEventDate() != null ? c.getEventDate()
                 : sessions.stream().findFirst().map(PublicSessionDto::date).orElse(null);
         return new PublicContractDto(c.getContractNumber(), new PublicStudioDto(s.getName(), s.getAddress(), s.getBankInfo(), StudioLogo.dataUrl(s)),
-                c.getCustomerName(), mask(c.getPhone()), c.getItems().stream().map(i -> new PublicItemDto(i.getPackageName(), i.getFeatures(), i.getUnitPrice())).toList(),
+                c.getCustomerName(), mask(c.getPhone()), c.getItems().stream().map(i -> new PublicItemDto(i.getPackageName(), i.getFeatures(), i.getUnitPrice(), i.getDiscountPercent(), i.getAmount())).toList(),
                 c.getTotalAmount(), c.getPaidAmount(),
                 c.getRemainingAmount(), ContractDocumentRenderer.installments(c.getTotalAmount()), eventDate, c.getStatus(),
                 c.getAcceptedAt(), sessions);

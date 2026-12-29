@@ -339,7 +339,7 @@ class ContractShareApiTest extends IntegrationTest {
         String pkg = read(body(post("/api/v1/admin/packages").content(json(
                 "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 20x30']}")), admin), "$.data.id");
         String contract = read(body(post("/api/v1/admin/contracts").content(json("""
-                {'customerName':'Khách Xem Link','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','hasZalo':true,'items':[{'servicePackageId':'%s','unitPrice':10000000}],'depositAmount':0}
+                {'customerName':'Khách Xem Link','phone':'%s','customerAddress':'45 Lê Lợi, Q1','eventDate':'2099-11-15','hasZalo':true,'items':[{'servicePackageId':'%s','unitPrice':10000000,'discountPercent':20}],'depositAmount':0}
                 """.formatted(uniquePhone(), pkg))), admin), "$.data.id");
         String token = tokenOf(sharedUrl(contract));
 
@@ -347,6 +347,11 @@ class ContractShareApiTest extends IntegrationTest {
                 "{'name':'Gói Chia Sẻ','type':'Pre-wedding','price':10000000,'features':['Album 30x30']}"))).andExpect(status().isOk());
 
         publicGet(token).andExpect(status().isOk())
+                // CR-29: the customer sees the line's discount and what they pay for it
+                .andExpect(jsonPath("$.data.items[0].unitPrice").value(10_000_000))
+                .andExpect(jsonPath("$.data.items[0].discountPercent").value(20))
+                .andExpect(jsonPath("$.data.items[0].amount").value(8_000_000))
+                .andExpect(jsonPath("$.data.totalAmount").value(8_000_000))
                 .andExpect(jsonPath("$.data.items[0].features.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].features[0]").value("Album 20x30"));
     }

@@ -5,6 +5,15 @@ const vndFormatter = new Intl.NumberFormat('vi-VN');
 /** 25000000 -> "25.000.000đ" */
 export const formatVND = (amount: number): string => `${vndFormatter.format(amount)}đ`;
 
+/** CR-29: what a contract line costs after its whole-percent discount, rounded to the đồng like the backend */
+export const lineAmount = (unitPrice: number, discountPercent = 0): number => Math.round((unitPrice * (100 - discountPercent)) / 100);
+
+/** "10.000.000đ", or "10.000.000đ −15% = 8.500.000đ" for a discounted line (same text as the backend's print and history) */
+export const formatLinePrice = (item: { unitPrice: number; discountPercent?: number; amount?: number }): string =>
+  item.discountPercent
+    ? `${formatVND(item.unitPrice)} −${item.discountPercent}% = ${formatVND(item.amount ?? lineAmount(item.unitPrice, item.discountPercent))}`
+    : formatVND(item.unitPrice);
+
 /** 25000000 -> "25tr" (compact, for charts) */
 export const formatMillions = (amount: number): string => `${Math.round(amount / 1_000_000)} Triệu`;
 

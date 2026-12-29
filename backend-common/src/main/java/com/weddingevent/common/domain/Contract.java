@@ -110,7 +110,7 @@ public class Contract extends StudioOwnedEntity {
     public void useItems(List<ContractItem> lines) {
         items.clear();
         items.addAll(lines);
-        totalAmount = lines.stream().map(ContractItem::getUnitPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+        totalAmount = lines.stream().map(ContractItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         remainingAmount = totalAmount.subtract(paidAmount);
         completeIfDone();
     }

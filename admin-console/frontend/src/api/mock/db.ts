@@ -2,6 +2,7 @@
 // Dates are relative to today so the demo always has "today" data. Data resets on page reload.
 import { ALL_PERMISSIONS, PERMISSION_TEMPLATES } from '@/constants/permissions';
 import { ApiError } from '../http';
+import { lineAmount } from '@/lib/format';
 import { addDays, todayISO } from '@/lib/date';
 import { MAX_LOGO_BYTES } from '@/lib/image';
 import type {
@@ -92,11 +93,13 @@ const wd = (offset: number) => addDays(today, 40 + offset);
 const SAMPLE = { name: 'Ngọc Anh & Minh Đức', phone: '0909161616', contractId: 'hd-105', contractNumber: 'HD-105' };
 
 /** A contract line: copies the package's name and benefits like the backend's ContractItem */
-export const toContractItem = (pkg: ServicePackage, unitPrice: number): ContractItem => ({
+export const toContractItem = (pkg: ServicePackage, unitPrice: number, discountPercent = 0): ContractItem => ({
   servicePackageId: pkg.id,
   packageName: pkg.name,
   features: pkg.features,
   unitPrice,
+  discountPercent,
+  amount: lineAmount(unitPrice, discountPercent),
 });
 
 const assets: MockAsset[] = [

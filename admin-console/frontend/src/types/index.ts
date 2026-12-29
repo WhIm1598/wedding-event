@@ -348,6 +348,10 @@ export interface ContractItem {
   packageName: string;
   features: string[];
   unitPrice: number;
+  /** CR-29: whole percent off this line, 0–100 */
+  discountPercent: number;
+  /** unitPrice after the discount; the contract total is the sum of these */
+  amount: number;
 }
 
 export interface Contract {
@@ -379,7 +383,7 @@ interface ContractInput {
   phone: string;
   customerAddress: string;
   eventDate: string;
-  items: Array<{ servicePackageId: string | null; unitPrice: number }>;
+  items: Array<{ servicePackageId: string | null; unitPrice: number; discountPercent?: number }>;
   notes?: string;
 }
 

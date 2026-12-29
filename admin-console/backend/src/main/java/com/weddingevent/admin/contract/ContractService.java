@@ -32,6 +32,8 @@ import com.weddingevent.common.support.CodeGenerator;
 import com.weddingevent.common.util.VndFormatter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -55,11 +57,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ContractService {
 
-    /** {@code packageName} and {@code features} as agreed, not as the package is today */
-    public record ContractItemDto(String servicePackageId, String packageName, List<String> features, BigDecimal unitPrice) {
+    /** {@code packageName} and {@code features} as agreed, not as the package is today; {@code amount} = after the line's discount (CR-29) */
+    public record ContractItemDto(String servicePackageId, String packageName, List<String> features, BigDecimal unitPrice,
+            int discountPercent, BigDecimal amount) {
         static ContractItemDto of(ContractItem i) {
             return new ContractItemDto(i.getServicePackage() == null ? null : i.getServicePackage().getId().toString(),
-                    i.getPackageName(), i.getFeatures(), i.getUnitPrice());
+                    i.getPackageName(), i.getFeatures(), i.getUnitPrice(), i.getDiscountPercent(), i.getAmount());
         }
     }
 
@@ -83,7 +86,14 @@ public class ContractService {
     /** {@code servicePackageId} is null only when an edit keeps an old line that never had a package */
     public record ContractItemRequest(
             UUID servicePackageId,
-            @NotNull @PositiveOrZero @Digits(integer = 13, fraction = 0) BigDecimal unitPrice) {}
+            @NotNull @PositiveOrZero @Digits(integer = 13, fraction = 0) BigDecimal unitPrice,
+            /** CR-29: whole percent off this line; left out = 0 */
+            @Min(0) @Max(100) Integer discountPercent) {
+
+        int discount() {
+            return discountPercent == null ? 0 : discountPercent;
+        }
+    }
 
     public record CreateContractRequest(
             @NotBlank @Size(max = 100) String customerName,
@@ -351,7 +361,7 @@ public class ContractService {
             UUID packageId = item.getServicePackage() == null ? null : item.getServicePackage().getId();
             if (Objects.equals(packageId, line.servicePackageId())) {
                 agreed.remove(item);
-                return item.withPrice(line.unitPrice());
+                return item.withPrice(line.unitPrice(), line.discount());
             }
         }
         if (line.servicePackageId() == null) {
@@ -359,11 +369,17 @@ public class ContractService {
         }
         ServicePackage pkg = packages.findByIdAndStudioId(line.servicePackageId(), CurrentStudio.require())
                 .orElseThrow(() -> new ResourceNotFoundException("gói dịch vụ", line.servicePackageId()));
-        return new ContractItem(pkg, line.unitPrice());
+        return new ContractItem(pkg, line.unitPrice(), line.discount());
     }
 
     private static String describe(List<ContractItem> items) {
-        return items.stream().map(i -> i.getPackageName() + " (" + VndFormatter.vnd(i.getUnitPrice()) + ")").collect(Collectors.joining(", "));
+        return items.stream().map(i -> i.getPackageName() + " (" + priceOf(i) + ")").collect(Collectors.joining(", "));
+    }
+
+    /** "10.000.000đ", or "10.000.000đ −15% = 8.500.000đ" for a discounted line (CR-29); the contract print uses it too */
+    static String priceOf(ContractItem i) {
+        return i.getDiscountPercent() == 0 ? VndFormatter.vnd(i.getUnitPrice())
+                : VndFormatter.vnd(i.getUnitPrice()) + " −" + i.getDiscountPercent() + "% = " + VndFormatter.vnd(i.getAmount());
     }
 
     private static void change(List<String> changes, String label, String before, String after, Consumer<String> set) {

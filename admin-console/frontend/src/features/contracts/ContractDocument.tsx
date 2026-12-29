@@ -1,5 +1,5 @@
 import { Camera } from 'lucide-react';
-import { formatDate, formatVND } from '@/lib/format';
+import { formatDate, formatLinePrice, formatVND } from '@/lib/format';
 import type { Contract, StudioSettings } from '@/types';
 
 // Payment schedule required by FN-ADM-CONTR-01
@@ -96,7 +96,7 @@ export function ContractDocument({ contract, studio }: { contract: Contract; stu
                       </ul>
                     )}
                   </td>
-                  <td className="border border-slate-300 p-2 text-right font-medium">{formatVND(item.unitPrice)}</td>
+                  <td className="border border-slate-300 p-2 text-right font-medium">{formatLinePrice(item)}</td>
                 </tr>
               ))}
               {contract.notes && (
