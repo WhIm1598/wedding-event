@@ -4500,7 +4500,7 @@ components:
           description: The staff member's position (job title), not a security role.
     BookingDto:
       type: object
-      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId, contractNumber, createdById]
+      required: [id, date, time, clientName, phone, type, packageName, venueAddress, status, assignedStaff, contractId, contractNumber, createdById, description]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -4540,6 +4540,10 @@ components:
           type: [string, 'null']
           format: uuid
           description: Account that created the booking; null for bookings created before this was recorded.
+        description:
+          type: [string, 'null']
+          maxLength: 1000
+          description: CR-33. The work to do at the session; null when none was given.
     CreateBookingRequest:
       type: object
       required: [clientName, type, eventDate, eventTime]
@@ -4583,6 +4587,10 @@ components:
           type: [string, 'null']
           format: uuid
           description: Customer (CRM lead) the booking is for; with a `contractId` it must be the contract's customer.
+        description:
+          type: [string, 'null']
+          maxLength: 1000
+          description: CR-33. The work to do at the session; trimmed, blank = none.
 
     # ------------------------------------------------------------ packages
     PackageDto:

@@ -95,6 +95,8 @@ export interface Booking {
   contractNumber?: string | null;
   /** Account that created the booking (CR-26); null for old bookings */
   createdById?: string | null;
+  /** CR-33: the work to do at this session, for the assigned staff */
+  description?: string | null;
 }
 
 export interface CreateBookingRequest {
@@ -109,6 +111,8 @@ export interface CreateBookingRequest {
   /** v1.1 (FN-ADM-CRM-03): the contract's phone and package fill the blanks */
   contractId?: string;
   leadId?: string;
+  /** CR-33: up to 1000 characters; blank = none */
+  description?: string;
 }
 
 /** Statuses settable through PATCH /bookings/{id}/status (cancelling has its own endpoint) */

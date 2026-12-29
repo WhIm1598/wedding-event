@@ -43,12 +43,15 @@ public class NotificationService {
         recipients.filter(id -> id != null && !id.equals(actorId)).distinct().forEach(id -> save(id, title, description));
     }
 
+    private static final int DESCRIPTION_MAX = 500;
+
     private void save(UUID recipientUserId, String title, String description) {
         Notification n = new Notification();
         n.setRecipientUserId(recipientUserId);
         n.setStudioId(CurrentStudio.require());
         n.setTitle(title);
-        n.setDescription(description);
+        // the column holds 500 characters; long user text (a session's work, CR-33) is cut, not refused
+        n.setDescription(description.length() <= DESCRIPTION_MAX ? description : description.substring(0, DESCRIPTION_MAX - 1) + "…");
         notifications.save(n);
     }
 
