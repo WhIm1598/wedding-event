@@ -1413,7 +1413,7 @@ paths:
       summary: Items held for a booking or a contract
       description: |
         v1.2.9 (CR-27). Exactly one of `bookingId`, `contractId`, otherwise `400`. A contract's list includes what was
-        held through its bookings and, since CR-30, what was held for its customer. Not cancelled, by start date.
+        held through its bookings and, since CR-30, while it is running (draft, deposited, in progress), what was held for its customer. Not cancelled, by start date.
       x-spec-function: FN-ADM-ASSET-03
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       parameters:
