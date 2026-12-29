@@ -12,12 +12,14 @@ interface Props {
   leads: Lead[];
   showLost: boolean;
   onMove?: (leadId: string, stage: LeadStage) => void;
+  /** CR-35: someone else's customer stays put; every card moves when left out */
+  canMove?: (lead: Lead) => boolean;
   onOpen: (lead: Lead) => void;
   onOpenContract: (contractId: string) => void;
 }
 
 /** 5-column CRM pipeline with HTML5 drag & drop (FN-ADM-CRM-01); read-only without onMove; showLost adds the "Đã mất" column */
-export function LeadKanban({ leads, showLost, onMove, onOpen, onOpenContract }: Props) {
+export function LeadKanban({ leads, showLost, onMove, canMove = () => true, onOpen, onOpenContract }: Props) {
   const [dragOver, setDragOver] = useState<LeadStage | null>(null);
 
   const handleDrop = (e: DragEvent, stage: LeadStage) => {
@@ -26,7 +28,7 @@ export function LeadKanban({ leads, showLost, onMove, onOpen, onOpenContract }: 
     if (!onMove) return;
     const leadId = e.dataTransfer.getData('text/plain');
     const lead = leads.find((l) => l.id === leadId);
-    if (lead && lead.stage !== stage) onMove(leadId, stage);
+    if (lead && lead.stage !== stage && canMove(lead)) onMove(leadId, stage);
   };
 
   return (
@@ -57,10 +59,11 @@ export function LeadKanban({ leads, showLost, onMove, onOpen, onOpenContract }: 
                   items.map((lead) => (
                     <Card
                       key={lead.id}
-                      draggable={!!onMove}
+                      draggable={!!onMove && canMove(lead)}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}
                       onClick={() => onOpen(lead)}
-                      className={cn('p-4 hover:border-rose-300 hover:shadow-md transition-all group cursor-pointer', onMove && 'active:cursor-grabbing')}
+                      title={onMove && !canMove(lead) ? `Khách này do ${lead.assigneeName ?? 'người khác'} phụ trách` : undefined}
+                      className={cn('p-4 hover:border-rose-300 hover:shadow-md transition-all group cursor-pointer', onMove && canMove(lead) && 'active:cursor-grabbing')}
                     >
                       <div className="flex justify-between items-start mb-2 gap-2">
                         <p className="font-bold text-sm text-slate-900 group-hover:text-rose-600 transition-colors">{lead.name}</p>

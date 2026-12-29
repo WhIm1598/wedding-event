@@ -2449,7 +2449,10 @@ paths:
       description: |
         Free movement between stages, except that moving a lead **into** `IN_PROGRESS` or `COMPLETED` (from another
         stage) requires at least one contract linked to the lead → otherwise `409 INVALID_STATUS_TRANSITION`.
-        Setting the current stage again is always allowed.
+        CR-35: a lead with an assignee can only be moved by that assignee or by a caller with `CUSTOMER_ASSIGN`
+        (managers have it) → otherwise `403 FORBIDDEN` "Khách này do {name} phụ trách". A lead with a
+        `DEPOSITED`/`IN_PROGRESS`/`COMPLETED` contract cannot go back to `NEW_LEAD`/`IN_CONSULTATION`/`AWAITING_DEPOSIT`
+        → `409 INVALID_STATUS_TRANSITION`. Setting the current stage again is allowed, except on someone else's lead.
       x-spec-function: FN-ADM-CRM-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       x-permission: CUSTOMER_MANAGE
@@ -2496,10 +2499,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: '`INVALID_STATUS_TRANSITION` — target stage needs a contract.'
+          description: '`INVALID_STATUS_TRANSITION` — target stage needs a contract, or is before a paid deposit (CR-35).'
           content:
             application/json:
               schema:

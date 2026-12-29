@@ -145,6 +145,7 @@ export function CustomersPage() {
               leads={shownLeads}
               showLost={showLost}
               onMove={can('CUSTOMER_MANAGE') ? moveLead : undefined}
+              canMove={(l) => !l.assigneeId || l.assigneeId === user?.staffId || can('CUSTOMER_ASSIGN')}
               onOpen={(l) => setOpenLeadId(l.id)}
               onOpenContract={setOpenId}
             />

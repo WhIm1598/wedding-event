@@ -66,8 +66,8 @@ public class CrmController {
 
     @PatchMapping("/customers/{id}/stage")
     @PreAuthorize("hasAuthority('CUSTOMER_MANAGE')")
-    public ApiResponse<LeadDto> updateStage(@PathVariable UUID id, @Valid @RequestBody UpdateStageRequest req) {
-        return ApiResponse.ok(customers.moveTo(id, req.stage()));
+    public ApiResponse<LeadDto> updateStage(@PathVariable UUID id, @Valid @RequestBody UpdateStageRequest req, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok(customers.moveTo(id, req.stage(), CurrentUser.from(jwt)));
     }
 
     @PatchMapping("/customers/{id}/assignee")
