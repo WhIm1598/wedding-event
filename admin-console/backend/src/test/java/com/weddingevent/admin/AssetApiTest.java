@@ -49,6 +49,40 @@ class AssetApiTest extends IntegrationTest {
     }
 
     @Test
+    void anyCodeUpTo20CharactersIsKeptAsTypedAndCaseDoesNotMakeItNew() throws Exception {
+        String admin = adminToken();
+        String code = "ao-dai." + String.format("%06d", new java.util.Random().nextInt(1_000_000)) + "a";
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                        "{'code':' " + code + " ','name':'Áo dài','category':'DRESS','maintenanceBufferDays':1}")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.code").value(code));
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                        "{'code':'" + code.toUpperCase() + "','name':'Áo dài','category':'DRESS','maintenanceBufferDays':1}")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ASSET_CODE_EXISTS"));
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                        "{'code':'ABCDEFGHIJKLMNOPQRSTU','name':'Dài quá','category':'DRESS','maintenanceBufferDays':1}")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aCodeShapedLikeAShortUuidIsStillFoundByCode() throws Exception {
+        String admin = adminToken();
+        int n = new java.util.Random().nextInt(1_000_000);
+        String code = "1-2-3-4-" + n;
+        // 20 characters once the spaces around it are cut
+        String padded = String.format("%-20s", code).replace(' ', '0');
+        mvc.perform(authed(post("/api/v1/admin/assets"), admin).content(json(
+                        "{'code':'  " + padded + "  ','name':'Mã số','category':'SUIT','maintenanceBufferDays':0}")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.code").value(padded));
+        LocalDate start = uniqueFutureDate();
+        mvc.perform(authed(post("/api/v1/admin/assets/booking"), admin).content(json(
+                        "{'assetId':'" + padded + "','rentalStartDate':'" + start + "','rentalEndDate':'" + start + "'}")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void duplicateAssetCodeIsAConflict() throws Exception {
         mvc.perform(authed(post("/api/v1/admin/assets"), adminToken()).content(json(
                         "{'code':'VAY-001','name':'Trùng mã','category':'DRESS','maintenanceBufferDays':1}")))

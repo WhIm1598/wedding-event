@@ -110,16 +110,17 @@ public class AssetImportService {
 
     /** Same rules as adding one item (FN-ADM-ASSET-02) */
     private static ImportRowDto check(String sheet, SpreadsheetRows.Line line, Map<String, Asset> existing, Set<String> seen, boolean updateExisting) {
-        String code = line.cell(0).toUpperCase(Locale.ROOT);
+        String code = line.cell(0);
+        String key = code.toUpperCase(Locale.ROOT);
         String name = line.cell(1);
         AssetCategory category = CATEGORIES.get(line.cell(2).toLowerCase(Locale.ROOT));
         String size = line.cell(3).isEmpty() ? "N/A" : line.cell(3);
         Integer buffer = parseBuffer(line.cell(4));
 
         String error = null;
-        if (!code.matches(AssetService.CODE_PATTERN)) {
-            error = "Mã sản phẩm có dạng VAY-001";
-        } else if (!seen.add(code)) {
+        if (code.isEmpty() || code.length() > AssetService.CODE_MAX) {
+            error = "Mã bắt buộc, tối đa 20 ký tự";
+        } else if (!seen.add(key)) {
             error = "Trùng mã trong file";
         } else if (name.isEmpty() || name.length() > 200) {
             error = "Tên bắt buộc, tối đa 200 ký tự";
@@ -129,11 +130,11 @@ public class AssetImportService {
             error = "Size tối đa 20 ký tự";
         } else if (buffer == null) {
             error = "Số ngày giặt hấp phải là số nguyên từ 0 đến 30";
-        } else if (existing.containsKey(code) && existing.get(code).getCategory() != category) {
+        } else if (existing.containsKey(key) && existing.get(key).getCategory() != category) {
             error = "Loại khác với món đã có trong kho";
         }
         RowStatus status = error != null ? RowStatus.ERROR
-                : !existing.containsKey(code) ? RowStatus.NEW
+                : !existing.containsKey(key) ? RowStatus.NEW
                 : updateExisting ? RowStatus.UPDATE : RowStatus.SKIP;
         return new ImportRowDto(sheet, line.line(), code, name, category, size, buffer, status, error);
     }
@@ -155,7 +156,7 @@ public class AssetImportService {
                 created.setCategory(row.category());
                 yield created;
             }
-            case UPDATE -> existing.get(row.code());
+            case UPDATE -> existing.get(row.code().toUpperCase(Locale.ROOT));
             default -> null;
         };
         if (a == null) {

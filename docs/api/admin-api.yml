@@ -4816,8 +4816,8 @@ components:
         code:
           type: string
           minLength: 1
-          pattern: '^[A-Za-z]{2,5}-\d{3,}$'
-          description: Stored upper-case, e.g. `VAY-001`.
+          maxLength: 20
+          description: Free text in the studio's own naming (CR-36), trimmed and stored as typed; unique whatever the case (409 ASSET_CODE_EXISTS).
         name:
           type: string
           minLength: 1

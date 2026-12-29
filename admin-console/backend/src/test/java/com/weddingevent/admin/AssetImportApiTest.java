@@ -50,7 +50,7 @@ class AssetImportApiTest extends IntegrationTest {
         byte[] file = csv("""
                 %s,Váy đuôi cá,Váy,M,3
                 %s,Váy cũ,váy,,2
-                ABC,Sai mã,Váy,M,3
+                ABCDEFGHIJKLMNOPQRSTU,Mã dài quá,Váy,M,3
                 %s,Trùng trong file,Vest,L,1
                 %s,Máy ảnh,Máy bay,N/A,0
 
@@ -68,7 +68,7 @@ class AssetImportApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.rows[0].category").value("DRESS"))
                 .andExpect(jsonPath("$.data.rows[1].status").value("SKIP"))
                 .andExpect(jsonPath("$.data.rows[2].status").value("ERROR"))
-                .andExpect(jsonPath("$.data.rows[2].error").value("Mã sản phẩm có dạng VAY-001"))
+                .andExpect(jsonPath("$.data.rows[2].error").value("Mã bắt buộc, tối đa 20 ký tự"))
                 .andExpect(jsonPath("$.data.rows[3].error").value("Trùng mã trong file"))
                 .andExpect(jsonPath("$.data.rows[4].status").value("ERROR"))
                 .andExpect(jsonPath("$.data.rows[5].row").value(8))
@@ -88,7 +88,7 @@ class AssetImportApiTest extends IntegrationTest {
                 %s,Váy mới,Váy,M,3
                 %s,Váy đổi tên,DRESS,XL,5
                 %s,Đổi loại,Thiết bị,,0
-                """.formatted(fresh.toLowerCase(), existing, suit));
+                """.formatted(fresh.toLowerCase(), existing.toLowerCase(), suit));
 
         send(admin, "kho.csv", file, true, true)
                 .andExpect(status().isOk())
@@ -96,11 +96,13 @@ class AssetImportApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.created").value(1))
                 .andExpect(jsonPath("$.data.updated").value(1))
                 .andExpect(jsonPath("$.data.errors").value(1))
-                .andExpect(jsonPath("$.data.rows[0].code").value(fresh))
+                // codes stay as typed (CR-36); an existing one is found whatever its case
+                .andExpect(jsonPath("$.data.rows[0].code").value(fresh.toLowerCase()))
+                .andExpect(jsonPath("$.data.rows[1].status").value("UPDATE"))
                 .andExpect(jsonPath("$.data.rows[2].error").value("Loại khác với món đã có trong kho"));
 
         String list = body(get("/api/v1/admin/assets"), admin);
-        assertThat(read(list, "$.data[?(@.code=='%s')].name".formatted(fresh))).isEqualTo("[\"Váy mới\"]");
+        assertThat(read(list, "$.data[?(@.code=='%s')].name".formatted(fresh.toLowerCase()))).isEqualTo("[\"Váy mới\"]");
         assertThat(read(list, "$.data[?(@.code=='%s')].name".formatted(existing))).isEqualTo("[\"Váy đổi tên\"]");
         assertThat(read(list, "$.data[?(@.code=='%s')].size".formatted(existing))).isEqualTo("[\"XL\"]");
         assertThat(read(list, "$.data[?(@.code=='%s')].maintenanceBufferDays".formatted(existing))).isEqualTo("[5]");

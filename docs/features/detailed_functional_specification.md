@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.13  
+**Phiên bản:** 1.2.14  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -34,6 +34,7 @@
 | 1.2.11 | **Người phụ trách khách và hồ sơ khách** (CR-25): khách có `assignee` (nhân sự), quyền mới `CUSTOMER_ASSIGN` (§1.5); thẻ Kanban hiện người phụ trách và hợp đồng chính (FN-ADM-CRM-01); hồ sơ khách, sửa khách, ghi chú liên hệ và dòng thời gian (FN-ADM-CRM-02 ✅, trừ xóa khách). Migration V27. |
 | 1.2.12 | **Danh bạ nhà cung cấp** (CR-17): FN-ADM-SUP-01 mới, quyền `SUPPLIER_MANAGE` (§1.5); phiếu chi chọn được nhà cung cấp (`supplierId`, FN-ADM-FIN-01); form lịch hẹn điền địa chỉ từ danh bạ (FN-ADM-CAL-02). Migration V28. |
 | 1.2.13 | **Nhập kho từ file** (CR-19): FN-ADM-ASSET-05 mới, `POST /assets/import` xem trước rồi nhập file `.csv`/`.xlsx`, bỏ qua hoặc cập nhật món trùng mã. Không đổi database. |
+| 1.2.14 | **CR-36:** mã Trang phục/Thiết bị là chữ tự do tối đa 20 ký tự, giữ nguyên như nhập, không trùng (không phân biệt hoa thường) — khi thêm tay (FN-ADM-ASSET-02) lẫn khi nhập file (FN-ADM-ASSET-05). |
 
 ---
 
@@ -43,7 +44,7 @@
 * Tiền tệ: `VND`, số nguyên không có phần thập phân (`NUMERIC(15,0)` trong DB, `BigDecimal` trên Backend, `number` trên Frontend). Khi chia tỉ lệ phần trăm, làm tròn `HALF_UP` về đồng; phần chênh lệch làm tròn dồn vào đợt/hạng mục cuối cùng để tổng luôn khớp.
 * Ngày giờ: ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`), Ngày: `YYYY-MM-DD`, Giờ trong ngày: `HH:mm` (24h).
 * Múi giờ nghiệp vụ: **`Asia/Ho_Chi_Minh`** — "hôm nay", "tháng này", hạn thanh toán, job nhắc nợ đều tính theo múi giờ này.
-* ID: `UUIDv4` cho toàn bộ bảng. Mã nghiệp vụ hiển thị **đánh số riêng từng studio** (bảng `studio_counters`, ADR-0001; mỗi studio bắt đầu từ `001`): Nhân sự `NV-001`, Hợp đồng `HD-001`, Giao dịch `TRX-001`; unique theo `(studio_id, mã)`, Trang phục/Thiết bị nhập tay dạng `^[A-Z]{2,5}-\d{3,}$` (ví dụ `VAY-001`).
+* ID: `UUIDv4` cho toàn bộ bảng. Mã nghiệp vụ hiển thị **đánh số riêng từng studio** (bảng `studio_counters`, ADR-0001; mỗi studio bắt đầu từ `001`): Nhân sự `NV-001`, Hợp đồng `HD-001`, Giao dịch `TRX-001`; unique theo `(studio_id, mã)`, Trang phục/Thiết bị nhập tay theo cách đặt mã của từng studio: chữ tự do 1–20 ký tự, giữ nguyên như nhập, không trùng trong studio (so không phân biệt hoa thường; ví dụ `VAY-001`) *(v1.2.14, CR-36)*.
 * Số điện thoại Việt Nam: `^(03|05|07|08|09)\d{8}$`.
 
 ### 1.2. Quy chuẩn phản hồi RESTful API
@@ -1054,7 +1055,7 @@ flowchart LR
 
 #### `FN-ADM-ASSET-02: Danh mục kho & Cảnh báo` ⚠️
 * `GET /api/v1/admin/assets?category=DRESS|SUIT|CAMERA_EQUIPMENT` → `[ { id, code, name, category, size, status, outOfService, nextBookingDate, maintenanceBufferDays } ]`. `outOfService` *(v1.2.9)*: món bị đánh dấu hỏng, khác với *Bảo trì* do giặt hấp.
-* `POST /api/v1/admin/assets` (`ROLE_ADMIN`) — `{ code, name, category, size, maintenanceBufferDays }`; `code` theo §1.1 (lưu chữ hoa), trùng → `409 ASSET_CODE_EXISTS`; `size` trống → `"N/A"`; buffer 0–30.
+* `POST /api/v1/admin/assets` (`ROLE_ADMIN`) — `{ code, name, category, size, maintenanceBufferDays }`; `code` theo §1.1 (bỏ khoảng trắng hai đầu, giữ nguyên chữ hoa/thường), trùng (không phân biệt hoa thường) → `409 ASSET_CODE_EXISTS`; `size` trống → `"N/A"`; buffer 0–30.
 * *(v1.1)* `PUT /api/v1/admin/assets/{id}` — sửa tên, size, buffer (không đổi `code`); buffer mới chỉ áp dụng cho lượt thuê tạo sau đó.
 * `PATCH /api/v1/admin/assets/{id}/status` ✅ *(v1.2.9)* (`ASSET_CREATE`) — `{ "status": "AVAILABLE|MAINTENANCE" }`; giá trị khác → `400`. Các lượt đã giữ không đổi. *(v1.1, chưa làm)* thêm `note` và `RETIRED`; `RETIRED` (thanh lý) ẩn khỏi danh sách đặt và không tính vào tỉ lệ thuê. Không cho `RETIRED` khi còn lượt thuê tương lai.
 * `GET /api/v1/admin/assets/conflicts` — liệt kê các cặp lượt thuê của cùng món đồ có khoảng khóa chồng nhau (dữ liệu nhập tay/legacy) để hiển thị cảnh báo đỏ trên trang Kho.
@@ -1092,7 +1093,7 @@ flowchart LR
   * `apply = false`: chỉ xem trước, không ghi DB. `apply = true`: nhập các dòng hợp lệ trong một transaction, bỏ qua dòng lỗi.
   * Đuôi file khác `.csv`/`.xlsx`, `content` không phải base64, file > 2 MB, đọc không được, hoặc nhập thật (`apply = true`) quá 1.000 dòng dữ liệu → `400 BAD_REQUEST` (không nhập gì).
 * **Kiểm tra từng dòng** (cùng quy tắc FN-ADM-ASSET-02):
-  * Mã theo §1.1 (`VAY-001`), lưu chữ hoa; Tên 1–200; Loại là `Váy`/`Vest`/`Thiết bị` (không phân biệt hoa thường, nhận cả `DRESS`/`SUIT`/`CAMERA_EQUIPMENT`); Size ≤ 20, trống → `N/A`; Số ngày giặt hấp bắt buộc, số nguyên 0–30.
+  * Mã theo §1.1: bắt buộc, tối đa 20 ký tự, giữ nguyên như nhập; trùng mã trong file hoặc với món đã có so không phân biệt hoa thường *(v1.2.14, CR-36)*; Tên 1–200; Loại là `Váy`/`Vest`/`Thiết bị` (không phân biệt hoa thường, nhận cả `DRESS`/`SUIT`/`CAMERA_EQUIPMENT`); Size ≤ 20, trống → `N/A`; Số ngày giặt hấp bắt buộc, số nguyên 0–30.
   * Cùng mã xuất hiện lần nữa trong file → dòng sau lỗi "Trùng mã trong file".
   * Mã đã có trong kho của studio: `updateExisting = false` → **bỏ qua**; `true` → **cập nhật** tên, size, số ngày giặt hấp (các lượt thuê đã có giữ nguyên khoảng khóa). Loại khác món đã có → lỗi (không đổi loại qua file).
 * **Output (200):** `{ applied, created, updated, skipped, errors, tooManyRows, sheets: [ { name, matches, rows, selected } ], rows: [ { sheet, row, code, name, category, size, maintenanceBufferDays, status, error } ] }`. `sheets`: mọi sheet của file (`.csv` có một, `name = null`), `rows` = số dòng dữ liệu (tối đa 1.001, nghĩa là "hơn 1.000"), `selected` = có được đọc lần này. `row` = số dòng trong sheet (tiêu đề là dòng 1); `status` ∈ `NEW | UPDATE | SKIP | ERROR`; với xem trước, các số đếm là số sẽ xảy ra khi nhập.
