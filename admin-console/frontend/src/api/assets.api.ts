@@ -97,6 +97,8 @@ function parseCsv(text: string): Array<{ line: number; cells: string[] }> {
   return out;
 }
 
+const same = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
+
 export const assetsApi = {
   /** GET /admin/assets?category */
   list(category?: AssetCategory): Promise<Asset[]> {
@@ -119,10 +121,10 @@ export const assetsApi = {
     );
   },
 
-  /** POST /admin/assets */
+  /** POST /admin/assets — any code up to 20 characters, unique whatever the case (CR-36) */
   create(req: CreateAssetRequest): Promise<Asset> {
     if (!env.useMock) return http.post('/admin/assets', req);
-    if (db.assets.some((a) => a.code === req.code)) throw new ApiError(409, 'ASSET_CODE_EXISTS', `Mã sản phẩm ${req.code} đã tồn tại`);
+    if (db.assets.some((a) => same(a.code, req.code))) throw new ApiError(409, 'ASSET_CODE_EXISTS', `Mã sản phẩm ${req.code} đã tồn tại`);
     const asset: MockAsset = { ...req, id: nextId('as'), outOfService: false };
     db.assets.push(asset);
     return delay(toAsset(asset));
@@ -142,18 +144,18 @@ export const assetsApi = {
     const seen = new Set<string>();
     const rows = lines.map(({ line, cells }): AssetImportRow => {
       const cell = (i: number) => (cells[i] ?? '').trim();
-      const code = cell(0).toUpperCase();
+      const code = cell(0);
       const category = IMPORT_CATEGORIES[cell(2).toLowerCase()] ?? null;
       const days = /^\d+$/.test(cell(4)) && Number(cell(4)) <= 30 ? Number(cell(4)) : null;
-      const old = db.assets.find((a) => a.code === code);
-      const error = !/^[A-Z]{2,5}-\d{3,}$/.test(code) ? 'Mã sản phẩm có dạng VAY-001'
-        : seen.has(code) ? 'Trùng mã trong file'
+      const old = db.assets.find((a) => same(a.code, code));
+      const error = !code || code.length > 20 ? 'Mã bắt buộc, tối đa 20 ký tự'
+        : seen.has(code.toUpperCase()) ? 'Trùng mã trong file'
         : !cell(1) || cell(1).length > 200 ? 'Tên bắt buộc, tối đa 200 ký tự'
         : !category ? 'Loại phải là Váy, Vest hoặc Thiết bị'
         : cell(3).length > 20 ? 'Size tối đa 20 ký tự'
         : days === null ? 'Số ngày giặt hấp phải là số nguyên từ 0 đến 30'
         : old && old.category !== category ? 'Loại khác với món đã có trong kho' : null;
-      seen.add(code);
+      seen.add(code.toUpperCase());
       const status = error ? 'ERROR' : !old ? 'NEW' : req.updateExisting ? 'UPDATE' : 'SKIP';
       return { sheet: null, row: line, code, name: cell(1), category, size: cell(3) || 'N/A', maintenanceBufferDays: days, status, error };
     });
@@ -161,7 +163,7 @@ export const assetsApi = {
       for (const r of rows) {
         const fields = { name: r.name, size: r.size, maintenanceBufferDays: r.maintenanceBufferDays! };
         if (r.status === 'NEW') db.assets.push({ id: nextId('as'), code: r.code, category: r.category!, outOfService: false, ...fields });
-        if (r.status === 'UPDATE') Object.assign(db.assets.find((a) => a.code === r.code)!, fields);
+        if (r.status === 'UPDATE') Object.assign(db.assets.find((a) => same(a.code, r.code))!, fields);
       }
     }
     const count = (s: AssetImportRow['status']) => rows.filter((r) => r.status === s).length;

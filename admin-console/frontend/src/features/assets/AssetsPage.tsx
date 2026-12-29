@@ -178,7 +178,7 @@ function CreateAssetModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
     setSubmitting(true);
     try {
       await assetsApi.create({
-        code: String(fd.get('code')).toUpperCase(),
+        code: String(fd.get('code')).trim(),
         name: String(fd.get('name')),
         category: fd.get('category') as AssetCategory,
         size: String(fd.get('size') || 'N/A'),
@@ -198,7 +198,7 @@ function CreateAssetModal({ isOpen, onClose, onCreated }: { isOpen: boolean; onC
     <Modal isOpen={isOpen} onClose={onClose} title="Thêm Sản Phẩm Mới">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Field label="Mã sản phẩm" required>
-          <Input name="code" placeholder="VD: VAY-005" required />
+          <Input name="code" placeholder="Theo cách đặt mã của studio, VD: VAY-005" required maxLength={20} />
         </Field>
         <Field label="Tên sản phẩm" required>
           <Input name="name" required />

@@ -307,14 +307,18 @@ public class ReservationService {
         return reservations.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("giữ lịch", id));
     }
 
+    /** Only a full 36-character id is read as one: Java also parses short forms like "1-2-3-4-5", a valid code since CR-36 */
     private UUID resolveAssetId(String idOrCode) {
-        try {
-            return UUID.fromString(idOrCode);
-        } catch (IllegalArgumentException notUuid) {
-            return assets.findByCodeIgnoreCase(idOrCode.trim())
-                    .map(Asset::getId)
-                    .orElseThrow(() -> new ResourceNotFoundException("sản phẩm", idOrCode));
+        if (idOrCode.length() == 36) {
+            try {
+                return UUID.fromString(idOrCode);
+            } catch (IllegalArgumentException notUuid) {
+                // a 36-character code would need more than the 20 allowed, so this is a bad id
+            }
         }
+        return assets.findByCodeIgnoreCase(idOrCode.trim())
+                .map(Asset::getId)
+                .orElseThrow(() -> new ResourceNotFoundException("sản phẩm", idOrCode));
     }
 
     private void notifyCreator(AssetReservation r, CurrentUser actor, String title, String description) {

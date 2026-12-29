@@ -14,14 +14,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,15 +41,20 @@ public class AssetService {
     /** FN-ADM-ASSET-03; {@code busyUntil} is null when the item is out of service */
     public record AvailabilityDto(String id, String code, String name, String size, boolean available, LocalDate busyUntil, String conflictReason) {}
 
-    /** §1.1: 2-5 letters, a dash, 3+ digits; stored upper-case */
-    public static final String CODE_PATTERN = "^[A-Za-z]{2,5}-\\d{3,}$";
+    /** CR-36: each studio names its items its own way; only the column's 20 characters limit the code */
+    public static final int CODE_MAX = 20;
 
     public record CreateAssetRequest(
-            @NotBlank @Pattern(regexp = CODE_PATTERN, message = "Mã sản phẩm có dạng VAY-001") String code,
+            @NotBlank @Size(max = CODE_MAX, message = "Mã tối đa 20 ký tự") String code,
             @NotBlank @Size(max = 200) String name,
             @NotNull AssetCategory category,
             @Size(max = 20) String size,
-            @Min(0) @Max(30) int maintenanceBufferDays) {}
+            @Min(0) @Max(30) int maintenanceBufferDays) {
+        /** Cut before the 20-character check, so spaces around a valid code don't reject it */
+        public CreateAssetRequest {
+            code = code == null ? null : code.trim();
+        }
+    }
 
     public record AssetStatusRequest(@NotNull AssetStatus status) {}
 
@@ -169,7 +172,7 @@ public class AssetService {
 
     @Transactional
     public AssetDto create(CreateAssetRequest req) {
-        String code = req.code().toUpperCase(Locale.ROOT);
+        String code = req.code();
         if (assets.existsByCodeIgnoreCase(code)) {
             throw AppException.conflict("ASSET_CODE_EXISTS", "Mã sản phẩm " + code + " đã tồn tại");
         }
