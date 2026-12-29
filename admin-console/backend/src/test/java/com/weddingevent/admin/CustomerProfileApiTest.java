@@ -54,6 +54,28 @@ class CustomerProfileApiTest extends IntegrationTest {
     }
 
     @Test
+    void theContractShowsWhoLooksAfterItsCustomer() throws Exception {
+        String staff = staffToken();
+        String admin = adminToken();
+        String phone = uniquePhone();
+        String lead = createLead(staff, phone);
+        String assignee = read(pipelineItem(staff, lead), "$.assigneeName");
+
+        String contract = createContract(admin, phone, 10_000_000, 1_000_000);
+        mvc.perform(authed(get("/api/v1/admin/contracts/" + contract), staff))
+                .andExpect(jsonPath("$.data.contract.assigneeName").value(assignee));
+        mvc.perform(authed(get("/api/v1/admin/contracts"), admin))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].assigneeName".formatted(contract)).value(assignee));
+
+        // CR-32: a customer nobody looks after yet gives no name
+        String other = uniquePhone();
+        createLead(admin, other);
+        String unassigned = createContract(admin, other, 10_000_000, 0);
+        mvc.perform(authed(get("/api/v1/admin/contracts/" + unassigned), admin))
+                .andExpect(jsonPath("$.data.contract.assigneeName").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void handingACustomerOverNeedsThePermissionAndTellsTheNewAssignee() throws Exception {
         String admin = adminToken();
         String staff = staffToken();

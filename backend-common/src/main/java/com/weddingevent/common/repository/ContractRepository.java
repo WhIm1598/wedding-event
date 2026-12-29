@@ -15,7 +15,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
-    @EntityGraph(attributePaths = "items")
+    /** With each customer's assignee (CR-32), so the list makes no query per contract */
+    @EntityGraph(attributePaths = {"items", "lead.assignee"})
     List<Contract> findAllByOrderByContractDateDescCreatedAtDesc();
 
     long countByStatusIn(Collection<ContractStatus> statuses);

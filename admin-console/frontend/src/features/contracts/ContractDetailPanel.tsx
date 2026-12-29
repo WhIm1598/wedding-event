@@ -125,6 +125,7 @@ function InfoTab({ detail }: { detail: ContractDetail }) {
   const rows: Array<[string, string]> = [
     ['Ngày cưới', c.eventDate ? `${formatDate(c.eventDate)}${c.status === 'CANCELLED' ? '' : ` • ${weddingCountdown(c.eventDate)}`}` : '—'],
     ['Địa chỉ', c.customerAddress ?? '—'],
+    ['Người phụ trách', c.assigneeName ?? 'Chưa giao'],
     ['Ngày ký', formatDate(c.contractDate)],
     ['Bàn giao', c.deliveredAt ? formatDateTime(c.deliveredAt) : 'Chưa'],
     ['Link cho khách', linkState(detail)],

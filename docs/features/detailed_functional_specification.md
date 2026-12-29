@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.15  
+**Phiên bản:** 1.2.16  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -36,6 +36,7 @@
 | 1.2.13 | **Nhập kho từ file** (CR-19): FN-ADM-ASSET-05 mới, `POST /assets/import` xem trước rồi nhập file `.csv`/`.xlsx`, bỏ qua hoặc cập nhật món trùng mã. Không đổi database. |
 | 1.2.14 | **CR-36:** mã Trang phục/Thiết bị là chữ tự do tối đa 20 ký tự, giữ nguyên như nhập, không trùng (không phân biệt hoa thường) — khi thêm tay (FN-ADM-ASSET-02) lẫn khi nhập file (FN-ADM-ASSET-05). |
 | 1.2.15 | **CR-30:** giữ đồ cho một khách đang có hợp đồng (nháp, đã cọc, đang thực hiện) gắn thẳng vào hợp đồng mới nhất đó; đồ giữ của một hợp đồng gồm cả lượt đã giữ cho khách của hợp đồng (FN-ADM-ASSET-01, giữ lịch). |
+| 1.2.16 | **CR-32:** hợp đồng có `assigneeName` (chỉ đọc) = người phụ trách khách của hợp đồng; tab Thông tin hiện "Người phụ trách" (FN-ADM-CONTR-02). |
 
 ---
 
@@ -943,7 +944,7 @@ flowchart LR
 * Trên UI: thẻ Kanban hiển thị huy hiệu tình trạng thanh toán; hồ sơ khách có các nút hành động theo giai đoạn ("Tạo hợp đồng", "Ghi thu", "Đặt lịch", "Gửi Zalo").
 
 #### `FN-ADM-CONTR-02: Tạo, Sửa, Hủy & Bàn giao Hợp đồng` ⚠️
-* **Danh sách:** `GET /api/v1/admin/contracts` — mới nhất trước. Item: `{ id, contractNumber, customerName, phone, hasZalo, items, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt }` (`eventDate`, `customerAddress` là `null` với hợp đồng có trước v1.2.5). `items[]` *(v1.2.6)* = `{ servicePackageId, packageName, features[], unitPrice }`, tên và quyền lợi như lúc ký; danh sách hiện gói đầu tiên kèm "+2 gói". Giao diện hiện "Còn 23 ngày" / "Hôm nay" / "Đã cưới" và lọc "Cưới trong 30 ngày tới". *(v1.1)* phân trang + lọc `?page&size&status&paymentStatus&q`; item thêm `paymentStatus`.
+* **Danh sách:** `GET /api/v1/admin/contracts` — mới nhất trước. Item: `{ id, contractNumber, customerName, phone, hasZalo, items, totalAmount, paidAmount, remainingAmount, contractDate, eventDate, customerAddress, status, notes, deliveredAt, assigneeName }` (`eventDate`, `customerAddress` là `null` với hợp đồng có trước v1.2.5). `assigneeName` *(v1.2.16, CR-32)* = tên người phụ trách khách của hợp đồng (FN-ADM-CRM-01), `null` khi chưa giao; chỉ đọc, đổi ở hồ sơ khách; tab Thông tin của hợp đồng hiện dòng "Người phụ trách" ("Chưa giao" khi `null`). `items[]` *(v1.2.6)* = `{ servicePackageId, packageName, features[], unitPrice }`, tên và quyền lợi như lúc ký; danh sách hiện gói đầu tiên kèm "+2 gói". Giao diện hiện "Còn 23 ngày" / "Hôm nay" / "Đã cưới" và lọc "Cưới trong 30 ngày tới". *(v1.1)* phân trang + lọc `?page&size&status&paymentStatus&q`; item thêm `paymentStatus`.
 * **Tạo** (`ROLE_ADMIN`): `POST /api/v1/admin/contracts`
   ```json
   {
