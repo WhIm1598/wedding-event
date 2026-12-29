@@ -1178,7 +1178,8 @@ paths:
         an out-of-service item is refused too). `rentalEndDate < rentalStartDate` or more than one of `bookingId`,
         `contractId`, `leadId` → `400 BAD_REQUEST`. Unknown asset or link → `404 NOT_FOUND`; cancelled booking →
         `409 INVALID_STATUS_TRANSITION`; cancelled contract → `409 CONTRACT_LOCKED`. Creates a `CONFIRMED`
-        reservation, or `PENDING` without `ASSET_APPROVE` (the approvers are notified).
+        reservation, or `PENDING` without `ASSET_APPROVE` (the approvers are notified). CR-30: a `leadId` whose
+        customer has a `DRAFT`/`DEPOSITED`/`IN_PROGRESS` contract is held on the newest such contract instead.
       x-spec-function: FN-ADM-ASSET-01
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       x-permission: ASSET_RESERVE
@@ -1412,7 +1413,7 @@ paths:
       summary: Items held for a booking or a contract
       description: |
         v1.2.9 (CR-27). Exactly one of `bookingId`, `contractId`, otherwise `400`. A contract's list includes what was
-        held through its bookings. Not cancelled, by start date.
+        held through its bookings and, since CR-30, what was held for its customer. Not cancelled, by start date.
       x-spec-function: FN-ADM-ASSET-03
       x-roles: [ROLE_ADMIN, ROLE_STAFF]
       parameters:

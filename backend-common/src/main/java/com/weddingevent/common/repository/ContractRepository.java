@@ -33,6 +33,9 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     Optional<Contract> findByPublicTokenHash(String publicTokenHash);
 
+    /** CR-30: the customer's newest contract in one of these states */
+    Optional<Contract> findFirstByLeadIdAndStatusInOrderByCreatedAtDesc(UUID leadId, Collection<ContractStatus> statuses);
+
     /** Does the customer have a contract in one of these states? */
     boolean existsByLeadIdAndStatusIn(UUID leadId, Collection<ContractStatus> statuses);
 

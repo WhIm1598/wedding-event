@@ -53,7 +53,9 @@ public interface AssetReservationRepository extends JpaRepository<AssetReservati
     @EntityGraph(attributePaths = {"asset", "booking.contract", "contract", "lead", "pickedUpBy"})
     @Query("""
             select r from AssetReservation r left join r.booking b
-            where (r.contract.id = :contractId or b.contract.id = :contractId)
+            where (r.contract.id = :contractId or b.contract.id = :contractId
+                   or r.lead.id = (select c.lead.id from Contract c where c.id = :contractId
+                                   and c.status <> com.weddingevent.common.domain.enums.ContractStatus.CANCELLED))
               and r.status <> com.weddingevent.common.domain.enums.ReservationStatus.CANCELLED
             order by r.startDate""")
     List<AssetReservation> findOfContract(@Param("contractId") UUID contractId);

@@ -1,6 +1,6 @@
 # TÀI LIỆU ĐẶC TẢ CHI TIẾT CHỨC NĂNG (DETAILED FUNCTIONAL SPECIFICATION)
 **Dự án:** Wedding Event & Studio Management Monorepo Platform  
-**Phiên bản:** 1.2.14  
+**Phiên bản:** 1.2.15  
 **Mục tiêu:** Cung cấp thông số kỹ thuật, quy tắc nghiệp vụ (Business Rules), Schema Request/Response và quy trình xử lý chi tiết từng function cho AI Agent / Kỹ sư phần mềm triển khai mã nguồn chính xác 100%.
 
 **Ký hiệu trạng thái triển khai** (gắn ở đầu mỗi function phía Admin):
@@ -35,6 +35,7 @@
 | 1.2.12 | **Danh bạ nhà cung cấp** (CR-17): FN-ADM-SUP-01 mới, quyền `SUPPLIER_MANAGE` (§1.5); phiếu chi chọn được nhà cung cấp (`supplierId`, FN-ADM-FIN-01); form lịch hẹn điền địa chỉ từ danh bạ (FN-ADM-CAL-02). Migration V28. |
 | 1.2.13 | **Nhập kho từ file** (CR-19): FN-ADM-ASSET-05 mới, `POST /assets/import` xem trước rồi nhập file `.csv`/`.xlsx`, bỏ qua hoặc cập nhật món trùng mã. Không đổi database. |
 | 1.2.14 | **CR-36:** mã Trang phục/Thiết bị là chữ tự do tối đa 20 ký tự, giữ nguyên như nhập, không trùng (không phân biệt hoa thường) — khi thêm tay (FN-ADM-ASSET-02) lẫn khi nhập file (FN-ADM-ASSET-05). |
+| 1.2.15 | **CR-30:** giữ đồ cho một khách đang có hợp đồng (nháp, đã cọc, đang thực hiện) gắn thẳng vào hợp đồng mới nhất đó; đồ giữ của một hợp đồng gồm cả lượt đã giữ cho khách của hợp đồng (FN-ADM-ASSET-01, giữ lịch). |
 
 ---
 
@@ -1061,12 +1062,12 @@ flowchart LR
 * `GET /api/v1/admin/assets/conflicts` — liệt kê các cặp lượt thuê của cùng món đồ có khoảng khóa chồng nhau (dữ liệu nhập tay/legacy) để hiển thị cảnh báo đỏ trên trang Kho.
 
 #### `FN-ADM-ASSET-03: Giữ lịch đồ & Lịch sử dụng` ✅ *(v1.2.9, CR-27)*
-* **Giữ lịch:** `POST /assets/booking` (FN-ADM-ASSET-01). Gắn với **tối đa một** trong `bookingId`, `contractId`, `leadId` (khách thuê lẻ), gửi nhiều hơn → `400`. Giao diện luôn gửi một. Lịch hẹn đã hủy → `409 INVALID_STATUS_TRANSITION`; hợp đồng đã hủy → `409 CONTRACT_LOCKED`.
+* **Giữ lịch:** `POST /assets/booking` (FN-ADM-ASSET-01). Gắn với **tối đa một** trong `bookingId`, `contractId`, `leadId` (khách thuê lẻ), gửi nhiều hơn → `400`. Gửi `leadId` của khách đang có hợp đồng `DRAFT`/`DEPOSITED`/`IN_PROGRESS` thì lượt giữ gắn vào hợp đồng mới nhất đó (`contractId` trong kết quả), không gắn khách *(v1.2.15, CR-30)*. Giao diện luôn gửi một. Lịch hẹn đã hủy → `409 INVALID_STATUS_TRANSITION`; hợp đồng đã hủy → `409 CONTRACT_LOCKED`.
 * **Duyệt:** người có `ASSET_APPROVE` giữ lịch thì `CONFIRMED` ngay. Người khác thì `PENDING`: món vẫn được giữ, và mọi tài khoản có `ASSET_APPROVE` nhận thông báo riêng "Giữ đồ chờ duyệt ⏳".
   * `POST /api/v1/admin/assets/reservations/{id}/approve` (`ASSET_APPROVE`): `PENDING → CONFIRMED`, báo cho người tạo.
   * `POST /api/v1/admin/assets/reservations/{id}/cancel` (`ASSET_RESERVE` hoặc `ASSET_APPROVE`) — `{ "reason": "..." }` tùy chọn, ≤ 200. `PENDING`/`CONFIRMED → CANCELLED`, món được nhả. Không có `ASSET_APPROVE` thì chỉ hủy được giữ lịch do mình tạo (`403 FORBIDDEN`). Người khác hủy hoặc từ chối thì người tạo nhận thông báo kèm lý do.
 * **Tra cứu đồ trống:** `GET /api/v1/admin/assets/availability?category=DRESS&startDate=2026-10-12&endDate=2026-10-14&size=M` → mỗi món: `{ id, code, name, size, available, busyUntil: "2026-10-17"|null, conflictReason }` — cùng thuật toán FN-ADM-ASSET-01, không ghi DB. `size` tùy chọn, không phân biệt hoa thường. `busyUntil = null` khi `available = false`: món đang ngưng dùng.
-* **Lịch từng món:** `GET /api/v1/admin/assets/{id}/reservations` → mọi lượt chưa hủy, mới nhất trước. **Của một lịch hẹn hoặc hợp đồng:** `GET /api/v1/admin/assets/reservations?bookingId=` hoặc `?contractId=` (đúng một, nếu không `400`; hợp đồng gồm cả lượt giữ qua các buổi của nó), theo ngày nhận, không có lượt đã hủy.
+* **Lịch từng món:** `GET /api/v1/admin/assets/{id}/reservations` → mọi lượt chưa hủy, mới nhất trước. **Của một lịch hẹn hoặc hợp đồng:** `GET /api/v1/admin/assets/reservations?bookingId=` hoặc `?contractId=` (đúng một, nếu không `400`; hợp đồng gồm cả lượt giữ qua các buổi của nó và lượt đã giữ cho khách của hợp đồng *(v1.2.15, CR-30)*), theo ngày nhận, không có lượt đã hủy.
 * **Phần tử:** `{ id, assetId, assetCode, assetName, bookingId, contractId, contractNumber, clientName, startDate, endDate, lockEndDate, status, createdById, pickedUpAt, pickedUpByName, returnNote }`. `contractId` lấy từ lịch hẹn nếu giữ qua lịch hẹn.
 * Hủy hoặc từ chối lịch hẹn, hủy hợp đồng → các giữ lịch `PENDING`/`CONFIRMED` gắn với nó tự hủy; đồ đã giao thì giữ nguyên để còn nhận trả.
 * **UI:**

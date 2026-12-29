@@ -113,6 +113,8 @@ export function ReserveModal({ day, link, asset, onClose, onDone }: Props) {
                   {owners.data?.[1].map((l) => (
                     <option key={l.id} value={`l:${l.id}`}>
                       {l.name} – {l.phone}
+                      {/* held on that contract when it is still running (CR-30) */}
+                      {l.contract && ` (${l.contract.contractNumber})`}
                     </option>
                   ))}
                 </optgroup>

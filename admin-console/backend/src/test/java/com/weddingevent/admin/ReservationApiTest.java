@@ -81,13 +81,14 @@ class ReservationApiTest extends IntegrationTest {
         reserved(admin, code, day.plusDays(2), day.plusDays(2), "'contractId':'" + contract + "'");
         String byLead = body(post(ASSETS + "/booking").content(json(
                 "{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s','leadId':'%s'}".formatted(code, day.plusDays(4), day.plusDays(4), lead))), admin);
-        assertThat(read(byLead, "$.data.clientName")).isEqualTo("Khách Hành Trình");
+        // CR-30: the customer has a contract, so the item is held for that contract
+        assertThat(read(byLead, "$.data.contractId")).isEqualTo(contract);
         assertThat(read(byLead, "$.data.status")).isEqualTo("CONFIRMED");
         reserve(admin, code, day.plusDays(6), day.plusDays(6), "'bookingId':'" + booking + "','leadId':'" + lead + "'")
                 .andExpect(status().isBadRequest());
 
         String ofContract = body(get(ASSETS + "/reservations?contractId=" + contract), admin);
-        assertThat(JsonPath.<List<String>>read(ofContract, "$.data[*].id")).hasSize(2).contains(byBooking);
+        assertThat(JsonPath.<List<String>>read(ofContract, "$.data[*].id")).hasSize(3).contains(byBooking, read(byLead, "$.data.id"));
         assertThat(JsonPath.<List<String>>read(ofContract, "$.data[*].contractNumber")).containsOnly(read(ofContract, "$.data[0].contractNumber"));
         assertThat(read(ofContract, "$.data[0].clientName")).isEqualTo("Phạm Thu Hà");
         mvc.perform(authed(get(ASSETS + "/reservations?bookingId=" + booking), admin)).andExpect(jsonPath("$.data.length()").value(1));
@@ -104,6 +105,31 @@ class ReservationApiTest extends IntegrationTest {
         reserve(admin, code, day, day, "'contractId':'" + contract + "'").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTRACT_LOCKED"));
         reserve(admin, code, day, day, "'bookingId':'" + booking + "'").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
         reserved(admin, code, day, day, null);
+    }
+
+    @Test
+    void whatWasHeldForTheCustomerBeforeTheContractShowsOnTheContract() throws Exception {
+        String phone = uniquePhone();
+        String lead = createLead(admin, phone);
+        String code = dress(0);
+        LocalDate day = uniqueFutureDate();
+        String held = reserved(admin, code, day, day, "'leadId':'" + lead + "'");
+
+        String contract = createContract(admin, phone, 10_000_000, 1_000_000);
+        String ofContract = body(get(ASSETS + "/reservations?contractId=" + contract), admin);
+        assertThat(JsonPath.<List<String>>read(ofContract, "$.data[*].id")).containsExactly(held);
+        // a cancelled contract no longer lists what is still held for the customer
+        mvc.perform(authed(post("/api/v1/admin/contracts/" + contract + "/cancel"), admin)
+                .content(json("{'version':%s,'reason':'Khách hoãn','refundAmount':0}".formatted(read(body(get("/api/v1/admin/contracts/" + contract), admin), "$.data.version")))))
+                .andExpect(status().isOk());
+        mvc.perform(authed(get(ASSETS + "/reservations?contractId=" + contract), admin)).andExpect(jsonPath("$.data.length()").value(0));
+
+        // a customer without a contract keeps the item on the customer
+        String other = createLead(admin, uniquePhone());
+        String byLead = body(post(ASSETS + "/booking").content(json(
+                "{'assetId':'%s','rentalStartDate':'%s','rentalEndDate':'%s','leadId':'%s'}".formatted(code, day.plusDays(2), day.plusDays(2), other))), admin);
+        assertThat((Object) JsonPath.read(byLead, "$.data.contractId")).isNull();
+        assertThat(read(byLead, "$.data.clientName")).isEqualTo("Khách Hành Trình");
     }
 
     @Test

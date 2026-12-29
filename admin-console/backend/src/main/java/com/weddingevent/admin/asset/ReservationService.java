@@ -79,6 +79,9 @@ public class ReservationService {
     private final AssetRepository assets;
     private final AssetReservationRepository reservations;
     private final BookingRepository bookings;
+    private static final EnumSet<ContractStatus> RUNNING_CONTRACT =
+            EnumSet.of(ContractStatus.DRAFT, ContractStatus.DEPOSITED, ContractStatus.IN_PROGRESS);
+
     private final ContractRepository contracts;
     private final LeadRepository leads;
     private final UserRepository users;
@@ -155,7 +158,13 @@ public class ReservationService {
         }
         if (req.leadId() != null) {
             Lead lead = leads.findById(req.leadId()).orElseThrow(() -> new ResourceNotFoundException("khách hàng", req.leadId()));
-            r.setLead(lead);
+            // CR-30: a customer with a running contract gets the item on that contract, so the contract shows it
+            Contract running = contracts.findFirstByLeadIdAndStatusInOrderByCreatedAtDesc(lead.getId(), RUNNING_CONTRACT).orElse(null);
+            if (running != null) {
+                r.setContract(running);
+            } else {
+                r.setLead(lead);
+            }
         }
         r.setAsset(asset);
         r.setStartDate(req.rentalStartDate());
