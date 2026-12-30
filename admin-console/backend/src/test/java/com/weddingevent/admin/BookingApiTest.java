@@ -317,6 +317,19 @@ class BookingApiTest extends IntegrationTest {
         assertThat((Object) JsonPath.read(blank, "$.data.description")).isNull();
     }
 
+    /** A long work description must not push the reason for a rejection out of the 500-character notice */
+    @Test
+    void aRejectionNoticeKeepsItsReasonWhateverTheDescription() throws Exception {
+        String staff = staffToken();
+        String reason = "Trùng lịch studio " + UUID.randomUUID();
+        String id = read(body(post("/api/v1/admin/bookings").content(json(
+                "{'clientName':'Bị Từ Chối','type':'Thử váy','eventDate':'%s','eventTime':'10:00','description':'%s'}"
+                        .formatted(uniqueFutureDate(), "z".repeat(1000)))), staff), "$.data.id");
+        mvc.perform(authed(post("/api/v1/admin/bookings/" + id + "/reject"), adminToken()).content(json("{'reason':'%s'}".formatted(reason))))
+                .andExpect(status().isOk());
+        assertThat(body(get("/api/v1/admin/notifications"), staff)).contains(reason);
+    }
+
     @Test
     void ownBookingAppearsOnce() throws Exception {
         String staff = staffToken();

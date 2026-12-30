@@ -208,7 +208,8 @@ export const assetsApi = {
     if (!env.useMock) return http.get('/admin/assets/reservations', link);
     // a contract's include what was held for its customer before it existed (CR-30)
     const owner = 'contractId' in link ? db.contracts.find((c) => c.id === link.contractId) : undefined;
-    const phone = owner?.status === 'CANCELLED' ? undefined : owner?.phone;
+    // CR-30: only a running contract lists what was held for its customer
+    const phone = owner && ['DRAFT', 'DEPOSITED', 'IN_PROGRESS'].includes(owner.status) ? owner.phone : undefined;
     const ofCustomer = (r: Reservation) => !!phone && !r.contractId && !r.bookingId && db.leads.some((l) => l.id === (r as Reservation & { leadId?: string }).leadId && l.phone === phone);
     const mine = (r: Reservation) => ('bookingId' in link ? r.bookingId === link.bookingId : r.contractId === link.contractId || ofCustomer(r));
     return delay(db.reservations.filter((r) => r.status !== 'CANCELLED' && mine(r)).sort((a, b) => a.startDate.localeCompare(b.startDate)));

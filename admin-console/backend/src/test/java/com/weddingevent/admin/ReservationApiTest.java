@@ -124,6 +124,15 @@ class ReservationApiTest extends IntegrationTest {
                 .andExpect(status().isOk());
         mvc.perform(authed(get(ASSETS + "/reservations?contractId=" + contract), admin)).andExpect(jsonPath("$.data.length()").value(0));
 
+        // a finished contract doesn't list what is held for the customer's next wedding
+        String returning = uniquePhone();
+        String returningLead = createLead(admin, returning);
+        String done = createContract(admin, returning, 10_000_000, 10_000_000);
+        mvc.perform(authed(post("/api/v1/admin/contracts/" + done + "/deliver"), admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("COMPLETED"));
+        reserved(admin, code, day.plusDays(4), day.plusDays(4), "'leadId':'" + returningLead + "'");
+        mvc.perform(authed(get(ASSETS + "/reservations?contractId=" + done), admin)).andExpect(jsonPath("$.data.length()").value(0));
+
         // a customer without a contract keeps the item on the customer
         String other = createLead(admin, uniquePhone());
         String byLead = body(post(ASSETS + "/booking").content(json(

@@ -147,7 +147,7 @@ export function ContractFormModal({ isOpen, onClose, editing, customer, onSaved 
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                     <Select
                       value={line.servicePackageId ?? ''}
-                      onChange={(e) => setLine(index, lineOf(e.target.value || null))}
+                      onChange={(e) => setLine(index, { ...lineOf(e.target.value || null), discountPercent: line.discountPercent })}
                       className="text-sm w-full sm:flex-1 min-w-0"
                       aria-label={`Gói dịch vụ ${index + 1}`}
                     >

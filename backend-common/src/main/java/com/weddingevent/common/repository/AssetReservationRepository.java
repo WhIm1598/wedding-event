@@ -55,7 +55,9 @@ public interface AssetReservationRepository extends JpaRepository<AssetReservati
             select r from AssetReservation r left join r.booking b
             where (r.contract.id = :contractId or b.contract.id = :contractId
                    or r.lead.id = (select c.lead.id from Contract c where c.id = :contractId
-                                   and c.status <> com.weddingevent.common.domain.enums.ContractStatus.CANCELLED))
+                                   and c.status in (com.weddingevent.common.domain.enums.ContractStatus.DRAFT,
+                                                    com.weddingevent.common.domain.enums.ContractStatus.DEPOSITED,
+                                                    com.weddingevent.common.domain.enums.ContractStatus.IN_PROGRESS)))
               and r.status <> com.weddingevent.common.domain.enums.ReservationStatus.CANCELLED
             order by r.startDate""")
     List<AssetReservation> findOfContract(@Param("contractId") UUID contractId);

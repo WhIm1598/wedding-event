@@ -9,14 +9,14 @@
 
 | CR | Góp ý 22/12 | Độ lớn | Tình trạng |
 |---|---|---|---|
-| CR-29 | Giảm giá % trên từng gói của hợp đồng | M | Duyệt làm |
-| CR-30 | Giữ đồ từ Kho gắn hợp đồng nhưng không hiện trong hợp đồng | S | Duyệt làm (lỗi) |
-| CR-31 | Nhân viên tạo hợp đồng nhưng Lịch sử không ghi | S | Kiểm tra lại (lỗi chưa tái hiện) |
-| CR-32 | Tóm tắt hợp đồng chưa có người phụ trách | S | Duyệt làm |
-| CR-33 | Buổi trong lịch trình hợp đồng cần mô tả công việc | S | Duyệt làm |
+| CR-29 | Giảm giá % trên từng gói của hợp đồng | M | ✅ Đã làm (spec v1.2.19, migration V30) |
+| CR-30 | Giữ đồ từ Kho gắn hợp đồng nhưng không hiện trong hợp đồng | S | ✅ Đã sửa (spec v1.2.15) |
+| CR-31 | Nhân viên tạo hợp đồng nhưng Lịch sử không ghi | S | Không tái hiện được trên code hiện tại; đã thêm test, cần kiểm tra bản đang chạy trên VM |
+| CR-32 | Tóm tắt hợp đồng chưa có người phụ trách | S | ✅ Đã làm (spec v1.2.16) |
+| CR-33 | Buổi trong lịch trình hợp đồng cần mô tả công việc | S | ✅ Đã làm (spec v1.2.18, migration V29) |
 | CR-34 | Việc giao trong hồ sơ nhân sự không hiện ở trang của nhân viên | S | **Chờ PO** |
-| CR-35 | Pipeline: không kéo khách của người khác, khách đã cọc không kéo lùi | S | Duyệt làm |
-| CR-36 | Nhập kho không bắt buộc dạng mã sản phẩm | S | Duyệt làm |
+| CR-35 | Pipeline: không kéo khách của người khác, khách đã cọc không kéo lùi | S | ✅ Đã làm (spec v1.2.17) |
+| CR-36 | Nhập kho không bắt buộc dạng mã sản phẩm | S | ✅ Đã làm (spec v1.2.14) |
 
 ---
 
@@ -46,6 +46,7 @@
 - **Góp ý gốc (22/12 #3):** nhân viên Bùi A tạo hợp đồng nhưng không được ghi ở Lịch sử.
 - **Hiện tại:** code ghi "Tạo hợp đồng: …, tổng …" kèm tên người tạo ngay khi lưu (CR-21). Chưa tái hiện được lỗi.
 - **Việc làm:** tái hiện bằng tài khoản nhân viên trên backend thật, thêm test cho trường hợp nhân viên tạo hợp đồng, sửa nếu tìm ra nguyên nhân. Nếu không tái hiện được: báo chủ dự án kiểm tra phiên bản đang chạy trên VM.
+- **Kết quả (29/12):** test `PermissionApiTest.aContractCreatedByStaffIsInItsHistoryUnderTheirName` — nhân viên chỉ có quyền tạo hợp đồng, tạo hợp đồng cọc 0 và có cọc: Lịch sử đều có "Tạo hợp đồng: …" kèm tên nhân viên, cả nhân viên và quản lý đều xem thấy. Code không có lỗi; nhiều khả năng VM đang chạy backend cũ hơn CR-21 (lịch sử hợp đồng). Cần build lại `admin-backend` trên VM rồi thử lại với tài khoản Bùi A.
 
 ### CR-32. Người phụ trách trong tóm tắt hợp đồng
 
